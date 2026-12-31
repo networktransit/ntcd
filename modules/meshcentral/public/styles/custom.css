@@ -4765,3 +4765,28 @@ body.nt-operator-view:not(.login) #deskarea4 {
     color: var(--connect-ink) !important;
     border-color: var(--connect-line) !important;
 }
+body.nt-operator-view:not(.login) #p13title,
+body.nt-operator-view:not(.login) #p13toolbar,
+body.nt-operator-view:not(.login) #p13toolbar td,
+body.nt-operator-view:not(.login) #p12 .areaHead,
+body.nt-operator-view:not(.login) #p12 .areaFoot,
+body.nt-operator-view:not(.login) #MainSubMenuSpan,
+body.nt-operator-view:not(.login) #MainSubMenu,
+body.nt-operator-view:not(.login) #MainSubMenu td {
+    background: var(--connect-surface) !important;
+    color: var(--connect-ink) !important;
+    border-color: var(--connect-line) !important;
+}
+body.nt-operator-view:not(.login) #p13toolbar {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+}
+body.nt-operator-view:not(.login) #p13toolbar > tbody { min-width: 900px; }
+body.nt-operator-view:not(.login) #p13toolbar button:not(.btn-success):not(.btn-danger),
+body.nt-operator-view:not(.login) #p13toolbar select {
+    color: var(--connect-ink) !important;
+    background-color: var(--connect-surface) !important;
+    border-color: var(--connect-line) !important;
+}
+body.nt-operator-view:not(.login) #p13toolbar button:disabled { opacity: .55; }
