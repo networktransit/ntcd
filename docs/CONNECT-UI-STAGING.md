@@ -15,7 +15,7 @@ Run the read-only compatibility check first:
 ./scripts/install-connect-ui.sh --check
 ```
 
-The script expects MeshCentral at `/opt/meshcentral/node_modules/meshcentral`. If it is elsewhere, pass `--mesh-dir /absolute/path/to/meshcentral` to both the check and install commands. The check verifies JavaScript syntax and requires the installed `custom.js` and `custom.css` to exactly match the GitHub baseline commit `38b9e7d4fffff4ea823013b28f5fb07dddba1206`. If they differ, the script stops without changing files. Do not bypass the check: the staging installation may contain newer or local changes that need to be reviewed and integrated first.
+The script expects MeshCentral at `/opt/meshcentral/node_modules/meshcentral`. If it is elsewhere, pass `--mesh-dir /absolute/path/to/meshcentral` to both the check and install commands. The check verifies JavaScript syntax and reconciles the installed `custom.js` and `custom.css` with the GitHub baseline commit `38b9e7d4fffff4ea823013b28f5fb07dddba1206`. The installer preserves non-conflicting local edits and stops without changing files if the changes conflict. The checkout must contain that baseline commit. Review any conflicts before proceeding.
 
 If the check passes, install the three UI assets:
 
