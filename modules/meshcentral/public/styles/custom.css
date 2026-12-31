@@ -4250,3 +4250,190 @@ body:not(.login) #ntSettingsPanel .nt-settings-cat-row small { color: #8fa3bd; f
     body:not(.login) #ntSettingsPanel .nt-settings-lastrun,
     body:not(.login) #ntSettingsPanel .nt-settings-paths { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Connect identity and incremental workspace refinements. Existing controls,
+   role checks and server-backed connection / approval actions remain in place. */
+body:not(.login) #masthead::before {
+    content: "";
+    width: 36px;
+    min-width: 36px;
+    height: 36px;
+    padding: 0;
+    background: url('../images/connect-logo.svg') center / contain no-repeat;
+}
+body:not(.login) #masthead .masthead-left::before {
+    content: "Connect\A by Network Transit";
+    white-space: pre-line;
+    line-height: 1.2;
+    font-size: 13px;
+    font-weight: 650;
+}
+body:not(.login) .nt-access-editor select,
+body:not(.login) #p1 select {
+    padding-right: 2.5rem !important;
+}
+body:not(.login) .nt-access-editor input,
+body:not(.login) .nt-access-editor select,
+body:not(.login) .nt-access-editor textarea {
+    width: 100%;
+    box-sizing: border-box;
+}
+body:not(.login) .nt-access-editor :focus-visible,
+body:not(.login) .nt-device-card :focus-visible {
+    outline: 3px solid #9bb1f2 !important;
+    outline-offset: 2px;
+}
+@media (max-width: 680px) {
+    body.nt-operator-view .nt-device-cards { grid-template-columns: minmax(0, 1fr); }
+    body.nt-operator-view .nt-device-card { min-width: 0; }
+    body.nt-operator-view .nt-device-card-meta { flex-wrap: wrap; }
+    body.nt-operator-view .nt-device-connect { min-height: 44px; }
+    body:not(.login) .nt-access-form-grid { grid-template-columns: minmax(0, 1fr); }
+    body:not(.login) .nt-access-editor { overflow-wrap: anywhere; }
+}
+@media (prefers-reduced-motion: reduce) {
+    body:not(.login) .nt-device-card,
+    body:not(.login) .nt-device-connect { transition: none !important; }
+    body:not(.login) .nt-device-card:hover { transform: none; }
+}
+
+
+/* PortGuard-inspired light treatment for the NTCD Access Summary workspace.
+   All values, permissions, charts, and actions remain supplied by NTCD. */
+body:not(.login) #ntSummaryDashboard {
+    color: #25344b;
+    background: #f6f8fc;
+    border: 1px solid #e8edf5;
+    border-radius: 14px;
+    padding: 22px;
+    box-sizing: border-box;
+}
+body:not(.login) #ntSummaryDashboard .nt-summary-head h2,
+body:not(.login) #ntSummaryDashboard .nt-summary-panel-head h3,
+body:not(.login) #ntSummaryDashboard .nt-summary-kpi-copy strong,
+body:not(.login) #ntSummaryDashboard .nt-summary-bar-label strong,
+body:not(.login) #ntSummaryDashboard .nt-summary-pair-label strong,
+body:not(.login) #ntSummaryDashboard .nt-summary-bar-value strong,
+body:not(.login) #ntSummaryDashboard .nt-summary-list-main strong,
+body:not(.login) #ntSummaryDashboard .nt-summary-table strong,
+body:not(.login) #ntSummaryDashboard .nt-summary-state strong,
+body:not(.login) #ntSummaryDashboard .nt-summary-foot strong { color: #263750; }
+body:not(.login) #ntSummaryDashboard .nt-summary-head h2 { font-size: 25px; letter-spacing: -.5px; font-weight: 700; }
+body:not(.login) #ntSummaryDashboard .nt-summary-eyebrow { color: #6b80dc; }
+body:not(.login) #ntSummaryDashboard .nt-summary-head p,
+body:not(.login) #ntSummaryDashboard .nt-summary-panel-head p,
+body:not(.login) #ntSummaryDashboard .nt-summary-kpi-copy span,
+body:not(.login) #ntSummaryDashboard .nt-summary-kpi-copy small,
+body:not(.login) #ntSummaryDashboard .nt-summary-bar-value small,
+body:not(.login) #ntSummaryDashboard .nt-summary-list-main small,
+body:not(.login) #ntSummaryDashboard .nt-summary-chart-legend,
+body:not(.login) #ntSummaryDashboard .nt-summary-foot,
+body:not(.login) #ntSummaryDashboard .nt-summary-empty,
+body:not(.login) #ntSummaryDashboard .nt-summary-state p,
+body:not(.login) #ntSummaryDashboard .nt-summary-hour small,
+body:not(.login) #ntSummaryDashboard .nt-summary-day small { color: #74849a; }
+body:not(.login) #ntSummaryDashboard .nt-summary-kpi,
+body:not(.login) #ntSummaryDashboard .nt-summary-panel,
+body:not(.login) #ntSummaryDashboard .nt-summary-state {
+    background: #fff;
+    border: 1px solid #e7ecf4;
+    border-radius: 11px;
+    box-shadow: 0 4px 14px rgba(44, 68, 105, .04);
+}
+body:not(.login) #ntSummaryDashboard .nt-summary-kpi { padding: 18px; }
+body:not(.login) #ntSummaryDashboard .nt-summary-kpi-copy strong { font-size: 24px; letter-spacing: -.6px; }
+body:not(.login) #ntSummaryDashboard .nt-summary-kpi-icon { color: #5e7be0; background: #edf1ff; }
+body:not(.login) #ntSummaryDashboard .nt-summary-kpi:nth-child(2) .nt-summary-kpi-icon { color: #9871cf; background: #f4effd; }
+body:not(.login) #ntSummaryDashboard .nt-summary-kpi:nth-child(3) .nt-summary-kpi-icon { color: #229d8c; background: #e8f8f4; }
+body:not(.login) #ntSummaryDashboard .nt-summary-kpi:nth-child(4) .nt-summary-kpi-icon { color: #bc802e; background: #fff5e6; }
+body:not(.login) #ntSummaryDashboard .nt-summary-panel { padding: 19px; }
+body:not(.login) #ntSummaryDashboard .nt-summary-panel-pill,
+body:not(.login) #ntSummaryDashboard .nt-summary-rank,
+body:not(.login) #ntSummaryDashboard .nt-summary-badge { color: #5d76cf; background: #eef2ff; }
+body:not(.login) #ntSummaryDashboard .nt-summary-badge.is-web { color: #188878; background: #e8f8f4; }
+body:not(.login) #ntSummaryDashboard .nt-summary-range { background: #fff; border-color: #e3e9f1; border-radius: 8px; }
+body:not(.login) #ntSummaryDashboard .nt-summary-range-btn { color: #65758b; border-radius: 6px; }
+body:not(.login) #ntSummaryDashboard .nt-summary-range-btn.is-active { color: #526dd0; background: #edf1ff; }
+body:not(.login) #ntSummaryDashboard .nt-summary-btn { color: #53647d; background: #fff; border-color: #dce4ef; }
+body:not(.login) #ntSummaryDashboard .nt-summary-btn:hover { color: #415ec7; border-color: #879cec; }
+body:not(.login) #ntSummaryDashboard .nt-summary-btn.is-primary { color: #fff; background: #5f7de5; border-color: #5f7de5; }
+body:not(.login) #ntSummaryDashboard .nt-summary-btn.is-accent { color: #fff; background: #198c7c; border-color: #198c7c; }
+body:not(.login) #ntSummaryDashboard .nt-summary-btn:focus-visible,
+body:not(.login) #ntSummaryDashboard .nt-summary-range-btn:focus-visible { outline: 3px solid #8299ed; outline-offset: 2px; }
+body:not(.login) #ntSummaryDashboard .nt-summary-custom-range { color: #53647d; background: #fff; border-color: #e1e8f1; }
+body:not(.login) #ntSummaryDashboard .nt-summary-custom-range label { color: #53647d; }
+body:not(.login) #ntSummaryDashboard .nt-summary-custom-range input[type="datetime-local"] { color: #25344b; background: #fff; border-color: #d8e1ed; color-scheme: light; }
+body:not(.login) #ntSummaryDashboard .nt-summary-table th { color: #718198; border-color: #e8edf4; }
+body:not(.login) #ntSummaryDashboard .nt-summary-table td { color: #4f6077; border-color: #edf1f6; }
+body:not(.login) #ntSummaryDashboard .nt-summary-hour-value,
+body:not(.login) #ntSummaryDashboard .nt-summary-day-value { color: #53647b; }
+body:not(.login) #ntSummaryDashboard .nt-summary-arrow { color: #6b7fd5; }
+body:not(.login) #ntSummaryDashboard .nt-summary-bar-track,
+body:not(.login) #ntSummaryDashboard .nt-summary-hour-track,
+body:not(.login) #ntSummaryDashboard .nt-summary-day-track,
+body:not(.login) #ntSummaryDashboard .nt-summary-table-bar { background: #edf2f8; }
+body:not(.login) #ntSummaryDashboard .nt-summary-hour-track span,
+body:not(.login) #ntSummaryDashboard .nt-summary-day-track span,
+body:not(.login) #ntSummaryDashboard .nt-summary-bar-track span { background: linear-gradient(90deg, #7489e9, #5eb9c0); }
+body:not(.login) #ntSummaryDashboard .nt-summary-line-svg text[stroke] { stroke: #fff; }
+body:not(.login) #ntSummaryDashboard .nt-summary-line-svg text:not([stroke]) { fill: #56667c; }
+@media (max-width: 680px) {
+    body:not(.login) #ntSummaryDashboard { padding: 15px; }
+    body:not(.login) #ntSummaryDashboard .nt-summary-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+    body:not(.login) #ntSummaryDashboard .nt-summary-kpi { padding: 12px; }
+    body:not(.login) #ntSummaryDashboard .nt-summary-kpi-copy strong { font-size: 19px; }
+}
+@media (max-width: 380px) { body:not(.login) #ntSummaryDashboard .nt-summary-kpis { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { body:not(.login) #ntSummaryDashboard * { transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; } }
+
+/* All Devices: light cards for real server and device data. */
+body:not(.login) #ntServerStatsSummary {
+    color: #263750;
+    background: #fff;
+    border-color: #e7ecf4;
+    box-shadow: 0 4px 14px rgba(44,68,105,.05);
+}
+body:not(.login) #ntServerStatsSummary .nt-server-stats-head h2,
+body:not(.login) #ntServerStatsSummary .nt-server-stat-value,
+body:not(.login) #ntServerStatsSummary .nt-server-stat-metrics strong { color: #263750; }
+body:not(.login) #ntServerStatsSummary .nt-server-stats-eyebrow { color: #6079d9; }
+body:not(.login) #ntServerStatsSummary .nt-server-stats-updated,
+body:not(.login) #ntServerStatsSummary .nt-server-stat-label,
+body:not(.login) #ntServerStatsSummary .nt-server-stat-value small,
+body:not(.login) #ntServerStatsSummary .nt-server-stat-metrics span,
+body:not(.login) #ntServerStatsSummary .nt-server-stat-sub { color: #596b82; }
+body:not(.login) #ntServerStatsSummary .nt-server-stat-card { background: #f9fbfe; border-color: #e9eef5; }
+body:not(.login) #ntServerStatsSummary .nt-server-stat-icon { color: #5f7cde; background: #edf1ff; }
+body:not(.login) #ntServerStatsSummary .nt-server-stat-card:nth-child(2) .nt-server-stat-icon { color: #a071cb; background: #f5effc; }
+body:not(.login) #ntServerStatsSummary .nt-server-stat-card:nth-child(3) .nt-server-stat-icon { color: #198e7c; background: #eaf8f3; }
+body:not(.login) #ntServerStatsSummary .nt-server-stat-bar { background: #e8eef6; }
+body:not(.login) #ntServerStatsSummary .nt-server-stat-bar span { background: linear-gradient(90deg, #738be9, #51bbaa); }
+body:not(.login) #ntServerStatsSummary .nt-server-stat-bar.is-danger span { background: #c85564; }
+body:not(.login) #ntDeviceDashboard .nt-device-card {
+    background: #fff;
+    border-color: #e2e9f3;
+    color: #263750;
+    box-shadow: 0 4px 14px rgba(44,68,105,.05);
+    transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+body:not(.login) #ntDeviceDashboard .nt-device-card:hover,
+body:not(.login) #ntDeviceDashboard .nt-device-card:focus-visible { border-color: #8399ed; box-shadow: 0 7px 20px rgba(88,111,187,.14); }
+body:not(.login) #ntDeviceDashboard .nt-device-card:focus-visible { outline: 3px solid #8ca2ee; outline-offset: 2px; }
+body:not(.login) #ntDeviceDashboard .nt-device-icon { background: #edf1ff; color: #6079d9; }
+body:not(.login) #ntDeviceDashboard .nt-device-address,
+body:not(.login) #ntDeviceDashboard .nt-device-platform { color: #596b82; }
+body:not(.login) #ntDeviceDashboard .nt-device-platform.is-windows { color: #426dc3; }
+body:not(.login) #ntDeviceDashboard .nt-device-platform.is-linux { color: #a66e1e; }
+body:not(.login) #ntDeviceDashboard .nt-device-platform.is-ssh { color: #6553b5; }
+body:not(.login) #ntDeviceDashboard .nt-device-connect { color: #167d6e; background: #eaf9f4; border-color: #9cdbca; }
+body:not(.login) #ntDeviceDashboard .nt-device-connect:hover,
+body:not(.login) #ntDeviceDashboard .nt-device-connect:focus-visible { color: #116757; background: #d8f2e9; box-shadow: none; outline: 2px solid #4ea995; outline-offset: 2px; }
+body:not(.login) #ntDeviceDashboard .nt-device-status.is-online,
+body:not(.login) #ntDeviceDashboard .nt-device-status.is-agentless-on { color: #16806e; box-shadow: none; }
+body:not(.login) #ntDeviceDashboard .nt-device-status.is-offline { color: #ba4e5c; box-shadow: none; }
+body:not(.login) #ntDeviceDashboard .nt-device-status.is-warning,
+body:not(.login) #ntDeviceDashboard .nt-device-status.is-agentless-off { color: #98621e; box-shadow: none; }
+@media (prefers-reduced-motion: reduce) {
+    body:not(.login) #ntDeviceDashboard .nt-device-card,
+    body:not(.login) #ntDeviceDashboard .nt-device-connect { transition: none; }
+}

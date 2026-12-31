@@ -2685,7 +2685,8 @@
                 var connectBtn = document.createElement('button');
                 connectBtn.type = 'button';
                 connectBtn.className = 'nt-device-connect';
-                connectBtn.title = 'Connect to ' + escapeText(node.name || 'device');
+                connectBtn.title = 'Connect to ' + (node.name || 'device');
+                connectBtn.setAttribute('aria-label', connectBtn.title);
                 connectBtn.appendChild(makeIcon('fa-arrow-right-to-bracket', 'fa-solid'));
                 connectBtn.appendChild(document.createTextNode(' Connect'));
                 connectBtn.addEventListener('click', function (event) {
@@ -2701,7 +2702,8 @@
                 var editBtn = document.createElement('button');
                 editBtn.type = 'button';
                 editBtn.className = 'nt-device-connect nt-device-edit';
-                editBtn.title = 'Assign access groups';
+                editBtn.title = 'Assign access groups for ' + (node.name || 'device');
+                editBtn.setAttribute('aria-label', editBtn.title);
                 editBtn.appendChild(makeIcon('fa-users-gear', 'fa-solid'));
                 editBtn.addEventListener('click', function (event) {
                     event.preventDefault();
@@ -2731,11 +2733,15 @@
             grid.appendChild(card);
         });
         var showWebApps = (deviceGroupTab === 'all') || (deviceGroupTab === 'webapp');
-        if (showWebApps) renderWebAppCards(grid);
-        if (!list.length && !((showWebApps) && (ntWebApps.length > 0))) {
+        var visibleWebApps = showWebApps ? filteredWebApps(ntWebApps) : [];
+        if (showWebApps) renderWebAppCards(grid, visibleWebApps);
+        if (!list.length && !visibleWebApps.length) {
             var empty = document.createElement('div');
             empty.className = 'nt-device-empty';
-            empty.textContent = (deviceGroupTab === 'webapp') ? 'No web applications are currently available.' : 'No devices are currently available.';
+            var searchInput = document.getElementById('SearchInput');
+            empty.textContent = (searchInput && searchInput.value.trim())
+                ? 'No resources match your search.'
+                : ((deviceGroupTab === 'webapp') ? 'No web applications are currently available.' : 'No devices or web applications are currently available.');
             grid.appendChild(empty);
         }
         root.appendChild(grid);
@@ -2743,8 +2749,8 @@
         native.classList.add('nt-native-devices-hidden');
     }
 
-    function renderWebAppCards(grid) {
-        ntWebApps.forEach(function (app) {
+    function renderWebAppCards(grid, apps) {
+        apps.forEach(function (app) {
             var card = document.createElement('div');
             card.className = 'nt-device-card nt-webapp-card';
             card.title = app.name + ' - ' + app.url;
@@ -2778,6 +2784,7 @@
             var connect = document.createElement('button');
             connect.type = 'button';
             connect.className = 'nt-device-connect';
+            connect.setAttribute('aria-label', 'Connect to ' + (app.name || 'web application'));
             connect.appendChild(makeIcon('fa-arrow-right-to-bracket', 'fa-solid'));
             connect.appendChild(document.createTextNode(' Connect'));
             connect.addEventListener('click', function (event) { event.preventDefault(); event.stopPropagation(); openWebApp(app); });
@@ -2786,7 +2793,8 @@
                 var appGroupBtn = document.createElement('button');
                 appGroupBtn.type = 'button';
                 appGroupBtn.className = 'nt-device-connect nt-device-edit nt-webapp-groups';
-                appGroupBtn.title = 'Assign access groups';
+                appGroupBtn.title = 'Assign access groups for ' + (app.name || 'web application');
+                appGroupBtn.setAttribute('aria-label', appGroupBtn.title);
                 appGroupBtn.appendChild(makeIcon('fa-users-gear', 'fa-solid'));
                 appGroupBtn.addEventListener('click', function (event) {
                     event.preventDefault();
@@ -3180,7 +3188,7 @@
         var niceMax = step * tickCount;
         function xAt(i) { return (count <= 1) ? (padL + plotW / 2) : (padL + (plotW * i / (count - 1))); }
         function yAt(v) { return padT + plotH - (Math.max(0, Number(v) || 0) / niceMax) * plotH; }
-        var labelHalo = opts.labelHalo || '#142135';
+        var labelHalo = opts.labelHalo || '#ffffff';
         var svg = '<svg class="nt-summary-line-svg" width="' + width + '" height="' + height + '" viewBox="0 0 ' + width + ' ' + height + '" role="img" style="width:' + width + 'px;max-width:none;height:auto;display:block">';
         for (var ti = 0; ti <= tickCount; ti++) {
             var val = step * ti;
@@ -3243,7 +3251,7 @@
         var panel = document.createElement('div');
         panel.id = 'ntSummaryDashboard';
         panel.className = 'nt-summary-dashboard';
-        var html = '<div class="nt-summary-head"><div><span class="nt-summary-eyebrow">NTCD ANALYTICS</span><h2>Access Summary</h2><p>Most accessed devices, user access patterns and peak connection times for ' + escapeHtml(summaryRangeLabel().toLowerCase()) + '.</p></div>' +
+        var html = '<div class="nt-summary-head"><div><span class="nt-summary-eyebrow">CONNECT ANALYTICS</span><h2>Access Summary</h2><p>Most accessed devices, user access patterns and peak connection times for ' + escapeHtml(summaryRangeLabel().toLowerCase()) + '.</p></div>' +
             '<div class="nt-summary-controls">' +
             '<div class="nt-summary-range">' +
             [[7, 'Last 7 days'], [30, 'Last 30 days'], [0, 'All time'], ['custom', 'Custom']].map(function (r) {
@@ -3294,8 +3302,8 @@
         html += '<section class="nt-summary-panel nt-summary-panel-wide"><div class="nt-summary-panel-head"><div><h3>Sessions and Account Activity</h3><p>Sessions started and successful account logins per day</p></div><span class="nt-summary-panel-pill">' + daily.length + (daily.length === 1 ? ' day' : ' days') + '</span></div>';
         if (!daily.length) html += '<div class="nt-summary-empty">No activity in this time range.</div>';
         else html += summaryLineChartMarkup([
-            { name: 'Sessions', color: '#ffb26b', values: daily.map(function (d) { return d.sessions || 0; }), unit: 'sessions' },
-            { name: 'Account activity', color: '#78baff', values: daily.map(function (d) { return d.accountLogins || 0; }), unit: 'logins' }
+            { name: 'Sessions', color: '#bd762c', values: daily.map(function (d) { return d.sessions || 0; }), unit: 'sessions' },
+            { name: 'Account activity', color: '#5379db', values: daily.map(function (d) { return d.accountLogins || 0; }), unit: 'logins' }
         ], dayLabels, { height: 220 });
         html += '</section>';
 
@@ -3320,8 +3328,8 @@
         html += '<section class="nt-summary-panel nt-summary-panel-wide"><div class="nt-summary-panel-head"><div><h3>Concurrent Target Sessions</h3><p>Maximum simultaneous sessions on each day</p></div><span class="nt-summary-panel-pill">Peak ' + maxConcurrent + '</span></div>';
         if (!concurrent.length || !dayLabels.length) html += '<div class="nt-summary-empty">No concurrency data.</div>';
         else html += summaryLineChartMarkup([
-            { name: 'Max concurrent', color: '#6fa8ff', fill: true, values: concurrent.map(function (d) { return d.max || 0; }), unit: 'sessions' },
-            { name: 'Average concurrent', color: '#a8d6ff', values: concurrent.map(function (d) { return d.avg || 0; }), unit: 'sessions' }
+            { name: 'Max concurrent', color: '#5379db', fill: true, values: concurrent.map(function (d) { return d.max || 0; }), unit: 'sessions' },
+            { name: 'Average concurrent', color: '#168b7e', values: concurrent.map(function (d) { return d.avg || 0; }), unit: 'sessions' }
         ], dayLabels, { height: 200 });
         html += '</section>';
 
@@ -3575,6 +3583,17 @@
         var input = document.getElementById('SearchInput');
         var select = document.getElementById('DevFilterSelect');
         return ((input && input.value) || '') + '::' + ((select && select.value) || '');
+    }
+
+    // Apply the same free-text search to web application cards. Device-only
+    // status filters do not imply a web application's availability.
+    function filteredWebApps(apps) {
+        var input = document.getElementById('SearchInput');
+        var query = input && input.value ? input.value.trim().toLowerCase() : '';
+        if (!query) return apps;
+        return apps.filter(function (app) {
+            return [app.name, app.url].filter(Boolean).join(' ').toLowerCase().indexOf(query) >= 0;
+        });
     }
 
     function filteredNodes(list) {
@@ -7059,7 +7078,7 @@
             if (pe.reason) html += '<div class="nt-access-reason">Reason: ' + esc(pe.reason) + '</div>';
             html += '<div class="nt-access-note">An NTCD administrator must approve this request. You cannot approve your own request. Once approved, click Connect again (or the connection will proceed automatically after an auto-approval).</div>';
             html += '<button type="button" class="nt-vault-btn is-danger" id="ntAccCancelPending" data-req-id="' + esc(pe.id) + '"><i class="fa-solid fa-ban"></i> Cancel request #' + esc(pe.id) + '</button>';
-            html += '<div id="ntAccReqStatus" class="nt-vault-editor-status"></div></div>';
+            html += '<div id="ntAccReqStatus" class="nt-vault-editor-status" role="status" aria-live="polite"></div></div>';
             window.setModalContent('xxAddAgent', esc('Access required — ' + (t.name || '')), html);
             window.showModal('xxAddAgentModal', 'idx_dlgOkButton', null);
             var cb = document.getElementById('ntAccCancelPending');
@@ -7078,17 +7097,17 @@
         html += '<label class="nt-ssh-field">Duration<select id="ntAccReqDuration" class="form-select">';
         (p.durations || [15, 60, 240, 480, 1440]).forEach(function (m) { html += '<option value="' + m + '">' + esc(durLabel(m)) + '</option>'; });
         html += '</select></label>';
-        html += '<label class="nt-ssh-field">Ticket reference' + (p.ticketRequired ? ' (required)' : ' (optional)') + '<input id="ntAccReqTicket" class="form-control" maxlength="128" autocomplete="off"></label>';
+        html += '<label class="nt-ssh-field">Ticket Reference' + (p.ticketRequired ? ' (Required)' : ' (Optional)') + '<input id="ntAccReqTicket" class="form-control" maxlength="128" autocomplete="off"' + (p.ticketRequired ? ' aria-required="true"' : '') + '></label>';
         html += '</div>';
-        html += '<label class="nt-ssh-field">Reason<textarea id="ntAccReqReason" class="form-control" rows="3" maxlength="500" placeholder="Why do you need access?"></textarea></label>';
-        html += '<div id="ntAccReqStatus" class="nt-vault-editor-status"></div>';
+        html += '<label class="nt-ssh-field">Reason (Required)<textarea id="ntAccReqReason" class="form-control" aria-required="true" rows="3" maxlength="500" placeholder="Why do you need access?"></textarea></label>';
+        html += '<div id="ntAccReqStatus" class="nt-vault-editor-status" role="status" aria-live="polite"></div>';
         if (isFullAdmin() && p.breakGlass) {
             html += '<div class="nt-access-breakglass"><div class="nt-access-breakglass-title"><i class="fa-solid fa-triangle-exclamation"></i> Emergency break-glass (administrators only)</div>' +
                 '<div class="nt-access-note">Bypass the approval wait for an emergency. Break-glass access is logged, time-limited (30 min) and requires a post-hoc review by another administrator.</div>' +
                 '<button type="button" class="nt-vault-btn is-danger" id="ntAccBreakGlass"><i class="fa-solid fa-bolt"></i> Break-glass access</button></div>';
         }
         html += '</div>';
-        window.setModalContent('xxAddAgent', esc('Request access — ' + (t.name || '')), html);
+        window.setModalContent('xxAddAgent', esc('Request Access — ' + (t.name || '')), html);
         window.showModal('xxAddAgentModal', 'idx_dlgOkButton', function () {
             var statusEl = document.getElementById('ntAccReqStatus');
             function fail(msg) { if (statusEl) { statusEl.textContent = msg; statusEl.className = 'nt-vault-editor-status is-error'; } return false; }
@@ -7114,7 +7133,7 @@
             });
             return false;
         });
-        try { document.getElementById('idx_dlgOkButton').textContent = 'Send request'; } catch (e) { }
+        try { document.getElementById('idx_dlgOkButton').textContent = 'Send Request'; } catch (e) { }
         var bgBtn = document.getElementById('ntAccBreakGlass');
         if (bgBtn) bgBtn.addEventListener('click', function () {
             var statusEl = document.getElementById('ntAccReqStatus');

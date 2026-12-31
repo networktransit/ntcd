@@ -2,6 +2,8 @@
 
 Deployable NTCD Control Center installer for **Ubuntu 24.04 LTS minimal**.
 
+For the target Connect interface, role-specific workflows, and implementation acceptance criteria, see [DESIGN.md](DESIGN.md).
+
 It installs a clean customer instance of NTCD — no production database, secrets, certificates, vault keys or recordings are shipped in this repository.
 
 ## What the installer deploys

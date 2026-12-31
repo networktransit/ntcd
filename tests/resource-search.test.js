@@ -1,0 +1,18 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const source = fs.readFileSync('modules/meshcentral/public/scripts/custom.js', 'utf8');
+const start = source.indexOf('    function filteredWebApps(apps) {');
+const end = source.indexOf('    function filteredNodes(list)', start);
+assert(start >= 0 && end > start);
+let query = '';
+const context = { document: { getElementById: () => ({ value: query }) } };
+vm.createContext(context);
+vm.runInContext(source.slice(start, end), context);
+const apps = [{name:'Portal',url:'https://portal.example'}, {name:'Operations',url:'https://ops.example'}];
+assert.equal(context.filteredWebApps(apps).length, 2);
+query = ' PORTAL '; assert.equal(context.filteredWebApps(apps)[0].name, 'Portal');
+query = 'ops.example'; assert.equal(context.filteredWebApps(apps)[0].name, 'Operations');
+query = 'missing'; assert.equal(context.filteredWebApps(apps).length, 0);
+console.log('Web application search tests passed.');
