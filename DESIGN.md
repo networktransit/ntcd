@@ -227,3 +227,97 @@ Run the repository's applicable automated tests (for the current Node test files
 - [ ] Verify deployment version, backup/rollback procedure and service restart effects, and remove temporary staging access when testing is finished.
 
 Document remaining gaps and actual evidence in the implementation or release record. Treat this specification as the intended design; update it only when an explicit product decision or verified implementation warrants a change.
+
+## Detailed Function and Integration Inventory
+
+This inventory expands the workflow requirements above using the repository source as the starting point. It includes native MeshCentral capabilities that may be visible only for certain roles, server features, domains, device types or configuration. **Availability is conditional:** do not enable or expose a function merely because it appears here. Conversely, preserve every capability actually present in the installed console. Because the inherited template alone contains thousands of lines and functionality can be dynamically enabled, this source inventory cannot independently prove that every runtime button has been found; the next implementer must complete the runtime button-by-button audit in the checklist and add any missing entries here.
+
+### Authentication and Account
+
+- Login: username/password, the existing MFA token input and validation, submission, errors, sign-in state, logout, and any domain-specific variants. Preserve session expiration and reauthentication behavior.
+- Registration/account creation where enabled: username, email mapping, password and confirmation, password strength/rules and validation; administrator creation includes role, access-group assignment and MFA enrollment options where supported. Preserve existing restrictions, rather than inventing new registration access.
+- Password reset and recovery: request/reset flows, password rules and strength feedback, confirmation, expired/invalid links, cancel and return to sign in.
+- My Account: identity and account details, edit login username, password changes, existing MFA enrollment, confirmation and removal/recovery controls, account-specific security and other native actions visible for the current role. Preserve native dialogs and their server responses. Viewer mobile requires a visible return to My Devices.
+- Entry points: `installCustomLogin`, `installSimpleRegistration`, `installResetPasswordStrength`, `installCombinedLogin`, `openLoginUsernameDialog`, `upgradeNativeMfaDialog` and account-creation helpers in `modules/meshcentral/public/scripts/custom.js`; account/login templates and native account handlers also need inspection. The server routes include `login`, `logout`, `changepassword`, `createaccount`, `resetpassword`, `resetaccount` and, if enabled, `deleteaccount`; availability and exact semantics come from the current server.
+
+### Summary, Reporting and Status
+
+- Show server CPU, memory, storage/disk, resource and device statistics that are actually supplied; retain server-statistics and disk detail/ring behavior, offline/unavailable and loading states, units and refresh information. Preserve links or drill-downs provided by the live app.
+- Preserve Summary time-range controls including custom dates, session/account activity, group and user-to-device access information, charts and KPI details. Support the actual CSV export and HTML report downloads, with current filters and date range reflected accurately. Avoid creating or implying unimplemented traffic metrics.
+- Source: `ntInstallDiskStatistic`, `renderServerStatistics`, `loadSummary`, `renderSummaryDashboard`, `bindSummaryControls`, `summaryCsvText`, `summaryHtmlReport`, `downloadSummaryCsv`, `downloadSummaryHtmlReport` in `custom.js`; `ntsummary.ashx`, `ntdrive.ashx`, `ntdevstatus.ashx` handlers in `webserver.js`.
+
+### Devices, Groups and Applications
+
+- Device directory: grid/list layouts where available; free-text search, web-app-inclusive search, device state and type filters, status refresh, selected counts, sorting and group views. Preserve device identity, OS/platform, online/offline/agentless status, address and actual connection affordances. Device and app cards must use distinct appropriate icons.
+- Add Devices: preserve the unified type-first workflow, device-type-specific fields and validation, access-group assignment, agentless SSH and Windows/Linux agent paths, server-side credential storage and any role restrictions. Keep native add-device behavior and all error states. Keep agent download/installer links and gateway setup instructions for Windows and Ubuntu where provided, as well as Windows enforcement instructions and any provisioning progress. Do not expose agent bootstrap credentials.
+- Agent devices: install/download agent, select or create the correct device group, check connectivity and assign access; ensure creation of an additional agent group works when one or more already exist. Preserve the native device detail panels and their actions, subject to device rights and features.
+- Access Groups: create, inspect, rename/edit where supported, remove with confirmation, manage member users and assigned devices, add/remove memberships, save changes, prune unused groups and handle conflicting or partial updates. Preserve display of actual group names, not just counts. Keep device and user membership operations distinct.
+- Web applications: list/create/edit/delete where authorized, assign access groups and relevant credential bindings, open through the existing proxy or isolated browser path, show actual session and download behavior, and retain application-specific policy and permissions. Review web-session audit and action/error states. Preserve managed browser cleanup, lifecycle and session termination.
+- Relevant code: `ntShowAddDevicesDialog`, `openAddAgentFlow`, `ntGatewaySetupLinks`, `showEnforcementCommand`, `installNtDeviceStatusDashboard`, `renderGroupsSection`, `openGroupDevicesDialog`, `saveGroupDeviceChanges`, `installAccessGroupsUi`, `openGroupManager`, `saveDeviceGroups`, `saveUserGroups`, `openWebAppsDialog` and `openWebApp` in `custom.js`; `ntgroups.js`, `ntprovision.js`, `ntwebapps.js`, `ntbrowser.js`, `ntwebproxy.js`, `ntwebsession.js`; `ntgroups.ashx`, `ntwebapps.ashx`, `ntbrowser.ashx`, `ntdownloads.ashx` and `/ntweb/` handlers in `webserver.js`.
+
+### Viewer Device Detail, Sessions and Files
+
+Preserve both the redesigned resource cards and the native downstream device screens; clicking a card is only the beginning of the workflow. For each actual assigned target and role, inventory the existing capabilities and native buttons for device details, desktop, terminal, files, clipboard and connection/disconnection, and any protocol-specific dialogs, display/quality options, available session controls and errors. Preserve permission-dependent actions and protocol routing for agent desktop, SSH, RDP and web applications. Do not infer a feature exists for all resources.
+
+- Desktop previews: explicit Connect All/Disconnect All, per-target connection and actual 3/5 layout choices, individual preview state, target-specific JIT checks, and mobile viewport behavior. Confirm reconnects do not create orphaned sessions and navigation does not silently misrepresent connection state.
+- Terminal: connect/disconnect and any existing input/output actions, including copy selection and paste via supported clipboard permissions; preserve keyboard behavior, text selection and server audit capture. Do not bypass browser clipboard permissions.
+- File manager: actual directory listing/navigation, permitted file operations, transfer progress and success/failure behavior provided by the native interface. Multi-target upload needs independent checks per target and queue-versus-delivery feedback. Preserve existing download and upload endpoints and permissions; do not invent a delivery receipt.
+- Selection and exports: preserve target selection, bulk actions, JSON/CSV device list export where available, and accurate per-target results for partial failure or offline resources.
+- Relevant code: `connectToNode`, `connectToNodeProceed`, `installOperatorPreviewGate`, `installOperatorSessionGate`, `installTerminalClipboard` in `custom.js`; native session and device panels in `default3.handlebars`; `uploadfile.ashx`, `uploadfilebatch.ashx`, `downloadfile.ashx` and relay handlers in `webserver.js` and the related server modules. Validate the exact native functions on the deployed version.
+
+### Users and Roles
+
+- Preserve administrator user list/search, user detail, creation, editing, deletion/disablement when the current system provides it, account role changes, access-group membership and session termination controls. Match existing validation, confirmation and minimum-administrator restrictions. Do not assume all options are exposed to every administrative role.
+- Create Account must preserve role-dependent group requirements, MFA deferred/enrollment mode, generated MFA QR and validation, server errors and cancel behavior. Where the current product removes native user-group membership UI in favor of Access Groups, keep that product-specific behavior and underlying permissions intact.
+- Preserve auditor read-only access as implemented, including audit and live-session watching where allowed; do not grant disconnect or administrative edit merely because a screen is visible.
+- Source: `currentCreateAccountRole`, `injectCreateAccountRole`, `validateCreateAccountGroups`, `injectCreateAccountMfa`, `generateCreateAccountMfa`, `injectCreateAccountGroups`, `processUsersList`, `processUserDetail`, `stopUserSessions` in `custom.js`; native user handlers in `default3.handlebars` and `meshuser.js`.
+
+### Session Audit and Live Sessions
+
+- Session Audit: list and filter session records; show protocol, user, target, start/end, duration, status, metadata and associated activity as supplied. Retain source-specific web session activity as well as native recordings. Handle inaccessible, unavailable, empty and malformed recordings.
+- Recording playback: keep SSH replay, GUI/desktop replay and native recording playback paths; play, restart, timeline/progress and downloads where supported, event decoding and input/output analysis. Respect the user's recording access rights; avoid exposing sensitive terminal content to unauthorized roles. Preserve selection context when returning from details.
+- Live Sessions: current rows, durations, history and refresh; authorized read-only watch where supported; disconnect confirmation and real outcome; live state updates when a session ends elsewhere. Audit force-disconnect actions. Distinguish viewing a session from controlling it.
+- Source: `renderAuditWorkspace`, `renderAuditDetail`, `auditMetadataRows`, `findAuditRecording`, `decodeAuditRecording`, `initSshReplay`, `initGuiReplay`, `loadWebAudit`, `loadRawActivity`, `installPlayerAuditBridge`, `requestSessions`, `watchSession`, `disconnectSession` in `custom.js`; `ntaudit.ashx`, `ntlivesessions.ashx`, WebSocket `ntlive.ashx`, `ntdisconnect.ashx`; `ntLiveSessions` and `ntDisconnectSession` commands in `meshuser.js`.
+
+### Session Policy and JIT Access
+
+Treat session policy and JIT policy as separate features with separate existing data and scopes. Do not replace one with the other.
+
+- Session Policy: inspect and retain every actual field, allowed value, default, validation, scope and priority in `ntpolicy.js` and the `formHtml`/`collectForm` code. Preserve global, group and per-device policy resolution and clearing overrides, effective-policy display, save confirmation and any platform enforcement. Include control of actual session restrictions such as supported clipboard/key combinations where implemented. Do not guess policy field names or precedence; follow the backend resolver.
+- JIT: My Access grants and requests; pending request cancellation; administrator approvals, denial, active grants and revoke; break-glass reviews and review action; global, group, device and web-application policy display, create/edit/remove overrides, and effective-policy behavior. Preserve single/dual approval and prevent the requester or the same administrator from satisfying approvals contrary to server rules. Display decision comments, ticket, reason, duration and expiry as returned by the server.
+- Keep request creation and policy checks on both device and web application connections. Handle per-target access checks for bulk actions and previews, grant expiry and administrator revocation on active transports, and server audit of access events. Validate each server path independently.
+- Source: `install`/`renderPanel` for Session Policy and `renderMine`, `renderApprovals`, `renderGrants`, `renderReviews`, `renderPolicies`, `openPolicyEditor`, `openRequestModal`, `gateConnect` for JIT in `custom.js`; `ntpolicy.js`, `ntaccess.js`, `ntGetPolicy`/`ntSetPolicy` WebSocket commands and `ntaccess.ashx`.
+
+### Credential Vault, Rotation and Discovery
+
+- Credentials tab: search by credential, user or target; list type, user/domain, bindings, access grants, usage and rotation status; add, edit, delete, authorized reveal, immediate rotation or mark-rotated where applicable. Preserve empty and no-results states, refresh, current busy/error state and audit trail.
+- Editor: preserve supported credential types and fields, bindings to supported device/app references, principal/access-group grants, type-dependent fields, per-secret rotation settings, validation, and safe handling of unchanged secret material. Show secrets only after an authorized reveal and avoid caching or logging them.
+- Rotation: global rule and per-credential rules; manual-only, scheduled and immediate rotation where supported; preflight, success, failure, rollback/partial-failure result and rotation history. Never falsely imply a remote password changed merely because a request was accepted. Preserve existing backend behavior, scheduling, audit and security checks.
+- Discovery: run a scan, show in-progress and per-device errors, enumerate existing account findings and privilege/source, distinguish vaulted versus unvaulted, and start Vault Account from a finding. Preserve current reconciliation against bindings and any supported device-specific scan limitations.
+- Source: `renderCredentialsMain`, `renderAuditSide`, `renderHistoryMain`, `renderDiscoveryMain`, `openEditor`, `openPolicyDialog`, `showReveal`, `startDiscovery`, `pollDiscovery`, `onPanelClick` in `custom.js`; `ntvault.js`, `ntrotation.js`, `ntvault.ashx` in `webserver.js`. The CLI `ntvault-cli.js` is an operational interface; do not assume it is a GUI function, but preserve compatibility with its underlying data.
+
+### System Settings
+
+- Network: current hostname, primary address/CIDR, gateway, DNS servers (add/remove entries), edit and apply; display validation and connectivity warnings. Preserve pending-change countdown, explicit Keep Changes and Revert Now, and server-side automatic rollback. An apply request is not a confirmed persistent change.
+- Time synchronization: NTP enable/synchronization status, list of servers, validation and save outcome. Retain limits and supported input formats from server validation.
+- Retention: enable/disable, retention periods for recordings, session/access audit and vault/JIT audit, save, preview cleanup, run cleanup with appropriate confirmation and actual result, last run and relevant paths. Preserve the actual exclusion of credentials and access policies from cleanup; do not claim every kind of data is retained without checking the backend. Zero-day values follow existing semantics.
+- Syslog: destination list; create, edit, save, cancel, delete and test; name, host, port, transport, enabled state and event-category selection; per-destination status, validation, test result and errors. Preserve supported transports and configured categories.
+- Source: `renderNetwork`, `renderRetention`, `renderSyslog`, `readSyslogForm`, `readRetentionForm` and corresponding `data-nt-settings` handlers in `custom.js`; `ntsettings.js` and `ntsettings.ashx` in `webserver.js`.
+
+### Shared Technical Contracts and Migration Procedure
+
+The UI uses a mixture of native MeshCentral markup/handlers, dynamically injected NTCD workspaces, HTTP endpoints and server WebSocket commands. Before implementing a screen, trace the existing control from DOM event through its client handler, endpoint/command, authorization check, persistence and response. Preserve domain prefixes through the existing URL helper, CSRF/session protections, error/status codes, response correlation and existing permission checks. Avoid replacing working native dialogs with static prototype forms.
+
+The repository currently registers these NTCD-specific routes in `webserver.js`: `ntaudit.ashx`, `ntdevstatus.ashx`, `ntdrive.ashx`, `ntbrowser.ashx`, `ntgroups.ashx`, `ntsummary.ashx`, `ntwebapps.ashx`, `ntvault.ashx`, `ntaccess.ashx`, `ntsettings.ashx`, `ntdownloads.ashx`, `ntlivesessions.ashx`, `ntlive.ashx` (WebSocket), and `ntdisconnect.ashx`. Methods and permissions differ; read each handler rather than assuming they are interchangeable. Native MeshCentral endpoints and WebSocket commands remain part of the product and must be inventoried separately.
+
+The custom client currently exposes these explicit action names; preserve their effect and server validation when redesigning their controls:
+
+| Workspace | Current client actions |
+| --- | --- |
+| Vault | `add`, `close`, `delete`, `edit`, `mark-rotated`, `policy`, `refresh`, `reveal`, `rotate-now`, `run-discovery`, `tab`, `vault-account` |
+| Access | `add-override`, `approve`, `cancel-req`, `delete-policy`, `deny`, `edit-policy`, `refresh`, `review`, `revoke`, `tab`; request and break-glass actions are also initiated by flow-specific handlers |
+| Settings | `close`, `dns-add`, `dns-remove`, `edit-address`, `edit-hostname`, `network-apply`, `network-confirm`, `network-revert`, `ntp-apply`, `refresh`, `retention-preview`, `retention-run`, `retention-save`, `syslog-cancel-edit`, `syslog-delete`, `syslog-edit`, `syslog-new`, `syslog-save`, `syslog-test`, `tab` |
+
+These strings are a source-derived navigation aid, not a substitute for inspecting dynamically constructed controls or native handlers. Avoid styling only these actions while overlooking native device, account, file and session controls.
+
+Recommended execution order: (1) capture the runtime inventory for each role and server feature flag; (2) build shared theme, typography, controls and accessible shell; (3) migrate the viewer and its end-to-end device/JIT flows; (4) migrate administrator workspaces and all nested dialogs in the inventory; (5) run authorization and visual regression checks; (6) compare every original control and destination against the new interface and document evidence. Use small changes that preserve existing server contracts, and update this document as new source or runtime behavior is discovered.
