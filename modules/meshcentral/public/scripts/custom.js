@@ -8779,7 +8779,6 @@
 /* Connect appearance: shared preference; operator theme is rolled out first. */
 (function installConnectAppearance() {
     'use strict';
-    if (!document.body || document.body.classList.contains('login')) return;
     var key = 'connect-ui-appearance';
     var dark = false;
     try { dark = localStorage.getItem(key) === 'dark'; } catch (ignore) { }
@@ -8805,7 +8804,11 @@
         header.insertBefore(button, header.firstChild);
         apply();
     }
-    apply();
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount);
-    else mount();
+    function start() {
+        if (!document.body || document.body.classList.contains('login')) return;
+        apply();
+        mount();
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+    else start();
 }());
