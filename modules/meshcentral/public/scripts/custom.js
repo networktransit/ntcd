@@ -2462,8 +2462,8 @@
     function nodeSignature(list) {
         return list.map(function (node) {
             var agentId = node.agent && node.agent.id || '';
-            return [node._id, node.conn || 0, node.name || '', node.host || '', agentId, node.warning || '', node.error || ''].join('|');
-        }).sort().join('||');
+            return [node._id, node.conn || 0, node.name || '', node.host || '', agentId, node.warning || '', node.error || '', node.v].join('|');
+        }).join('||');
     }
 
     function makeIcon(className, style) {
@@ -3582,7 +3582,8 @@
     function filterState() {
         var input = document.getElementById('SearchInput');
         var select = document.getElementById('DevFilterSelect');
-        return ((input && input.value) || '') + '::' + ((select && select.value) || '');
+        var sort = document.getElementById('sortselect');
+        return ((input && input.value) || '') + '::' + ((select && select.value) || '') + '::' + ((sort && sort.value) || '');
     }
 
     // Apply the same free-text search to web application cards. Device-only
@@ -3602,10 +3603,9 @@
         var query = input && input.value ? input.value.trim().toLowerCase() : '';
         var filter = select && select.value ? select.value : '';
         return list.filter(function (node) {
-            var state = stateInfo(node).key;
-            if (filter === 'Online' && state !== 'online') return false;
-            if (filter === 'Offline' && state !== 'offline') return false;
-            if (filter === 'Sessions' && !(node.sessions && Object.keys(node.sessions).length)) return false;
+            // MeshCentral computes the complete filter and prefixed-search
+            // semantics on node.v, including stars, tags, sessions and AMT.
+            if ((filter && filter !== '0') || /(?:^|\s)!?(?:user|u|ip|group|g|tag|t|atag|a|os|amt|desc|wsc|connectivity|c):/i.test(query)) return node.v === true;
             if (query) {
                 var haystack = [node.name, node.rname, node.host, node.ip, node.hostname, node.desc].filter(Boolean).join(' ').toLowerCase();
                 if (haystack.indexOf(query) < 0) return false;
