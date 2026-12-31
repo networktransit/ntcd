@@ -7284,7 +7284,6 @@
             });
             return false;
         });
-        try { document.getElementById('idx_dlgOkButton').textContent = 'Send Request'; } catch (e) { }
         var bgBtn = document.getElementById('ntAccBreakGlass');
         if (bgBtn) bgBtn.addEventListener('click', function () {
             var statusEl = document.getElementById('ntAccReqStatus');

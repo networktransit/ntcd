@@ -7224,8 +7224,17 @@ module.exports.CreateWebServer = function (parent, db, args, certificates, doneF
                 tlsCertHash = obj.webCertificateFullHashs[cmd.domain.id];
                 if (tlsCertHash != null) { tlsCertHash = Buffer.from(tlsCertHash, 'binary').toString('hex'); }
             }
+            var batchPending = cmd.nodeids.length, batchQueued = 0;
+            function finishBatchTarget(queued) {
+                if (queued) batchQueued++;
+                if (--batchPending === 0) {
+                    obj.parent.DispatchEvent([user._id], obj, { action: 'notify', title: 'Batch upload', value: 'Queued for ' + batchQueued + ' of ' + cmd.nodeids.length + ' selected devices. Delivery is not confirmed; inaccessible, offline, or unsupported devices were skipped.', nolog: 1, id: Math.random() });
+                }
+            }
             for (var i in cmd.nodeids) {
                 obj.GetNodeWithRights(cmd.domain, cmd.user, cmd.nodeids[i], function (node, rights, visible) {
+                    var queued = false;
+                    try {
                     if ((node == null) || ((rights & 8) == 0) || (visible == false)) return; // We don't have remote control rights to this device
                     if (node.agent == null) return;
                     try {
@@ -7272,10 +7281,11 @@ module.exports.CreateWebServer = function (parent, db, args, certificates, doneF
                         if (cmd.files[f].name != null) {
                             const acmd = { action: 'wget', userid: user._id, username: user.name, realname: user.realname, remoteaddr: req.clientIp, consent: consent, rights: rights, overwrite: cmd.overwrite, createFolder: cmd.createFolder, urlpath: '/agentdownload.ashx?c=' + obj.parent.encodeCookie({ a: 'tmpdl', d: cmd.domain.id, nid: node._id, f: cmd.files[f].target }, obj.parent.loginCookieEncryptionKey), path: obj.path.join(agentPath, cmd.files[f].name), folder: agentPath, servertlshash: tlsCertHash };
                             var agent = obj.wsagents[node._id];
-                            if (agent != null) { try { agent.send(JSON.stringify(acmd)); } catch (ex) { } }
+                            if (agent != null) { try { agent.send(JSON.stringify(acmd)); queued = true; } catch (ex) { } }
                             // TODO: Add support for peer servers.
                         }
                     }
+                    } finally { finishBatchTarget(queued); }
                 });
             }
 
