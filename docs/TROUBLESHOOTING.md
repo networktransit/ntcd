@@ -90,9 +90,23 @@ Check `/opt/meshcentral/meshcentral-data/config.json`:
 
 `maxrecordingsizemegabytes` is total storage quota in MB. MeshCentral removes oldest recordings when age or size is exceeded. The separate **Settings → Retention** page can also clean session audit history and vault audit entries if enabled.
 
+## Cannot log in as administrator
+
+- The login name is the **full administrator email address** entered during installation (for example `admin@customer.com`), not a short name like `admin`.
+- Confirm the email shown in `/root/ntcd-install-summary.txt`.
+- Passwords are case-sensitive. Type the password manually if browser autofill or a password manager may have filled an old value; check for trailing spaces in the email.
+- If the password is accepted, MeshCentral advances to the 6-digit authenticator token screen. A **"Login failed, check username and password"** message means authentication failed before the MFA step.
+- Check the server log for the failed login attempt:
+
+```bash
+journalctl -u meshcentral --since "30 min ago" --no-pager | grep -Ei "Failed password|Failed 2FA|Accepted password|login" | tail -40
+```
+
+- After repeated failed attempts, wait a few minutes before trying again in case IP rate limiting has been triggered.
+
 ## Reset / recover administrator
 
-Use MeshCentral's CLI while the service is stopped (run as `ntadmin`):
+Use MeshCentral's CLI while the service is stopped (run as `ntadmin`). This resets the password and removes MFA, so the next login forces MFA enrollment again:
 
 ```bash
 sudo systemctl stop meshcentral
