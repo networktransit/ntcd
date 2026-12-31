@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="robots" content="noindex,nofollow">
+<title>NTCD Live Monitor</title>
+<link rel="stylesheet" href="styles/xterm.css">
+<style>
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #000; overflow: hidden; }
+    /* Scrollable surface: the watched desktop can be larger than the window and
+       must remain scrollable rather than being clipped/letterboxed. */
+    #displayWrap {
+        position: absolute;
+        top: 0; left: 0; right: 0; bottom: 0;
+        overflow: auto;
+        background: #000;
+    }
+    #display {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 100%;
+        min-height: 100%;
+        background: #000;
+    }
+    #terminalWrap {
+        position: absolute;
+        inset: 0;
+        display: none;
+        padding: 54px 12px 12px;
+        box-sizing: border-box;
+        background: #000;
+    }
+    #terminal {
+        width: 100%;
+        height: 100%;
+    }
+    #status {
+        position: fixed;
+        top: 0; left: 0; right: 0;
+        padding: 12px 16px;
+        color: #fff;
+        background: rgba(0,0,0,0.75);
+        font-family: sans-serif;
+        font-size: 14px;
+        display: none;
+        z-index: 10;
+    }
+    /* Read-only monitor banner (visible only to the admin operator). */
+    #monitorBanner {
+        position: fixed;
+        top: 12px; left: 12px;
+        z-index: 200;
+        padding: 7px 14px;
+        border: 1px solid rgba(49,211,145,0.6);
+        border-radius: 999px;
+        background: rgba(49,211,145,0.14);
+        color: #31d391;
+        font-family: sans-serif;
+        font-size: 12px;
+        font-weight: 700;
+        pointer-events: none;
+        box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+    }
+    /* Admin actions toolbar (top-right). */
+    #monitorActions {
+        position: fixed;
+        top: 12px; right: 12px;
+        z-index: 201;
+        display: flex;
+        gap: 8px;
+    }
+    #disconnectBtn {
+        padding: 8px 16px;
+        border: 1px solid rgba(255,95,95,0.7);
+        border-radius: 6px;
+        background: rgba(255,95,95,0.15);
+        color: #ff6b6b;
+        font-family: sans-serif;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: background 0.15s ease, color 0.15s ease;
+    }
+    #disconnectBtn:hover {
+        background: rgba(255,95,95,0.3);
+        color: #fff;
+    }
+    #disconnectBtn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+</style>
+</head>
+<body>
+<div id="displayWrap"><div id="display"></div></div>
+<div id="terminalWrap"><div id="terminal"></div></div>
+<div id="status"></div>
+<div id="monitorBanner">&#128065; LIVE MONITOR &mdash; read-only</div>
+<div id="monitorActions"><button type="button" id="disconnectBtn" title="Force-disconnect this user's session">&#9888; Disconnect user</button></div>
+<script src="scripts/guacamole-common-js/all.min.js"></script>
+<script src="scripts/xterm-min.js"></script>
+<script src="scripts/xterm-addon-fit-min.js"></script>
+<script>
+(function () {
+    var statusEl = document.getElementById('status');
+    function showStatus(msg) { statusEl.textContent = msg; statusEl.style.display = 'block'; }
+    function hideStatus() { statusEl.style.display = 'none'; }
+
+    function parseUriArgs() {
+        var r = {};
+        var q = window.location.search.substring(1);
+        if (q) {
+            q.split('&').forEach(function (kv) {
+                var i = kv.indexOf('=');
+                if (i >= 0) {
+                    try { r[decodeURIComponent(kv.substring(0, i))] = decodeURIComponent(kv.substring(i + 1)); } catch (e) { }
+                }
+            });
+        }
+        return r;
+    }
+    function domainPath() {
+        var p = window.location.pathname;
+        var i = p.lastIndexOf('/');
+        return p.substring(0, i + 1);
+    }
+
+    var urlargs = parseUriArgs();
+    var sessionid = urlargs.session || '';
+    var readOnly = (urlargs.readonly === '1');
+    var monitorKind = urlargs.kind || '';
+
+    if (!sessionid) { showStatus('Missing session id.'); return; }
+    if (readOnly) {
+        var monitorActions = document.getElementById('monitorActions');
+        if (monitorActions) monitorActions.style.display = 'none';
+    }
+
+    // Admin force-disconnect: confirm, then POST to ntdisconnect.ashx which tears
+    // down the user's session through the same relay.disconnectWithReason path the
+    // Live Sessions panel uses.
+    var disconnectBtn = document.getElementById('disconnectBtn');
+    disconnectBtn.addEventListener('click', function () {
+        if (disconnectBtn.disabled) return;
+        var reason = '';
+        try { reason = window.prompt('Reason for disconnecting this user? (logged to audit)', ''); } catch (e) { }
+        if (reason === null) return;
+        disconnectBtn.disabled = true;
+        disconnectBtn.textContent = 'Disconnecting\u2026';
+        var url = domainPath() + 'ntdisconnect.ashx?session=' + encodeURIComponent(sessionid) + '&reason=' + encodeURIComponent(reason || '');
+        fetch(url, { method: 'POST', credentials: 'same-origin' })
+            .then(function (r) { return r.json(); })
+            .then(function (j) {
+                if (j && j.result === 'ok') {
+                    showStatus('User session disconnected.');
+                } else if (j && j.result === 'gone') {
+                    showStatus('Session already ended.');
+                } else {
+                    showStatus('Could not disconnect session.');
+                    disconnectBtn.disabled = false;
+                    disconnectBtn.textContent = '\u26a0 Disconnect user';
+                }
+            })
+            .catch(function () {
+                showStatus('Could not disconnect session.');
+                disconnectBtn.disabled = false;
+                disconnectBtn.textContent = '\u26a0 Disconnect user';
+            });
+    });
+
+    var wsProto = (window.location.protocol === 'https:') ? 'wss://' : 'ws://';
+    var wsUrl = wsProto + window.location.host + domainPath() + 'ntlive.ashx?session=' + encodeURIComponent(sessionid);
+
+    function endMonitor() {
+        showStatus('Session ended.');
+        window.setTimeout(function () {
+            try { window.close(); } catch (e) { }
+            window.setTimeout(function () {
+                if (!document.hidden) {
+                    try { window.location.href = domainPath(); } catch (e2) { }
+                }
+            }, 1200);
+        }, 800);
+    }
+
+    if (monitorKind === 'ssh') {
+        var displayWrap = document.getElementById('displayWrap');
+        if (displayWrap) displayWrap.style.display = 'none';
+        var terminalWrap = document.getElementById('terminalWrap');
+        if (terminalWrap) terminalWrap.style.display = 'block';
+        var term = null;
+        var termFit = null;
+        try {
+            term = new Terminal({
+                allowProposedApi: true,
+                disableStdin: true,
+                cursorBlink: false,
+                scrollback: 5000,
+                fontSize: 13,
+                theme: { background: '#000000', foreground: '#e6edf3', cursor: '#31d391' }
+            });
+            if (window.FitAddon && window.FitAddon.FitAddon) {
+                termFit = new FitAddon.FitAddon();
+                term.loadAddon(termFit);
+            }
+            term.open(document.getElementById('terminal'));
+            if (termFit) {
+                try { termFit.fit(); } catch (eFit) { }
+                window.addEventListener('resize', function () { try { termFit.fit(); } catch (eFit2) { } });
+            }
+        } catch (eTerm) {
+            document.getElementById('terminal').textContent = 'Terminal monitor unavailable: ' + (eTerm && eTerm.message ? eTerm.message : eTerm);
+            hideStatus();
+            return;
+        }
+        showStatus('Connecting to live terminal...');
+        var sshWs = new WebSocket(wsUrl);
+        sshWs.onopen = function () { hideStatus(); };
+        sshWs.onmessage = function (ev) {
+            var msg = null;
+            try { msg = JSON.parse(String(ev.data)); } catch (eMsg) { if (ev.data) term.write(String(ev.data)); return; }
+            if ((msg == null) || (typeof msg.type !== 'string')) return;
+            if (msg.type === 'nt-live-terminal') {
+                hideStatus();
+            } else if ((msg.type === 'nt-live-output') && (typeof msg.data === 'string')) {
+                term.write(msg.data);
+            } else if (msg.type === 'nt-live-end') {
+                showStatus('Session ended.');
+            } else if (msg.type === 'nt-live-error') {
+                showStatus(msg.message || 'Live terminal unavailable.');
+            }
+        };
+        sshWs.onerror = function () { showStatus('Monitor connection error.'); };
+        sshWs.onclose = function () { if (!document.hidden) endMonitor(); };
+        return;
+    }
+
+    var tunnel = new Guacamole.WebSocketTunnel(wsUrl);
+    tunnel.receiveTimeout = 86400000;
+    tunnel.unstableThreshold = 86400000;
+    var client = new Guacamole.Client(tunnel);
+    var display = client.getDisplay();
+    document.getElementById('display').appendChild(display.getElement());
+
+    var connected = false;
+
+    function scaleDisplay() {
+        var w = window.innerWidth, h = window.innerHeight;
+        var dw = display.getWidth(), dh = display.getHeight();
+        if (dw && dh) { display.scale(Math.min(w / dw, h / dh)); }
+    }
+    display.onresize = function () { scaleDisplay(); };
+    window.onresize = scaleDisplay;
+
+    client.onstatechange = function (state) {
+        if (state === Guacamole.Client.State.CONNECTED) {
+            connected = true;
+            hideStatus();
+            // Re-apply the fit-to-window scale after the framebuffer is fully
+            // established, so the watched desktop always fills the window with
+            // no leftover blank area below/around it.
+            scaleDisplay();
+        } else if (state === Guacamole.Client.State.DISCONNECTED) {
+            // The watched session ended (disconnected, or the admin closed it).
+            showStatus('Session ended.');
+            window.setTimeout(function () {
+                try { window.close(); } catch (e) { }
+                window.setTimeout(function () {
+                    if (!document.hidden) {
+                        try { window.location.href = domainPath(); } catch (e) { }
+                    }
+                }, 1200);
+            }, 800);
+        }
+    };
+    client.onerror = function (error) {
+        showStatus('Monitor error: ' + (error && error.message ? error.message : 'unknown'));
+    };
+
+    showStatus('Connecting to live session...');
+
+    // The live watcher is read-only: it does NOT open a normal guacd connection,
+    // so we connect with a minimal token (the server ignores client input and
+    // only streams frames). Guacamole.Client needs SOME connect call to enter the
+    // connected state machine and process the incoming instruction stream.
+    client.connect('session=' + encodeURIComponent(sessionid));
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "name": "ntcd-meshcentral",
+  "version": "1.0.0",
+  "private": true,
+  "description": "NTCD Control Center - pinned MeshCentral runtime",
+  "dependencies": {
+    "image-size": "2.0.2",
+    "jpeg-js": "^0.4.4",
+    "meshcentral": "1.2.1",
+    "pngjs": "^7.0.0",
+    "ssh2": "1.17.0"
+  }
+}

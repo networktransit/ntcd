@@ -1,0 +1,18 @@
+services:
+  guacd:
+    image: guacamole/guacd:1.5.5
+    container_name: ntcd-guacd
+    restart: unless-stopped
+    environment:
+      GUACD_LOG_LEVEL: info
+      WLOG_LEVEL: info
+    ports:
+      - "127.0.0.1:4822:4822"
+    volumes:
+      - /opt/meshcentral/meshcentral-files/ntdrive:/tmp/ntdrive
+    networks:
+      - ntcd_net
+
+networks:
+  ntcd_net:
+    driver: bridge

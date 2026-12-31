@@ -1,0 +1,1 @@
+ntadmin ALL=(root) NOPASSWD: /usr/local/sbin/ntcd-settings-helper

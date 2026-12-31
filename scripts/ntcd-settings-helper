@@ -1,0 +1,473 @@
+#!/usr/bin/python3
+"""Root helper for NTCD Settings (network, gateway/DNS rollback, NTP).
+
+Only this fixed command surface is allowed through sudoers:
+  ntcd-settings-helper network-status
+  ntcd-settings-helper network-apply <ipv4-gateway> <dns1,dns2,...> <hostname> <ipv4-address/cidr>
+  ntcd-settings-helper network-confirm
+  ntcd-settings-helper network-rollback
+  ntcd-settings-helper ntp-apply <server1,server2,...>
+
+All arguments are validated here; no shell is used. Output is one JSON line.
+"""
+import datetime
+import ipaddress
+import json
+import os
+import re
+import socket
+import subprocess
+import sys
+import time
+
+STATE_DIR = "/var/lib/ntcd-settings"
+ROLLBACK_FILE = os.path.join(STATE_DIR, "network-rollback.json")
+ROLLBACK_UNIT = "ntcd-network-rollback"
+ROLLBACK_SECONDS = 180
+NTP_DROPIN_DIR = "/etc/systemd/timesyncd.conf.d"
+NTP_DROPIN = os.path.join(NTP_DROPIN_DIR, "ntcd.conf")
+HOST_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$")
+HOSTNAME_RE = re.compile(r"^(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$")
+
+
+def run(cmd, timeout=20):
+    return subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                          text=True, timeout=timeout, check=False)
+
+
+def check(cmd, timeout=20):
+    try:
+        r = run(cmd, timeout=timeout)
+    except Exception as e:
+        raise RuntimeError("%s failed: %s" % (cmd[0], e))
+    if r.returncode != 0:
+        msg = (r.stderr or r.stdout or "").strip()
+        raise RuntimeError("%s failed%s" % (cmd[0], (": " + msg) if msg else ""))
+    return (r.stdout or "").strip()
+
+
+def valid_ipv4(v):
+    try:
+        ipaddress.IPv4Address(str(v).strip())
+        return True
+    except Exception:
+        return False
+
+
+def valid_host(v):
+    v = str(v).strip()
+    if v == "" or len(v) > 253:
+        return False
+    try:
+        ipaddress.ip_address(v)
+        return True
+    except Exception:
+        pass
+    return bool(HOST_RE.match(v)) and ".." not in v
+
+
+def valid_hostname(v):
+    v = str(v or "").strip()
+    return bool(HOSTNAME_RE.match(v))
+
+
+def normalize_ipv4_cidr(v):
+    s = str(v or "").strip()
+    if "/" not in s:
+        return ""
+    try:
+        iface = ipaddress.IPv4Interface(s)
+        return "%s/%d" % (iface.ip, iface.network.prefixlen)
+    except Exception:
+        return ""
+
+
+def split_list(v):
+    parts = re.split(r"[\s,;]+", str(v or "").strip())
+    out, seen = [], set()
+    for p in parts:
+        p = p.strip()
+        if p and p not in seen:
+            seen.add(p)
+            out.append(p)
+    return out
+
+
+def default_interface():
+    try:
+        out = check(["ip", "route", "show", "default"])
+        for line in out.splitlines():
+            bits = line.split()
+            if "dev" in bits:
+                i = bits.index("dev")
+                if i + 1 < len(bits):
+                    return bits[i + 1]
+    except Exception:
+        pass
+    try:
+        out = check(["nmcli", "-t", "-f", "DEVICE,TYPE", "device", "status"])
+        for line in out.splitlines():
+            bits = line.split(":")
+            if len(bits) >= 2 and bits[0] != "lo" and bits[1] in ("ethernet", "802-3-ethernet", "wifi", "wireless"):
+                return bits[0]
+    except Exception:
+        pass
+    return ""
+
+
+def connection_for(iface):
+    if not iface:
+        raise RuntimeError("No active network interface found")
+    try:
+        name = check(["nmcli", "-g", "GENERAL.CONNECTION", "device", "show", iface])
+        if name and name != "--":
+            return name
+    except Exception:
+        pass
+    out = check(["nmcli", "-t", "-f", "NAME,DEVICE", "connection", "show", "--active"])
+    for line in out.splitlines():
+        bits = line.split(":")
+        if len(bits) >= 2 and bits[1] == iface:
+            return bits[0]
+    raise RuntimeError("NetworkManager connection not found for interface " + iface)
+
+
+def nm_get(conn, field):
+    try:
+        return check(["nmcli", "-g", field, "connection", "show", conn])
+    except Exception:
+        return ""
+
+
+def status_payload():
+    iface = default_interface()
+    if not iface:
+        raise RuntimeError("No active default-route network interface found")
+    conn = connection_for(iface)
+    addrs = [a for a in re.split(r"[\s,]+", nm_get(conn, "ipv4.addresses").strip()) if a]
+    gateway = nm_get(conn, "ipv4.gateway").strip()
+    dns = [d for d in re.split(r"[\s,]+", nm_get(conn, "ipv4.dns").strip()) if d]
+    if (not gateway) or (not addrs):
+        try:
+            route = check(["ip", "route", "show", "default"])
+            bits = route.split()
+            if not gateway and "via" in bits:
+                i = bits.index("via")
+                if i + 1 < len(bits):
+                    gateway = bits[i + 1]
+            if not addrs:
+                addr_out = check(["ip", "-o", "-4", "addr", "show", "dev", iface])
+                m = re.search(r"inet\s+(\d+\.\d+\.\d+\.\d+/\d+)", addr_out)
+                if m:
+                    addrs = [m.group(1)]
+        except Exception:
+            pass
+
+    ntp_servers = []
+    ntp_source = "system"
+    if os.path.isfile(NTP_DROPIN):
+        try:
+            with open(NTP_DROPIN, "r", encoding="utf-8") as f:
+                for line in f:
+                    s = line.strip()
+                    if s.startswith("NTP="):
+                        ntp_servers = split_list(s[4:])
+                        ntp_source = "custom"
+                        break
+        except Exception:
+            pass
+    if not ntp_servers:
+        for prop in ("ServerName",):
+            try:
+                v = check(["timedatectl", "show-timesync", "--property=" + prop, "--value"])
+                ntp_servers = split_list(v)
+                if ntp_servers:
+                    break
+            except Exception:
+                pass
+    if not ntp_servers:
+        try:
+            v = check(["timedatectl", "show-timesync", "--property=FallbackNTPServers", "--value"])
+            ntp_servers = split_list(v)
+        except Exception:
+            pass
+    ntp_enabled = False
+    ntp_synced = False
+    try:
+        ntp_enabled = check(["timedatectl", "show", "--property=NTP", "--value"]).lower() == "yes"
+    except Exception:
+        pass
+    try:
+        ntp_synced = check(["timedatectl", "show", "--property=NTPSynchronized", "--value"]).lower() == "yes"
+    except Exception:
+        pass
+
+    pending = None
+    if os.path.isfile(ROLLBACK_FILE):
+        try:
+            with open(ROLLBACK_FILE, "r", encoding="utf-8") as f:
+                rb = json.load(f)
+            until = float(rb.get("deadline", 0))
+            if until > time.time():
+                pending = {"until": int(until), "expiresIn": max(0, int(round(until - time.time())))}
+        except Exception:
+            pending = None
+
+    return {
+        "ok": True,
+        "hostname": socket.gethostname(),
+        "interface": iface,
+        "connection": conn,
+        "addresses": addrs,
+        "gateway": gateway,
+        "dns": dns,
+        "ntpServers": ntp_servers,
+        "ntpSource": ntp_source,
+        "ntpEnabled": ntp_enabled,
+        "ntpSynchronized": ntp_synced,
+        "pending": pending,
+        "rollbackSeconds": ROLLBACK_SECONDS,
+    }
+
+
+def stop_rollback_timer(include_service=True):
+    cmds = [["systemctl", "stop", ROLLBACK_UNIT + ".timer"]]
+    if include_service:
+        cmds.append(["systemctl", "stop", ROLLBACK_UNIT + ".service"])
+    for cmd in cmds:
+        try:
+            run(cmd, timeout=10)
+        except Exception:
+            pass
+    try:
+        if include_service:
+            run(["systemctl", "reset-failed", ROLLBACK_UNIT + ".service", ROLLBACK_UNIT + ".timer"], timeout=10)
+        else:
+            run(["systemctl", "reset-failed", ROLLBACK_UNIT + ".timer"], timeout=10)
+    except Exception:
+        pass
+
+
+def read_rollback():
+    if not os.path.isfile(ROLLBACK_FILE):
+        return None
+    with open(ROLLBACK_FILE, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def restore_network(data):
+    conn = data.get("connection")
+    if not conn:
+        raise RuntimeError("Rollback data is missing the connection name")
+    gw = str(data.get("gateway") or "").strip()
+    dns = data.get("dns") or []
+    if not isinstance(dns, list):
+        dns = split_list(dns)
+    addrs = data.get("addresses") or []
+    if isinstance(addrs, str):
+        addrs = split_list(addrs)
+    addrs = [str(x).strip() for x in addrs if str(x).strip()]
+    prev_hostname = str(data.get("hostname") or "").strip()
+    errors = []
+
+    def attempt(label, fn):
+        try:
+            fn()
+        except Exception as e:
+            errors.append("%s: %s" % (label, e))
+
+    if addrs:
+        attempt("addresses", lambda: check(["nmcli", "connection", "modify", conn, "ipv4.addresses", " ".join(addrs)], timeout=20))
+    if gw:
+        attempt("gateway", lambda: check(["nmcli", "connection", "modify", conn, "ipv4.gateway", gw], timeout=20))
+    else:
+        attempt("gateway", lambda: check(["nmcli", "connection", "modify", conn, "ipv4.gateway", ""], timeout=20))
+    attempt("dns", lambda: check(["nmcli", "connection", "modify", conn, "ipv4.dns", " ".join([str(x) for x in dns])], timeout=20))
+    attempt("connection up", lambda: check(["nmcli", "connection", "up", conn], timeout=35))
+    if prev_hostname and valid_hostname(prev_hostname):
+        attempt("hostname", lambda: check(["hostnamectl", "set-hostname", prev_hostname], timeout=20))
+    if errors:
+        raise RuntimeError("; ".join(errors))
+
+
+def schedule_rollback(seconds):
+    stop_rollback_timer()
+    # --quiet keeps systemd-run from writing anything to stdout (JSON only).
+    r = run([
+        "systemd-run", "--quiet", "--unit=" + ROLLBACK_UNIT,
+        "--on-active=%ds" % int(seconds), "--collect",
+        sys.argv[0], "network-rollback"
+    ], timeout=20)
+    if r.returncode != 0:
+        msg = (r.stderr or r.stdout or "").strip()
+        raise RuntimeError("Unable to arm network rollback timer" + (": " + msg if msg else ""))
+
+
+def cmd_network_status():
+    return status_payload()
+
+
+def cmd_network_apply(gateway, dns_csv, hostname, address_cidr):
+    gw = str(gateway or "").strip()
+    if not valid_ipv4(gw):
+        raise RuntimeError("Gateway must be a valid IPv4 address")
+    dns = split_list(dns_csv)
+    if not dns or len(dns) > 8 or any(not valid_ipv4(x) for x in dns):
+        raise RuntimeError("DNS must contain 1 to 8 valid IPv4 addresses")
+    hostname = str(hostname or "").strip()
+    if not valid_hostname(hostname):
+        raise RuntimeError("Hostname must be a valid host name (letters, digits, hyphens and dots; no spaces)")
+    address = normalize_ipv4_cidr(address_cidr)
+    if not address:
+        raise RuntimeError("Address must be a valid IPv4 address with prefix (for example 192.0.2.10/24)")
+
+    current = status_payload()
+    conn = current["connection"]
+    previous = {
+        "connection": conn,
+        "interface": current["interface"],
+        "gateway": current["gateway"],
+        "dns": current["dns"],
+        "hostname": current.get("hostname") or socket.gethostname(),
+        "addresses": current.get("addresses") or [],
+    }
+    os.makedirs(STATE_DIR, mode=0o700, exist_ok=True)
+    now = time.time()
+    rb = dict(previous)
+    rb["createdAt"] = int(now)
+    rb["deadline"] = int(now + ROLLBACK_SECONDS)
+    rb["requestedGateway"] = gw
+    rb["requestedDns"] = dns
+    rb["requestedHostname"] = hostname
+    rb["requestedAddress"] = address
+    tmp = ROLLBACK_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(rb, f)
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, ROLLBACK_FILE)
+
+    try:
+        schedule_rollback(ROLLBACK_SECONDS)
+    except Exception:
+        try:
+            os.unlink(ROLLBACK_FILE)
+        except Exception:
+            pass
+        raise
+
+    try:
+        check(["nmcli", "connection", "modify", conn, "ipv4.method", "manual"], timeout=20)
+        check(["nmcli", "connection", "modify", conn, "ipv4.addresses", address], timeout=20)
+        check(["nmcli", "connection", "modify", conn, "ipv4.gateway", gw], timeout=20)
+        check(["nmcli", "connection", "modify", conn, "ipv4.dns", " ".join(dns)], timeout=20)
+        check(["nmcli", "connection", "up", conn], timeout=35)
+        check(["hostnamectl", "set-hostname", hostname], timeout=20)
+    except Exception as e:
+        try:
+            stop_rollback_timer()
+            restore_network(previous)
+        except Exception:
+            pass
+        try:
+            os.unlink(ROLLBACK_FILE)
+        except Exception:
+            pass
+        raise RuntimeError("Network apply failed and previous settings were restored: %s" % e)
+
+    return {"ok": True, "rollbackSeconds": ROLLBACK_SECONDS, "gateway": gw, "dns": dns, "hostname": hostname, "address": address}
+
+
+def cmd_network_confirm():
+    stop_rollback_timer()
+    try:
+        if os.path.exists(ROLLBACK_FILE):
+            os.unlink(ROLLBACK_FILE)
+    except Exception:
+        pass
+    return {"ok": True, "confirmed": True}
+
+
+def utcnow_iso():
+    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+
+
+def cmd_network_rollback():
+    data = read_rollback()
+    # This command may itself be running as ntcd-network-rollback.service via
+    # the timer. Only stop the timer here; stopping the service would kill the
+    # rollback process before it restores networking.
+    stop_rollback_timer(False)
+    if data is None:
+        return {"ok": True, "rolledBack": False, "message": "No pending network rollback"}
+    try:
+        restore_network(data)
+        try:
+            os.unlink(ROLLBACK_FILE)
+        except Exception:
+            pass
+        log_path = os.path.join(STATE_DIR, "network-rollback.log")
+        with open(log_path, "a", encoding="utf-8") as f:
+            f.write("%s rollback restored gateway=%s dns=%s hostname=%s address=%s\n" % (
+                utcnow_iso(), data.get("gateway"), ",".join(data.get("dns") or []),
+                data.get("hostname") or "", ",".join(data.get("addresses") or [])))
+        os.chmod(log_path, 0o600)
+        return {"ok": True, "rolledBack": True}
+    except Exception as e:
+        log_path = os.path.join(STATE_DIR, "network-rollback.log")
+        try:
+            os.makedirs(STATE_DIR, mode=0o700, exist_ok=True)
+            with open(log_path, "a", encoding="utf-8") as f:
+                f.write("%s rollback-failed: %s\n" % (utcnow_iso(), e))
+            os.chmod(log_path, 0o600)
+        except Exception:
+            pass
+        raise RuntimeError("Network rollback failed: %s" % e)
+
+
+def cmd_ntp_apply(servers_csv):
+    servers = split_list(servers_csv)
+    if not servers or len(servers) > 8:
+        raise RuntimeError("NTP must contain 1 to 8 servers")
+    for s in servers:
+        if not valid_host(s):
+            raise RuntimeError("Invalid NTP server: " + s)
+    os.makedirs(NTP_DROPIN_DIR, mode=0o755, exist_ok=True)
+    tmp = NTP_DROPIN + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write("# Managed by NTCD Settings\n[Time]\nNTP=%s\n" % " ".join(servers))
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, NTP_DROPIN)
+    try:
+        run(["timedatectl", "set-ntp", "true"], timeout=15)
+    except Exception:
+        pass
+    check(["systemctl", "restart", "systemd-timesyncd"], timeout=25)
+    return {"ok": True, "servers": servers}
+
+
+def main():
+    try:
+        if len(sys.argv) < 2:
+            raise RuntimeError("Missing command")
+        cmd = sys.argv[1]
+        if cmd == "network-status" and len(sys.argv) == 2:
+            out = cmd_network_status()
+        elif cmd == "network-apply" and len(sys.argv) == 6:
+            out = cmd_network_apply(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5])
+        elif cmd == "network-confirm" and len(sys.argv) == 2:
+            out = cmd_network_confirm()
+        elif cmd == "network-rollback" and len(sys.argv) == 2:
+            out = cmd_network_rollback()
+        elif cmd == "ntp-apply" and len(sys.argv) == 3:
+            out = cmd_ntp_apply(sys.argv[2])
+        else:
+            raise RuntimeError("Unsupported command or argument count")
+        print(json.dumps(out))
+        return 0
+    except Exception as e:
+        print(json.dumps({"ok": False, "error": str(e)}))
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

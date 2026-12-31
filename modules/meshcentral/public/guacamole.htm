@@ -1,0 +1,1008 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="robots" content="noindex,nofollow">
+<title>NTCD Session</title>
+<style>
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #000; overflow: hidden; }
+    #ntTopBar {
+        position: fixed;
+        top: 0; left: 0; right: 0;
+        height: 46px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 12px;
+        background: #0d1420;
+        border-bottom: 1px solid #223048;
+        z-index: 200;
+    }
+    .nt-topbar-spacer { flex: 1 1 auto; }
+    #ntTopBar button {
+        padding: 7px 14px;
+        border: 1px solid rgba(255,255,255,0.3);
+        border-radius: 7px;
+        color: #fff;
+        font-family: sans-serif;
+        font-size: 13px;
+        cursor: pointer;
+    }
+    #ntFilesBtn { background: #163c6d; }
+    #ntFilesBtn:hover { background: #1d4f8c; }
+    #ntDownloadsBtn { display: none; background: #1b6e4f; position: relative; }
+    #ntDownloadsBtn:hover { background: #238c66; }
+    #ntDownloadsBtn .nt-dl-badge {
+        display: none;
+        margin-left: 5px;
+        padding: 1px 6px;
+        border-radius: 999px;
+        background: rgba(255,255,255,0.2);
+        font-size: 11px;
+        font-weight: 700;
+    }
+    #ntDisconnect { background: rgba(127,29,29,0.92); }
+    #ntDisconnect:hover { background: #991b1b; }
+    #display {
+        display: block;
+        width: 100vw;
+        height: calc(100vh - 46px);
+        margin-top: 46px;
+        overflow: auto;
+        background: #000;
+    }
+    /* Streamed browser: the virtual desktop is fixed 1280x800, so center and
+       scale it to fit the operator's viewport instead of cropping. */
+    #display.nt-browser {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+    }
+    #status {
+        position: fixed;
+        top: 46px; left: 0; right: 0;
+        padding: 12px 16px;
+        color: #fff;
+        background: rgba(0,0,0,0.75);
+        font-family: sans-serif;
+        font-size: 14px;
+        display: none;
+        z-index: 10;
+    }
+
+
+    #ntFilesPanel {
+        position: fixed;
+        top: 58px; right: 12px;
+        width: 380px; max-width: 92vw;
+        max-height: calc(100vh - 80px);
+        z-index: 250;
+        display: none;
+        flex-direction: column;
+        background: #10141c;
+        border: 1px solid #2d333b;
+        border-radius: 10px;
+        color: #dfe7f2;
+        font-family: sans-serif;
+        font-size: 13px;
+        box-shadow: 0 12px 44px rgba(0,0,0,0.6);
+        overflow: hidden;
+    }
+    #ntFilesPanel header { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: #182236; font-weight: 700; }
+    #ntFilesClose { background: transparent; border: 0; color: #dfe7f2; font-size: 18px; cursor: pointer; }
+    #ntFilesBody { padding: 12px 14px; overflow: auto; }
+    #ntFilesUploadRow { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+    #ntFilesInput { flex: 1 1 auto; font-size: 12px; color: #dfe7f2; }
+    #ntFilesUpload { padding: 6px 12px; border: 1px solid #54b8ff; border-radius: 6px; background: #1677b9; color: #fff; cursor: pointer; font-size: 12px; }
+    #ntFilesUpload:disabled { opacity: .5; cursor: default; }
+    #ntPathBar { display: none; align-items: center; gap: 6px; margin-bottom: 8px; }
+    #ntPathBar button { padding: 3px 8px; border: 1px solid #2d333b; border-radius: 5px; background: #182236; color: #dfe7f2; cursor: pointer; }
+    #ntPathLabel { flex: 1 1 auto; font-family: monospace; font-size: 11px; color: #9fb3cc; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #ntFilesList li.nt-dir a { color: #f0c674; }
+    #ntFilesStatus { min-height: 16px; color: #8af0c5; font-size: 11px; margin-bottom: 6px; }
+    #ntFilesList { list-style: none; margin: 0; padding: 0; }
+    #ntFilesList li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 4px; border-bottom: 1px solid rgba(255,255,255,0.07); }
+    #ntFilesList li a { color: #7cc0ff; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #ntFilesList li span { color: #8fa3bd; font-size: 11px; white-space: nowrap; }
+    #ntFilesList li.nt-empty { color: #8fa3bd; justify-content: center; }
+    #ntFilesList li.nt-section { margin: 8px 0 2px; padding: 4px 4px 2px; border-bottom: 0; color: #8fa3bd; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; display: block; }
+    #ntFilesList li.nt-pending a { color: #c9a44a; }
+    #ntFilesHint { color: #8fa3bd; font-size: 11px; margin: 8px 0 0; line-height: 1.5; }
+    #ntDownloadsPanel {
+        position: fixed;
+        top: 58px; right: 12px;
+        width: 400px; max-width: 92vw;
+        max-height: calc(100vh - 80px);
+        z-index: 250;
+        display: none;
+        flex-direction: column;
+        background: #10141c;
+        border: 1px solid #2d333b;
+        border-radius: 10px;
+        color: #dfe7f2;
+        font-family: sans-serif;
+        font-size: 13px;
+        box-shadow: 0 12px 44px rgba(0,0,0,0.6);
+        overflow: hidden;
+    }
+    #ntDownloadsPanel header { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: #14352b; font-weight: 700; }
+    #ntDownloadsClose { background: transparent; border: 0; color: #dfe7f2; font-size: 18px; cursor: pointer; }
+    #ntDownloadsBody { padding: 12px 14px; overflow: auto; }
+    #ntDownloadsStatus { min-height: 15px; color: #8af0c5; font-size: 11px; margin-bottom: 6px; }
+    #ntDownloadsList { list-style: none; margin: 0; padding: 0; }
+    #ntDownloadsList li { display: flex; justify-content: space-between; gap: 10px; padding: 7px 4px; border-bottom: 1px solid rgba(255,255,255,0.07); }
+    #ntDownloadsList li a { color: #7ee2bd; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #ntDownloadsList li a:hover { text-decoration: underline; }
+    #ntDownloadsList li span { color: #8fa3bd; font-size: 11px; white-space: nowrap; }
+    #ntDownloadsList li.nt-empty { color: #8fa3bd; justify-content: center; }
+    #ntDownloadsHint { color: #8fa3bd; font-size: 11px; margin: 8px 0 0; line-height: 1.5; }
+    /* Wallix-style session acknowledgement overlay: shown before the session
+       connects. The user must click "I Acknowledge" to proceed. */
+    #ntAckOverlay {
+        position: fixed; inset: 0;
+        background: rgba(0,0,0,0.82);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 300;
+        font-family: sans-serif;
+    }
+    #ntAckOverlay.hidden { display: none; }
+    #ntAckBox {
+        width: 480px; max-width: 92vw;
+        background: #161b22;
+        border: 1px solid #2d333b;
+        border-radius: 12px;
+        padding: 34px 32px;
+        color: #e6edf3;
+        box-shadow: 0 18px 60px rgba(0,0,0,0.7);
+        text-align: center;
+    }
+    #ntAckBox .ack-icon { font-size: 42px; margin-bottom: 12px; }
+    #ntAckBox h2 { margin: 0 0 10px; font-size: 20px; color: #31d391; }
+    #ntAckBox p { margin: 0 0 16px; font-size: 14px; line-height: 1.6; color: #b6c2cf; }
+    #ntAckBox p small { color: #8b98a5; }
+    #ntAckBtn {
+        margin-top: 6px;
+        padding: 10px 28px;
+        border: 1px solid rgba(49,211,145,0.6);
+        border-radius: 999px;
+        background: rgba(49,211,145,0.14);
+        color: #31d391;
+        font-size: 14px; font-weight: 700; cursor: pointer;
+    }
+    #ntAckBtn:hover { background: rgba(49,211,145,0.26); }
+</style>
+</head>
+<body>
+<div id="ntTopBar">
+    <span class="nt-topbar-spacer"></span>
+    <button type="button" id="ntDownloadsBtn" title="Files downloaded inside this web application">&#11015; Downloads<span class="nt-dl-badge" id="ntDownloadsBadge"></span></button>
+    <button type="button" id="ntFilesBtn" title="Transfer files to and from this session">&#128193; Files</button>
+    <button type="button" id="ntDisconnect" title="Disconnect this RDP session">&#10060; Disconnect</button>
+</div>
+<div id="display"></div>
+<div id="status"></div>
+<div id="ntAckOverlay">
+    <div id="ntAckBox">
+        <div class="ack-icon">&#128274;</div>
+        <h2>Session Recording Notice</h2>
+        <p>You are about to connect to a managed device.<br>
+        All activities performed during this session are being <strong>recorded and monitored</strong>.
+        <br><small>Unauthorised access or misuse may be subject to security review.</small></p>
+        <button type="button" id="ntAckBtn">I Acknowledge</button>
+    </div>
+</div>
+<div id="ntFilesPanel">
+    <header><span>File transfer</span><button type="button" id="ntFilesClose" title="Close">&times;</button></header>
+    <div id="ntFilesBody">
+        <div id="ntPathBar"><button type="button" id="ntPathUp" title="Parent folder">&uarr;</button><span id="ntPathLabel"></span><button type="button" id="ntPathRefresh" title="Refresh">&#8635;</button></div>
+        <div id="ntFilesUploadRow"><input type="file" id="ntFilesInput" multiple><button type="button" id="ntFilesUpload" disabled>Upload</button></div>
+        <div id="ntFilesStatus"></div>
+        <ul id="ntFilesList"><li class="nt-empty">Waiting for the session...</li></ul>
+        <p id="ntFilesHint">Uploaded files are delivered to the remote user's <b>Downloads</b> folder. Files the remote user drops on the <b>NTCD Files</b> drive (or places in <b>Downloads &rsaquo; NTCD Download</b>) appear above for download.</p>
+    </div>
+</div>
+<div id="ntDownloadsPanel">
+    <header><span>Downloads</span><button type="button" id="ntDownloadsClose" title="Close">&times;</button></header>
+    <div id="ntDownloadsBody">
+        <div id="ntDownloadsStatus"></div>
+        <ul id="ntDownloadsList"><li class="nt-empty">No downloads yet.</li></ul>
+        <p id="ntDownloadsHint">Files downloaded inside this web application are shown here. Click a filename to save it to your computer.</p>
+    </div>
+</div>
+<script src="scripts/guacamole-common-js/all.min.js"></script>
+<script>
+(function () {
+    var statusEl = document.getElementById('status');
+    function showStatus(msg) { statusEl.textContent = msg; statusEl.style.display = 'block'; }
+    function hideStatus() { statusEl.style.display = 'none'; }
+
+    function parseUriArgs() {
+        var r = {};
+        var q = window.location.search.substring(1);
+        if (q) {
+            q.split('&').forEach(function (kv) {
+                var i = kv.indexOf('=');
+                if (i >= 0) {
+                    try { r[decodeURIComponent(kv.substring(0, i))] = decodeURIComponent(kv.substring(i + 1)); } catch (e) { }
+                }
+            });
+        }
+        return r;
+    }
+
+    // Path prefix for this page ('' for the default domain, '/domain/' otherwise).
+    function domainPath() {
+        var p = window.location.pathname;
+        var i = p.lastIndexOf('/');
+        return p.substring(0, i + 1);
+    }
+
+    var urlargs = parseUriArgs();
+    var cookie = urlargs.ws || '';
+    var browserSid = urlargs.bdown || '';
+    // Streamed browser session: the remote desktop IS a browser, so the
+    // file-transfer panel and desktop resizing do not apply.
+    var browserMode = (urlargs.browser === '1') || (urlargs.browser === 'true');
+    if (browserMode) {
+        var ntFilesBtnEl = document.getElementById('ntFilesBtn');
+        if (ntFilesBtnEl) ntFilesBtnEl.style.display = 'none';
+        var ntDownloadsBtnEl = document.getElementById('ntDownloadsBtn');
+        if (ntDownloadsBtnEl && browserSid) ntDownloadsBtnEl.style.display = 'inline-block';
+        var displayEl = document.getElementById('display');
+        if (displayEl) displayEl.classList.add('nt-browser');
+    }
+
+    if (urlargs.name) {
+        try { var n = decodeURIComponent(urlargs.name); if (n) document.title = n + ' - ' + document.title; } catch (e) { }
+    }
+
+    if (!cookie) { showStatus('Missing session cookie.'); return; }
+
+    // ---- Web-application download bridge ----
+    // Kiosk Firefox stores downloads in a server-side session directory. Poll
+    // that directory and either trigger a local browser download for new files
+    // or list them in the Downloads panel for one-click retrieval.
+    (function wireBrowserDownloads() {
+        if (!browserMode || !browserSid) return;
+        var panel = document.getElementById('ntDownloadsPanel');
+        var listEl = document.getElementById('ntDownloadsList');
+        var badge = document.getElementById('ntDownloadsBadge');
+        var btn = document.getElementById('ntDownloadsBtn');
+        if (!panel || !listEl || !btn) return;
+        var panelOpen = false;
+        var pageLoadedAt = Date.now();
+        var seen = {};
+        var seenLoaded = false;
+
+        function downloadUrl(name) {
+            return domainPath() + 'ntdownloads.ashx?sid=' + encodeURIComponent(browserSid) + (name ? ('&file=' + encodeURIComponent(name)) : '');
+        }
+        function fmtSize(n) {
+            n = Number(n) || 0;
+            if (n < 1024) return n + ' B';
+            if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+            if (n < 1073741824) return (n / 1048576).toFixed(1) + ' MB';
+            return (n / 1073741824).toFixed(1) + ' GB';
+        }
+        function triggerLocalDownload(name) {
+            try {
+                var a = document.createElement('a');
+                a.href = downloadUrl(name);
+                a.download = name;
+                a.style.display = 'none';
+                document.body.appendChild(a);
+                a.click();
+                setTimeout(function () { try { a.remove(); } catch (e) { } }, 1500);
+            } catch (e) { }
+        }
+        function renderFiles(files) {
+            listEl.textContent = '';
+            if (!files || !files.length) {
+                var empty = document.createElement('li');
+                empty.className = 'nt-empty';
+                empty.textContent = 'No downloads yet.';
+                listEl.appendChild(empty);
+                if (badge) { badge.style.display = 'none'; badge.textContent = ''; }
+                return;
+            }
+            files.forEach(function (f) {
+                var li = document.createElement('li');
+                var a = document.createElement('a');
+                a.href = downloadUrl(f.name);
+                a.download = f.name;
+                a.textContent = f.name;
+                a.title = 'Save ' + f.name + ' to your computer';
+                var span = document.createElement('span');
+                var when = f.mtime ? new Date(f.mtime).toLocaleTimeString() : '';
+                span.textContent = fmtSize(f.size) + (when ? (' \u00b7 ' + when) : '');
+                li.appendChild(a);
+                li.appendChild(span);
+                listEl.appendChild(li);
+            });
+            if (badge) {
+                badge.style.display = 'inline-block';
+                badge.textContent = String(files.length);
+            }
+        }
+        function pollDownloads() {
+            var xhr = new XMLHttpRequest();
+            xhr.open('GET', downloadUrl(), true);
+            xhr.responseType = 'json';
+            xhr.timeout = 8000;
+            xhr.onload = function () {
+                if ((xhr.status < 200) || (xhr.status >= 300) || !xhr.response) {
+                    if (panelOpen && xhr.status === 403) {
+                        listEl.innerHTML = '<li class="nt-empty">Session downloads are no longer available.</li>';
+                    }
+                    return;
+                }
+                var files = (xhr.response.files || []).slice().sort(function (a, b) { return (b.mtime || 0) - (a.mtime || 0); });
+                if (!seenLoaded) {
+                    try { seen = JSON.parse(sessionStorage.getItem('ntDownloadsSeen:' + browserSid) || '{}') || {}; } catch (e) { seen = {}; }
+                    seenLoaded = true;
+                }
+                files.forEach(function (f) {
+                    var key = f.name + '|' + f.size + '|' + f.mtime;
+                    if (!seen[key]) {
+                        seen[key] = Date.now();
+                        // Only auto-save files created after this page opened;
+                        // older files are available in the Download panel.
+                        if ((Number(f.mtime) || 0) >= (pageLoadedAt - 3000)) triggerLocalDownload(f.name);
+                    }
+                });
+                try { sessionStorage.setItem('ntDownloadsSeen:' + browserSid, JSON.stringify(seen)); } catch (e2) { }
+                renderFiles(files);
+            };
+            xhr.send();
+        }
+        btn.addEventListener('click', function () {
+            panelOpen = !panelOpen;
+            panel.style.display = panelOpen ? 'flex' : 'none';
+            if (panelOpen) pollDownloads();
+        });
+        var closeBtn = document.getElementById('ntDownloadsClose');
+        if (closeBtn) closeBtn.addEventListener('click', function () { panelOpen = false; panel.style.display = 'none'; });
+        pollDownloads();
+        setInterval(pollDownloads, 2000);
+    }());
+
+    var wsProto = (window.location.protocol === 'https:') ? 'wss://' : 'ws://';
+    var wsUrl = wsProto + window.location.host + domainPath() + 'guacdrelay.ashx';
+
+    var tunnel = new Guacamole.WebSocketTunnel(wsUrl);
+    var client = new Guacamole.Client(tunnel);
+    var display = client.getDisplay();
+    document.getElementById('display').appendChild(display.getElement());
+    // ---- Fit + adaptive quality ----
+    // The desktop is created at the browser's display area and resized when the
+    // window changes (Windows accepts client-driven RDP resizes). On slow links
+    // the resolution is scaled down so the stream stays responsive.
+    var quality = 1;
+    var connectedSize = null;
+
+    function viewportSize() {
+        var top = document.getElementById('ntTopBar');
+        var topH = top ? top.offsetHeight : 46;
+        var w = Math.max(640, window.innerWidth - 2);
+        var h = Math.max(480, window.innerHeight - topH - 2);
+        return { w: w - (w % 2), h: h - (h % 2) };
+    }
+
+    // Rough link estimate reported by the browser (Chrome/Edge/Android).
+    function networkQualityFactor() {
+        var c = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+        if (!c) return 1;
+        if (c.saveData) return 0.5;
+        var q = 1, et = c.effectiveType;
+        if (et === 'slow-2g') q = 0.4; else if (et === '2g') q = 0.5; else if (et === '3g') q = 0.75;
+        var dl = Number(c.downlink);
+        if (isFinite(dl) && dl > 0) { q = Math.min(q, dl < 0.5 ? 0.4 : dl < 1.5 ? 0.5 : dl < 5 ? 0.75 : 1); }
+        return q;
+    }
+
+    function targetSize() {
+        var v = viewportSize();
+        return {
+            w: Math.max(640, Math.floor((v.w * quality) / 2) * 2),
+            h: Math.max(480, Math.floor((v.h * quality) / 2) * 2)
+        };
+    }
+
+    function applySize() {
+        if (browserMode) { fitBrowserScale(); return; }
+        if (!connected) return;
+        var t = targetSize();
+        if ((connectedSize != null) && (Math.abs(t.w - connectedSize.w) < 32) && (Math.abs(t.h - connectedSize.h) < 32)) return;
+        connectedSize = t;
+        try { client.sendSize(t.w, t.h); } catch (e) { }
+    }
+
+    // Count incoming protocol payload to estimate the stream's throughput.
+    var netBytes = 0;
+    (function hookBytes() {
+        var prev = tunnel.oninstruction;
+        tunnel.oninstruction = function (opcode, args) {
+            try { for (var i = 0; i < args.length; i++) { netBytes += (args[i] ? args[i].length : 0); } } catch (e) { }
+            if (typeof prev === 'function') prev(opcode, args);
+        };
+    }());
+
+    // Adaptive downscaling disabled: lowering the remote resolution when the
+    // page estimated a slow link made the Windows desktop shrink after a few
+    // minutes. Keep quality fixed at 1 (full browser-fit resolution).
+    quality = 1;
+
+    var ntResizeTimer = null;
+    window.addEventListener('resize', function () {
+        if (ntResizeTimer != null) clearTimeout(ntResizeTimer);
+        ntResizeTimer = setTimeout(function () { ntResizeTimer = null; applySize(); }, browserMode ? 120 : 700);
+    });
+
+
+    // Wallix-style acknowledgement gate: the session does not connect (the
+    // relay is never contacted) until the user acknowledges that all activity
+    // is recorded and monitored.
+    var ackOverlay = document.getElementById('ntAckOverlay');
+    document.getElementById('ntAckBtn').addEventListener('click', function () {
+        ackOverlay.classList.add('hidden');
+        showStatus('Connecting...');
+        // Pass the viewport so the remote desktop is created at the browser
+        // size (no scaling, no oversized desktop). The tunnel appends this to
+        // the WebSocket URL as query parameters.
+        var initial = browserMode ? { w: 1280, h: 800 } : targetSize();
+        client.connect('auth=' + cookie + '&w=' + initial.w + '&h=' + initial.h);
+    });
+
+    // ---- File transfer ----
+    // Two modes, selected by the relay (NTFILES instruction):
+    //   winrm - Windows agentless: ntdrive.ashx talks WinRM; the panel browses
+    //           the remote filesystem and uploads into the shown folder.
+    //   drive - Linux/xrdp: shared "NTCD Files" drive with Upload/Outbox.
+    var sessionToken = '';
+    var fileMode = 'drive';
+    var filesPanelOpen = false;
+    var filesRefreshTimer = null;
+    var remotePath = '';
+    var remoteParent = '';
+
+    function fmtSize(n) {
+        n = Number(n) || 0;
+        if (n < 1024) return n + ' B';
+        if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+        if (n < 1073741824) return (n / 1048576).toFixed(1) + ' MB';
+        return (n / 1073741824).toFixed(1) + ' GB';
+    }
+
+    function driveUrl(file, dir) {
+        var u = domainPath() + 'ntdrive.ashx?token=' + encodeURIComponent(sessionToken);
+        if (dir) u += '&path=' + encodeURIComponent(dir);
+        if (file) u += '&file=' + encodeURIComponent(file);
+        return u;
+    }
+
+    function setFilesMode(mode) {
+        fileMode = (mode === 'winrm') ? 'winrm' : 'drive';
+        var bar = document.getElementById('ntPathBar');
+        if (bar) bar.style.display = (fileMode === 'winrm') ? 'flex' : 'none';
+        var hint = document.getElementById('ntFilesHint');
+        if (hint) {
+            hint.innerHTML = (fileMode === 'winrm')
+                ? 'Browse the remote machine and open a folder. Click a file to download it; uploads go to the folder currently shown.'
+                : 'Uploaded files are delivered to the remote user\'s <b>Downloads</b> folder. Files the remote user drops on the <b>NTCD Files</b> drive (or places in <b>Downloads &rsaquo; NTCD Download</b>) appear above for download.';
+        }
+        var listEl = document.getElementById('ntFilesList');
+        if (listEl) listEl.innerHTML = '<li class="nt-empty">Waiting for the session...</li>';
+    }
+
+    function refreshFiles() {
+        if (!sessionToken) return;
+        if (fileMode === 'winrm') { refreshRemote(); return; }
+        var request = new XMLHttpRequest();
+        request.open('GET', driveUrl(), true);
+        request.onload = function () {
+            var listEl = document.getElementById('ntFilesList');
+            if (request.status !== 200) { listEl.innerHTML = '<li class="nt-empty">Unable to list files (' + request.status + ').</li>'; return; }
+            var data = {};
+            try { data = JSON.parse(request.responseText) || {}; } catch (e) { }
+            var files = data.files || [];
+            var downloads = data.downloads || [];
+            var uploads = data.uploads || [];
+            listEl.textContent = '';
+            function addSection(title, items, prefix, pending) {
+                if (!items || items.length === 0) return;
+                var h = document.createElement('li');
+                h.className = 'nt-section';
+                h.textContent = title;
+                listEl.appendChild(h);
+                items.forEach(function (f) {
+                    var li = document.createElement('li');
+                    if (pending) li.className = 'nt-pending';
+                    var a = document.createElement('a');
+                    a.href = driveUrl(prefix + f.name);
+                    a.title = 'Download ' + f.name;
+                    a.textContent = f.name;
+                    var span = document.createElement('span');
+                    span.textContent = fmtSize(f.size);
+                    li.appendChild(a); li.appendChild(span);
+                    listEl.appendChild(li);
+                });
+            }
+            addSection('Ready to download', downloads, 'Outbox/');
+            addSection('On the NTCD Files drive', files, '');
+            addSection('Sending to remote', uploads, 'Upload/', true);
+            if ((downloads.length + files.length + uploads.length) === 0) { listEl.innerHTML = '<li class="nt-empty">No files yet.</li>'; }
+        };
+        request.onerror = function () { document.getElementById('ntFilesList').innerHTML = '<li class="nt-empty">Server unreachable.</li>'; };
+        request.send();
+    }
+
+    // Windows/WinRM mode: browse remote folders and list their contents.
+    function refreshRemote() {
+        var request = new XMLHttpRequest();
+        request.open('GET', driveUrl(null, remotePath), true);
+        request.onload = function () {
+            var listEl = document.getElementById('ntFilesList');
+            var data = {};
+            try { data = JSON.parse(request.responseText) || {}; } catch (e) { }
+            if (request.status !== 200) {
+                listEl.innerHTML = '<li class="nt-empty">' + (data.error ? String(data.error) : ('Unable to list folder (' + request.status + ').')) + '</li>';
+                return;
+            }
+            remotePath = data.path || remotePath;
+            remoteParent = data.parent || '';
+            var label = document.getElementById('ntPathLabel');
+            if (label) label.textContent = remotePath || '(home)';
+            var items = data.items || [];
+            listEl.textContent = '';
+            if (items.length === 0) { listEl.innerHTML = '<li class="nt-empty">This folder is empty.</li>'; return; }
+            items.forEach(function (it) {
+                var li = document.createElement('li');
+                if (it.dir) {
+                    li.className = 'nt-dir';
+                    var a = document.createElement('a');
+                    a.href = 'javascript:void(0)';
+                    a.textContent = '\uD83D\uDCC1 ' + it.name;
+                    a.title = 'Open folder';
+                    a.addEventListener('click', function () {
+                        remotePath = remotePath.replace(/[\\\/]+$/, '') + '\\' + it.name;
+                        refreshRemote();
+                    });
+                    li.appendChild(a);
+                } else {
+                    var f = document.createElement('a');
+                    f.href = driveUrl(it.name, remotePath);
+                    f.title = 'Download ' + it.name;
+                    f.textContent = it.name;
+                    var span = document.createElement('span');
+                    span.textContent = fmtSize(it.size);
+                    li.appendChild(f); li.appendChild(span);
+                }
+                listEl.appendChild(li);
+            });
+        };
+        request.onerror = function () { document.getElementById('ntFilesList').innerHTML = '<li class="nt-empty">Server unreachable.</li>'; };
+        request.send();
+    }
+
+    function uploadSelected() {
+        var input = document.getElementById('ntFilesInput');
+        var statusEl = document.getElementById('ntFilesStatus');
+        var files = Array.prototype.slice.call(input.files || []);
+        if (files.length === 0) { statusEl.textContent = 'Choose a file first.'; return; }
+        if (!sessionToken) { statusEl.textContent = 'Session is not ready yet.'; return; }
+        var done = 0, failed = 0;
+        files.forEach(function (f) {
+            var request = new XMLHttpRequest();
+            request.open('POST', driveUrl(f.name, (fileMode === 'winrm') ? remotePath : null), true);
+            request.setRequestHeader('Content-Type', 'application/octet-stream');
+            request.onload = function () {
+                if (request.status >= 200 && request.status < 300) { done++; } else { failed++; }
+                statusEl.textContent = 'Uploaded ' + done + (failed ? (' (' + failed + ' failed)') : '') + ' / ' + files.length;
+                if ((done + failed) === files.length) { input.value = ''; refreshFiles(); }
+            };
+            request.onerror = function () {
+                failed++;
+                statusEl.textContent = 'Upload failed: ' + f.name;
+                if ((done + failed) === files.length) refreshFiles();
+            };
+            request.send(f);
+        });
+    }
+
+    (function wireFilesUi() {
+        var btn = document.getElementById('ntFilesBtn');
+        var panel = document.getElementById('ntFilesPanel');
+        var input = document.getElementById('ntFilesInput');
+        if (btn == null || panel == null) return;
+        btn.addEventListener('click', function () {
+            filesPanelOpen = !filesPanelOpen;
+            panel.style.display = filesPanelOpen ? 'flex' : 'none';
+            if (filesPanelOpen) {
+                refreshFiles();
+                if ((fileMode !== 'winrm') && (filesRefreshTimer == null)) filesRefreshTimer = setInterval(refreshFiles, 5000);
+            } else if (filesRefreshTimer != null) {
+                clearInterval(filesRefreshTimer);
+                filesRefreshTimer = null;
+            }
+        });
+        document.getElementById('ntFilesClose').addEventListener('click', function () {
+            filesPanelOpen = false;
+            panel.style.display = 'none';
+            if (filesRefreshTimer != null) { clearInterval(filesRefreshTimer); filesRefreshTimer = null; }
+        });
+        document.getElementById('ntPathUp').addEventListener('click', function () {
+            if (remoteParent && (remoteParent !== remotePath)) { remotePath = remoteParent; refreshRemote(); }
+        });
+        document.getElementById('ntPathRefresh').addEventListener('click', function () { refreshFiles(); });
+        input.addEventListener('change', function () {
+            document.getElementById('ntFilesUpload').disabled = !(input.files && input.files.length);
+        });
+        document.getElementById('ntFilesUpload').addEventListener('click', uploadSelected);
+        setFilesMode('drive');
+    }());
+
+    // Disconnect button: cleanly close the RDP session (and its watchdog /
+    // recording), then close this tab so the operator returns to the dashboard.
+    // The relay sees the WebSocket close and tears down the session.
+    document.getElementById('ntDisconnect').addEventListener('click', function () {
+        try { client.disconnect(); } catch (e) { }
+        showStatus('Session disconnected.');
+        closeTab();
+    });
+
+    // Close this tab. The session opens in a dedicated window/tab (Wallix-style
+    // single-connection launch), so after disconnecting we close it to return to
+    // the dashboard. Browsers only honour window.close() for script-opened
+    // windows; as a fallback we navigate back to the dashboard root.
+    function closeTab() {
+        // If an administrator force-disconnected this session, keep the reason
+        // modal on screen long enough to read before returning to the dashboard.
+        var disconnectDelay = (document.getElementById('ntDisconnectPopup') && document.getElementById('ntDisconnectPopup').style.display === 'flex') ? 6000 : 0;
+        function doClose() {
+            try {
+                if (window.opener) {
+                    if (window.opener.location.href) { window.opener.location.reload(); }
+                }
+            } catch (e) { }
+            try { window.close(); } catch (e) { }
+        }
+        window.setTimeout(function () {
+            doClose();
+            // If the tab was not opened via script (e.g. opened in the same tab),
+            // navigate back to the control center dashboard root.
+            window.setTimeout(function () {
+                if (!document.hidden) {
+                    try { window.location.href = domainPath(); } catch (e) { }
+                }
+            }, 500);
+        }, disconnectDelay + 1500);
+    }
+
+    // RDP keeps the display at 1:1 because the remote resolution is resized to
+    // fit the browser (see targetSize/applySize). A VNC kiosk browser has a
+    // fixed 1280x800 framebuffer, so scale that to fit the tab instead.
+    function fitBrowserScale() {
+        if (!browserMode) return;
+        var el = document.getElementById('display');
+        var w = (typeof display.getWidth === 'function') ? display.getWidth() : 0;
+        var h = (typeof display.getHeight === 'function') ? display.getHeight() : 0;
+        if ((el == null) || !w || !h) return;
+        var s = Math.min(1, el.clientWidth / w, el.clientHeight / h);
+        if (s > 0) display.scale(s);
+    }
+    function scaleDisplay() {
+        if (browserMode) { fitBrowserScale(); } else { display.scale(1); }
+    }
+    display.onresize = function () { scaleDisplay(); };
+
+    var keyboard = new Guacamole.Keyboard(document);
+    keyboard.onkeydown = function (keysym) { hideIdleBanner(); client.sendKeyEvent(1, keysym); };
+    keyboard.onkeyup = function (keysym) { client.sendKeyEvent(0, keysym); };
+
+    var localCursor = false;
+
+    var mouse = new Guacamole.Mouse(display.getElement());
+    mouse.onmousedown = mouse.onmouseup = mouse.onmousemove = function (state) {
+        // Show the software cursor only if the native OS cursor was not
+        // successfully replaced with the remote cursor image. This prevents
+        // two cursors (OS arrow + software cursor) from appearing at once.
+        hideIdleBanner();
+        display.showCursor(!localCursor);
+        client.sendMouseState(state, true);
+    };
+
+    // Whenever guacd sends a new cursor image, try to use it as the native OS
+    // cursor (CSS3 data-URI cursor). If supported, the OS arrow is replaced and
+    // the software cursor is hidden; otherwise we fall back to the software cursor.
+    display.oncursor = function (canvas, x, y) {
+        localCursor = mouse.setCursor(canvas, x, y);
+    };
+
+    // Hide the native OS arrow until the remote cursor image arrives, so the
+    // software cursor fallback is not doubled by the OS arrow.
+    display.getElement().style.cursor = 'none';
+
+    // The relay sends "name" instructions to surface live status (for example,
+    // auto-provisioning progress when a fresh Linux desktop is being prepared).
+    // We remember the last custom message so it is not clobbered by a generic
+    // "Disconnected." on close (e.g. after a provisioning error).
+    //
+    // NTCD Session Policy instructions (also carried in "name"):
+    //   NTIDLE:<seconds>  - idle countdown; -1 hides the banner (activity resumed)
+    //   NTBLOCK:<text>    - a blocked key combination was suppressed by policy
+    var statusOverride = '';
+    var connected = false;
+
+    // ---- Clipboard sync (local <-> session), silent like AnyDesk/RustDesk ----
+    // Remote -> local: guacd emits a clipboard stream; decode it and write the
+    // text to the browser clipboard automatically.
+    // Local -> remote: Ctrl/Cmd+V or Shift+Insert reads local text, sends it to
+    // guacd as a clipboard stream, then triggers the remote paste shortcut.
+    // Session Policy clipboard setting gates both directions silently.
+    var clipboardAllowed = true;
+    var suppressedPasteKeys = {};
+
+    function legacyClipboardCopy(text) {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;';
+        document.body.appendChild(ta);
+        var ok = false;
+        try {
+            ta.select();
+            ta.setSelectionRange(0, ta.value.length);
+            ok = document.execCommand('copy');
+        } catch (e) { ok = false; }
+        document.body.removeChild(ta);
+        return ok;
+    }
+
+    function writeLocalClipboard(text) {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return legacyClipboardCopy(text); });
+        }
+        return Promise.resolve(legacyClipboardCopy(text));
+    }
+
+    function readLocalClipboard() {
+        if (navigator.clipboard && typeof navigator.clipboard.readText === 'function') {
+            return navigator.clipboard.readText();
+        }
+        return Promise.reject(new Error('Clipboard API unavailable'));
+    }
+
+    function sendClipboardText(text) {
+        if (!text || !connected || !clipboardAllowed) return false;
+        try {
+            var stream = client.createClipboardStream('text/plain');
+            if (!stream) return false;
+            var writer = new Guacamole.StringWriter(stream);
+            writer.sendText(String(text));
+            writer.sendEnd();
+            return true;
+        } catch (e) {
+            return false;
+        }
+    }
+
+    function sendRemotePasteShortcut(mode, includeShift) {
+        try {
+            if (mode === 'shift-insert') {
+                client.sendKeyEvent(1, 65505); // Shift_L
+                client.sendKeyEvent(1, 65379); // Insert
+                client.sendKeyEvent(0, 65379);
+                client.sendKeyEvent(0, 65505);
+                return;
+            }
+            var shift = !!includeShift;
+            if (shift) client.sendKeyEvent(1, 65505); // Shift_L
+            client.sendKeyEvent(1, 65507); // Control_L
+            client.sendKeyEvent(1, 118);   // v
+            client.sendKeyEvent(0, 118);
+            client.sendKeyEvent(0, 65507); // Control_L up
+            if (shift) client.sendKeyEvent(0, 65505);
+        } catch (e) { }
+    }
+
+    function pasteLocalToSession(mode, includeShift) {
+        if (!connected || !clipboardAllowed) return;
+        readLocalClipboard().then(function (text) {
+            if (!text || !connected || !clipboardAllowed) return;
+            if (!sendClipboardText(text)) return;
+            // Give guacd a moment to apply the clipboard update before the
+            // remote paste shortcut arrives.
+            setTimeout(function () {
+                if (connected && clipboardAllowed) sendRemotePasteShortcut(mode, includeShift);
+            }, 120);
+        }).catch(function () { /* permission unavailable: do nothing */ });
+    }
+
+    function handleRemoteClipboardText(text) {
+        if (!text || !clipboardAllowed) return;
+        writeLocalClipboard(text);
+    }
+
+    client.onclipboard = function (stream, mimetype) {
+        if (!stream) return;
+        if (mimetype && !/^text\//i.test(mimetype)) {
+            try { stream.sendAck('Unsupported clipboard format', 0x0100); } catch (e) { }
+            return;
+        }
+        var reader = new Guacamole.StringReader(stream);
+        var text = '';
+        reader.ontext = function (chunk) { text += chunk; };
+        reader.onend = function () { handleRemoteClipboardText(text); };
+    };
+
+    function isUiTextTarget(target) {
+        if (!target) return false;
+        var tag = target.tagName ? String(target.tagName).toUpperCase() : '';
+        return (tag === 'INPUT') || (tag === 'TEXTAREA') || (tag === 'SELECT') || target.isContentEditable === true;
+    }
+
+    // Capture-phase listener runs before Guacamole's keyboard handler, so
+    // Ctrl/Cmd+V is handled locally instead of being sent as a remote key.
+    window.addEventListener('keydown', function (ev) {
+        if (!ev || ev.altKey || !connected) return;
+        if (isUiTextTarget(ev.target)) return;
+        var mode = null;
+        var includeShift = false;
+        if (!ev.ctrlKey && !ev.metaKey) {
+            if (ev.shiftKey && ev.key === 'Insert') mode = 'shift-insert';
+        } else {
+            var key = (ev.key && ev.key.length === 1) ? ev.key.toLowerCase() : ev.key;
+            if (key === 'v' || key === 'V') {
+                mode = 'ctrl-v';
+                includeShift = !!(ev.ctrlKey && ev.shiftKey);
+            }
+        }
+        if (!mode) return;
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        var keyId = ev.code || ev.key;
+        if (keyId) suppressedPasteKeys[keyId] = true;
+        if (!clipboardAllowed) return; // policy disabled: does nothing
+        pasteLocalToSession(mode, includeShift);
+    }, true);
+
+    window.addEventListener('keyup', function (ev) {
+        if (!ev) return;
+        var keyId = ev.code || ev.key;
+        if (keyId && suppressedPasteKeys[keyId]) {
+            delete suppressedPasteKeys[keyId];
+            ev.preventDefault();
+            ev.stopImmediatePropagation();
+        }
+    }, true);
+
+    var idleBannerColor = 'rgba(0,0,0,0.75)';
+    function showIdleBanner(seconds) {
+        if (seconds < 0) { // activity resumed
+            if (statusEl.textContent.indexOf('No activity') === 0) { hideStatus(); statusEl.style.background = idleBannerColor; }
+            return;
+        }
+        if (seconds === 0) {
+            statusEl.textContent = 'Idle timeout - disconnecting.';
+        } else {
+            statusEl.textContent = 'No activity detected - disconnecting in ' + seconds + 's. Press any key to stay connected.';
+        }
+        statusEl.style.background = '#b45309';
+        statusEl.style.display = 'block';
+    }
+    function showBlockedBanner(msg) {
+        // Wallix-style popup: a clear modal notice telling the user the
+        // application / shortcut was blocked by the session policy.
+        var el = document.getElementById('ntBlockPopup');
+        if (!el) {
+            el = document.createElement('div');
+            el.id = 'ntBlockPopup';
+            el.style.cssText = 'position:fixed;top:32%;left:50%;transform:translateX(-50%);z-index:100;min-width:300px;max-width:440px;padding:20px 26px;border-radius:12px;background:rgba(127,29,29,0.97);color:#fff;font-family:sans-serif;font-size:14px;text-align:center;box-shadow:0 12px 44px rgba(0,0,0,0.65);display:none;';
+            el.innerHTML = '<div style="font-size:30px;margin-bottom:8px">&#128683;</div>' +
+                '<div id="ntBlockMsg" style="line-height:1.45"></div>' +
+                '<button type="button" id="ntBlockOk" style="margin-top:14px;padding:7px 22px;border:1px solid #f3b3b3;border-radius:7px;background:#991b1b;color:#fff;cursor:pointer;font-size:13px;">OK</button>';
+            document.body.appendChild(el);
+            el.querySelector('#ntBlockOk').addEventListener('click', function () { el.style.display = 'none'; });
+        }
+        el.querySelector('#ntBlockMsg').textContent = msg;
+        el.style.display = 'block';
+        clearTimeout(showBlockedBanner._t);
+        showBlockedBanner._t = setTimeout(function () { el.style.display = 'none'; }, 8000);
+    }
+    function showDisconnectNotice(msg) {
+        // Wallix-style persistent modal: an administrator force-disconnected this
+        // session. It stays visible (does not auto-dismiss) so the reason is
+        // clearly seen before the tab closes.
+        var el = document.getElementById('ntDisconnectPopup');
+        if (!el) {
+            el = document.createElement('div');
+            el.id = 'ntDisconnectPopup';
+            el.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:300;background:rgba(0,0,0,0.72);display:none;align-items:center;justify-content:center;font-family:sans-serif;';
+            el.innerHTML = '<div style="min-width:300px;max-width:460px;padding:24px 28px;border-radius:14px;background:#1f2937;color:#fff;font-size:14px;text-align:center;box-shadow:0 16px 56px rgba(0,0,0,0.7);border:1px solid rgba(127,29,29,0.6);">' +
+                '<div style="font-size:36px;margin-bottom:10px">&#9888;&#65039;</div>' +
+                '<div style="font-size:17px;font-weight:700;color:#fca5a5;margin-bottom:8px">Session disconnected</div>' +
+                '<div id="ntDisconnectMsg" style="line-height:1.55;color:#e5e7eb;word-break:break-word;"></div>' +
+                '</div>';
+            document.body.appendChild(el);
+        }
+        el.querySelector('#ntDisconnectMsg').textContent = msg || 'This session was terminated by an administrator.';
+        el.style.display = 'flex';
+    }
+
+    client.onname = function (name) {
+        if (name != null) {
+            if (name.indexOf('NTIDLE:') === 0) {
+                var s = parseInt(name.substring(7), 10);
+                if (isNaN(s)) return;
+                showIdleBanner(s);
+                return;
+            }
+            if (name.indexOf('NTBLOCK:') === 0) {
+                showBlockedBanner(name.substring(8));
+                return;
+            }
+            if (name.indexOf('NTDISCONNECT:') === 0) {
+                showDisconnectNotice(name.substring(13));
+                return;
+            }
+            if (name.indexOf('NTFILES:') === 0) {
+                setFilesMode(name.substring(8));
+                return;
+            }
+            if (name.indexOf('NTCLIP:') === 0) {
+                clipboardAllowed = (name.substring(7) !== '0');
+                return;
+            }
+            if (name.indexOf('NTSESSION:') === 0) {
+                sessionToken = name.substring(10);
+                var up = document.getElementById('ntFilesUpload');
+                if (up) up.disabled = false;
+                if (filesPanelOpen) refreshFiles();
+                return;
+            }
+        }
+        // Only surface pre-connection status (e.g. auto-provisioning progress).
+        // Once the desktop is live the status bar is hidden.
+        if (connected) return;
+        statusOverride = name || '';
+        if (statusOverride) showStatus(statusOverride);
+    };
+
+    // Hide the idle countdown as soon as the user acts locally (the relay also
+    // sends NTIDLE:-1 on its next tick as the authoritative clear).
+    function hideIdleBanner() {
+        if ((statusEl.style.display !== 'none') && (statusEl.textContent.indexOf('No activity') === 0)) {
+            hideStatus();
+            statusEl.style.background = idleBannerColor;
+        }
+    }
+
+    client.onerror = function (error) {
+        showStatus('Connection error: ' + (error && error.message ? error.message : 'unknown'));
+    };
+    client.onstatechange = function (state) {
+        if (state === Guacamole.Client.State.CONNECTED) {
+            connected = true;
+            statusOverride = '';
+            statusEl.style.background = idleBannerColor;
+            hideStatus();
+        } else if (state === Guacamole.Client.State.DISCONNECTED) {
+            connected = false;
+            showStatus(statusOverride || 'Disconnected.');
+            // The session ended (relay-side kill, idle timeout, or manual
+            // disconnect): return the operator to the dashboard.
+            closeTab();
+        } else if (state === Guacamole.Client.State.CONNECTING) {
+            if (!statusOverride) showStatus('Connecting...');
+        }
+    };
+
+    // Connection is initiated on acknowledgement (see #ntAckBtn handler).
+})();
+</script>
+</body>
+</html>

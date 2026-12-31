@@ -1,0 +1,4252 @@
+/* Login page: show the login form immediately when NTCD is opened. */
+body.login #backgroundImage,
+body.login #footer,
+body.login #loginPicture + div {
+    display: none !important;
+}
+
+body.login #loginPicture {
+    display: block;
+    width: auto;
+    height: 105px;
+    max-width: 130px;
+    object-fit: contain;
+    margin: 0 auto 14px;
+    cursor: default;
+    pointer-events: none;
+    user-select: none;
+    filter: drop-shadow(0 7px 14px rgba(0, 0, 0, 0.22));
+}
+
+body.login #loginpanel {
+    animation: ntLoginReveal 260ms ease-out both;
+}
+
+@keyframes ntLoginReveal {
+    from { opacity: 0; transform: translateY(12px) scale(0.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    body.login #loginpanel {
+        transition: none;
+        animation: none;
+    }
+}
+
+/* Simplified username registration and password strength feedback. */
+body.login .nt-hidden-registration-field {
+    display: none !important;
+}
+
+body.login #passwordPolicyCallout,
+body.login #passWarning {
+    display: none !important;
+}
+
+body.login #createpanel table {
+    border-collapse: separate;
+    border-spacing: 0 7px;
+}
+
+body.login #createpanel input[type="text"],
+body.login #createpanel input[type="password"] {
+    box-sizing: border-box;
+    width: 190px;
+    padding: 7px 9px;
+    border: 1px solid #aeb6bf;
+    border-radius: 6px;
+    transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+body.login #createpanel input:focus {
+    border-color: #3498db;
+    box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.18);
+    outline: none;
+}
+
+body.login #apassword2.nt-password-match {
+    border-color: #27ae60;
+    box-shadow: 0 0 0 3px rgba(39, 174, 96, 0.14);
+}
+
+body.login #apassword2.nt-password-mismatch {
+    border-color: #e74c3c;
+    box-shadow: 0 0 0 3px rgba(231, 76, 60, 0.13);
+}
+
+.nt-password-strength {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 7px;
+    font-size: 11px;
+    text-align: left;
+}
+
+.nt-strength-bars {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 3px;
+    width: 92px;
+}
+
+.nt-strength-bars i {
+    display: block;
+    height: 5px;
+    border-radius: 5px;
+    background: #d5d8dc;
+}
+
+.nt-password-strength.nt-weak .nt-strength-bars i:nth-child(1),
+.nt-password-strength.nt-weak .nt-strength-label {
+    background: #e74c3c;
+    color: #e74c3c;
+}
+
+.nt-password-strength.nt-medium .nt-strength-bars i:nth-child(-n+3) {
+    background: #f39c12;
+}
+
+.nt-password-strength.nt-medium .nt-strength-label {
+    color: #d68910;
+}
+
+.nt-password-strength.nt-strong .nt-strength-bars i {
+    background: #27ae60;
+}
+
+.nt-password-strength.nt-strong .nt-strength-label {
+    color: #1e8449;
+}
+
+.nt-password-strength.nt-weak .nt-strength-label {
+    background: transparent;
+}
+
+.nt-password-rules {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    width: 205px;
+    margin-top: 7px;
+    text-align: left;
+}
+
+.nt-password-rules span {
+    padding: 2px 6px;
+    border-radius: 10px;
+    background: #f2f3f4;
+    color: #922b21;
+    font-size: 9px;
+    line-height: 1.35;
+}
+
+.nt-password-rules span::before {
+    content: '• ';
+}
+
+.nt-password-rules span.nt-rule-ok {
+    background: #e9f7ef;
+    color: #1e8449;
+}
+
+.nt-password-rules span.nt-rule-ok::before {
+    content: '✓ ';
+}
+
+/* Forced password reset page: labels, strength bar and strong password rules. */
+body.login #resetpasswordpanel #rpassWarning,
+body.login #resetpasswordpanel #rpasswordPolicyCallout {
+    display: none !important;
+}
+
+body.login #resetpasswordpanel {
+    width: 500px;
+    max-width: calc(100vw - 32px);
+    box-sizing: border-box;
+}
+
+body.login #resetpasswordpanel table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0 5px;
+}
+
+body.login #resetpasswordpanel td#rnuPass1,
+body.login #resetpasswordpanel td#rnuPass2,
+body.login #resetpasswordpanel #ntResetStrengthRow > td:first-child {
+    width: 1%;
+    padding-right: 8px;
+    white-space: nowrap;
+    vertical-align: middle;
+}
+
+body.login #resetpasswordpanel input#rapassword1,
+body.login #resetpasswordpanel input#rapassword2 {
+    box-sizing: border-box;
+    width: 240px;
+    max-width: 100%;
+    padding: 7px 9px;
+    border: 1px solid #aeb6bf;
+    border-radius: 6px;
+    transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+body.login #resetpasswordpanel input#rapassword1:focus,
+body.login #resetpasswordpanel input#rapassword2:focus {
+    border-color: #3498db;
+    box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.18);
+    outline: none;
+}
+
+.nt-reset-strength {
+    width: 240px;
+    max-width: 100%;
+    margin-top: 2px;
+    font-size: 11px;
+    text-align: left;
+}
+
+.nt-reset-strength-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.nt-reset-bars {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 3px;
+    flex: 1 1 auto;
+    min-width: 110px;
+}
+
+.nt-reset-bars i {
+    display: block;
+    height: 6px;
+    border-radius: 5px;
+    background: #d5d8dc;
+    transition: background-color 150ms ease;
+}
+
+.nt-reset-strength-label {
+    font-size: 11px;
+    line-height: 1.2;
+    color: #6c7a89;
+    white-space: nowrap;
+}
+
+.nt-reset-strength.nt-weak .nt-reset-bars i:nth-child(1) {
+    background: #e74c3c;
+}
+
+.nt-reset-strength.nt-weak .nt-reset-strength-label {
+    color: #c0392b;
+}
+
+.nt-reset-strength.nt-medium .nt-reset-bars i:nth-child(-n+3) {
+    background: #f39c12;
+}
+
+.nt-reset-strength.nt-medium .nt-reset-strength-label {
+    color: #b9770e;
+}
+
+.nt-reset-strength.nt-strong .nt-reset-bars i {
+    background: #27ae60;
+}
+
+.nt-reset-strength.nt-strong .nt-reset-strength-label {
+    color: #1e8449;
+}
+
+.nt-reset-rules {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 6px;
+}
+
+.nt-reset-rules span {
+    padding: 2px 6px;
+    border-radius: 10px;
+    background: #f2f3f4;
+    color: #922b21;
+    font-size: 9px;
+    line-height: 1.35;
+}
+
+.nt-reset-rules span::before {
+    content: '• ';
+}
+
+.nt-reset-rules span.nt-rule-ok {
+    background: #e9f7ef;
+    color: #1e8449;
+}
+
+.nt-reset-rules span.nt-rule-ok::before {
+    content: '✓ ';
+}
+
+.nt-reset-match {
+    min-height: 14px;
+    margin-top: 5px;
+    font-size: 10.5px;
+}
+
+.nt-reset-match.is-match { color: #1e8449; }
+.nt-reset-match.is-mismatch { color: #c0392b; }
+
+body.login #resetpasswordpanel #resetPassButton:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+
+body.login #resetpasswordpanel #resetPassButton:not(:disabled) {
+    cursor: pointer;
+}
+
+@media (max-width: 540px) {
+    body.login #resetpasswordpanel {
+        width: calc(100vw - 24px);
+        padding-left: 12px;
+        padding-right: 12px;
+    }
+    body.login #resetpasswordpanel table,
+    body.login #resetpasswordpanel tbody,
+    body.login #resetpasswordpanel tr,
+    body.login #resetpasswordpanel td {
+        display: block;
+        width: auto !important;
+        box-sizing: border-box;
+        text-align: left !important;
+    }
+    body.login #resetpasswordpanel td:empty {
+        display: none;
+    }
+    body.login #resetpasswordpanel td#rnuPass1,
+    body.login #resetpasswordpanel td#rnuPass2 {
+        padding: 4px 0 1px;
+    }
+    body.login #resetpasswordpanel input#rapassword1,
+    body.login #resetpasswordpanel input#rapassword2 {
+        width: 100%;
+    }
+    body.login #resetpasswordpanel #resetPassButton {
+        float: none !important;
+    }
+}
+
+body.login #createButton:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+}
+
+body.login #createButton:not(:disabled) {
+    border-color: #1e8449;
+    background: #27ae60;
+    color: white;
+    cursor: pointer;
+}
+
+/* NT Central native modern theme.
+   MeshCentral remains the source of all data, permissions and control actions. */
+body:not(.login) {
+    --nt-bg: #091525;
+    --nt-rail: #101c2c;
+    --nt-panel: #182538;
+    --nt-panel-2: #223146;
+    --nt-line: #304158;
+    --nt-blue: #4b9cff;
+    --nt-blue-dark: #246fbf;
+    --nt-text: #e7eef8;
+    --nt-muted: #93a4ba;
+    --nt-danger: #fb7185;
+    color: var(--nt-text) !important;
+    background: var(--nt-bg) !important;
+    font-family: Inter, "Segoe UI", Arial, sans-serif !important;
+}
+
+body:not(.login) #container {
+    background:
+        radial-gradient(circle at 72% 6%, rgba(42, 104, 187, .18), transparent 34rem),
+        var(--nt-bg) !important;
+}
+
+body:not(.login) #masthead {
+    min-height: 58px !important;
+    background: linear-gradient(90deg, #17447e, #1d569d) !important;
+    border-bottom: 1px solid #4b80bf !important;
+    box-shadow: 0 3px 18px rgba(0, 0, 0, .22) !important;
+}
+
+/* Persistent NT Central brand at the top-left of the authenticated console. */
+body:not(.login) #masthead::before {
+    content: "NT";
+    display: flex;
+    align-items: center;
+    height: 100%;
+    padding-left: 12px;
+    color: #f6fbff;
+    font-family: Inter, "Segoe UI", Arial, sans-serif;
+    font-size: 23px;
+    font-weight: 800;
+    letter-spacing: -.08em;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, .24);
+    white-space: nowrap;
+}
+
+body:not(.login) #masthead .masthead-left {
+    min-height: 32px;
+    padding-left: 10px;
+}
+
+body:not(.login) #masthead .masthead-left::before {
+    content: "Central Dashboard";
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    color: #eaf4ff;
+    font-family: Inter, "Segoe UI", Arial, sans-serif;
+    font-size: 18px;
+    font-weight: 500;
+    letter-spacing: -.025em;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, .22);
+    white-space: nowrap;
+}
+
+body:not(.login) .masthead-title,
+body:not(.login) .masthead-titles-container .title,
+body:not(.login) .masthead-titles-container .title2,
+body:not(.login) #userDropdownName,
+body:not(.login) #userDropdownButton i,
+body:not(.login) .notification-icon i {
+    color: #fff !important;
+}
+
+body:not(.login) .masthead-titles-container .title {
+    font-weight: 700 !important;
+    letter-spacing: -.02em;
+}
+
+body:not(.login) .masthead-titles-container .title2 {
+    color: #cfe5ff !important;
+}
+
+body:not(.login) #userDropdownButton {
+    padding: 7px 10px !important;
+    border: 1px solid rgba(255, 255, 255, .12);
+    border-radius: 8px;
+    background: rgba(4, 20, 43, .18);
+}
+
+body:not(.login) #userDropdownMenuContainer,
+body:not(.login) .userDropdownSubmenu {
+    color: var(--nt-text) !important;
+    background: #172438 !important;
+    border: 1px solid var(--nt-line) !important;
+    border-radius: 9px !important;
+    box-shadow: 0 18px 38px rgba(0, 0, 0, .42) !important;
+}
+
+body:not(.login) .userDropdownMenuItem {
+    color: var(--nt-text) !important;
+    border-radius: 6px;
+}
+
+body:not(.login) .userDropdownMenuItem:hover {
+    color: #fff !important;
+    background: #293a52 !important;
+}
+
+body:not(.login) #page_leftbar {
+    width: 72px !important;
+    padding-top: 8px !important;
+    background: var(--nt-rail) !important;
+    border-right: 1px solid var(--nt-line) !important;
+    box-shadow: none !important;
+}
+
+body:not(.login) #page_leftbar .nav {
+    gap: 7px;
+    padding: 0 10px;
+}
+
+body:not(.login) #page_leftbar .nav-link {
+    display: grid !important;
+    place-items: center;
+    width: 50px;
+    min-height: 48px;
+    margin: 0 !important;
+    padding: 0 !important;
+    color: var(--nt-muted) !important;
+    background: transparent !important;
+    border: 1px solid transparent !important;
+    border-radius: 8px !important;
+    transition: .16s ease;
+}
+
+body:not(.login) #page_leftbar .nav-link i,
+body:not(.login) #page_leftbar .nav-link svg {
+    margin: 0 !important;
+    font-size: 19px !important;
+}
+
+body:not(.login) #page_leftbar .nav-link:hover,
+body:not(.login) #page_leftbar .nav-link.nt-active {
+    color: #fff !important;
+    background: #26364b !important;
+    border-color: #3a4d67 !important;
+    box-shadow: inset 3px 0 var(--nt-blue), 0 7px 15px rgba(0, 0, 0, .18);
+}
+
+/* MeshCentral's classic left rail uses .lbbutton rather than .nav-link. */
+body:not(.login) #page_leftbar .lbbutton {
+    display: flex !important;
+    align-items: center;
+    gap: 12px;
+    width: 100% !important;
+    min-height: 38px;
+    margin: 0 0 5px !important;
+    padding: 0 12px !important;
+    color: var(--nt-muted) !important;
+    background: transparent !important;
+    border: 1px solid transparent !important;
+    border-radius: 8px !important;
+    box-sizing: border-box;
+}
+body:not(.login) #page_leftbar .lbbutton:hover,
+body:not(.login) #page_leftbar .lbbutton.nt-active {
+    color: #fff !important;
+    background: #26364b !important;
+    border-color: #3a4d67 !important;
+    box-shadow: inset 3px 0 var(--nt-blue), 0 7px 15px rgba(0, 0, 0, .18);
+}
+body:not(.login) #page_leftbar .lbbutton::after {
+    content: attr(aria-label);
+    color: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+}
+body:not(.login) #page_leftbar .lbbutton .lbtg { flex: 0 0 24px; }
+body:not(.login) #termsLinkFooter { display: none !important; }
+body:not(.login) #MainMenuMyFiles { display: none !important; }
+body:not(.login) #page_leftbar .nav-link#LeftMenuMyFiles,
+body:not(.login) #page_leftbar .lbbutton#LeftMenuMyFiles { display: none !important; }
+
+/* MeshCentral maintains .lbbuttonsel internally. It must not create a second
+   visible selection; the scripted .nt-active class above owns the highlight. */
+body:not(.login) #page_leftbar .lbbutton.lbbuttonsel:not(.nt-active) {
+    color: var(--nt-muted) !important;
+    background: transparent !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+}
+body:not(.login) #page_leftbar .nav-link.active:not(.nt-active),
+body:not(.login) #page_leftbar .nav-link.lbbuttonsel2:not(.nt-active) {
+    color: var(--nt-muted) !important;
+    background: transparent !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+}
+
+body:not(.login) #footer {
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 32px;
+    padding: 0 18px !important;
+    color: #9db4cb !important;
+    background: #164473 !important;
+    border-top: 1px solid #2b5c8a !important;
+    box-sizing: border-box;
+    font-size: 12px;
+}
+body:not(.login) #footer .footer1,
+body:not(.login) #footer .footer2 { display: none !important; }
+body:not(.login) #ntFooterCopyright,
+body:not(.login) #ntFooterClock { color: #d9e8f7 !important; }
+body:not(.login) #ntFooterClock { margin-left: auto; font-variant-numeric: tabular-nums; }
+
+body:not(.login) #column_l {
+    padding: 22px 26px 42px !important;
+    color: var(--nt-text) !important;
+    background: transparent !important;
+}
+
+body:not(.login) #topbar {
+    color: var(--nt-muted) !important;
+    background: #111d2e !important;
+    border-bottom: 1px solid var(--nt-line) !important;
+}
+
+body:not(.login) #topbar table,
+body:not(.login) #topbar tbody,
+body:not(.login) #topbar tr {
+    background: transparent !important;
+}
+
+body:not(.login) .topbar_td {
+    color: var(--nt-muted) !important;
+    background: transparent !important;
+    border: 0 !important;
+    border-bottom: 2px solid transparent !important;
+    padding: 11px 16px !important;
+}
+
+body:not(.login) .topbar_td:hover,
+body:not(.login) .topbar_td.style3sel {
+    color: #fff !important;
+    background: rgba(75, 156, 255, .07) !important;
+    border-bottom-color: var(--nt-blue) !important;
+}
+
+body:not(.login) #p1title,
+body:not(.login) #p2title,
+body:not(.login) #p3title,
+body:not(.login) #p4title,
+body:not(.login) #p5title,
+body:not(.login) #p6title,
+body:not(.login) [id^="p"][id$="title"] {
+    min-height: 46px;
+    margin-bottom: 12px;
+    color: var(--nt-text) !important;
+    border-bottom: 1px solid var(--nt-line);
+}
+
+body:not(.login) #devListToolbarSpan,
+body:not(.login) .areaHead,
+body:not(.login) .areaFoot,
+body:not(.login) .desktopButtons {
+    color: var(--nt-text) !important;
+    background: linear-gradient(145deg, #243249, #1c293c) !important;
+    border: 1px solid var(--nt-line) !important;
+    border-radius: 7px !important;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, .15);
+}
+
+body:not(.login) #devListToolbarSpan {
+    min-height: 48px;
+    margin-bottom: 12px;
+    padding: 8px 10px !important;
+}
+
+body:not(.login) .btn,
+body:not(.login) button,
+body:not(.login) input[type="button"],
+body:not(.login) input[type="submit"] {
+    border-radius: 6px !important;
+    transition: filter .15s ease, transform .15s ease, border-color .15s ease !important;
+}
+
+body:not(.login) .btn:hover,
+body:not(.login) button:hover,
+body:not(.login) input[type="button"]:hover {
+    filter: brightness(1.1);
+    transform: translateY(-1px);
+}
+
+body:not(.login) .btn-primary,
+body:not(.login) input.btn-primary,
+body:not(.login) button.btn-primary {
+    color: #fff !important;
+    background: linear-gradient(#5ba9ff, #327dcc) !important;
+    border-color: #4b8dd4 !important;
+    box-shadow: 0 3px 9px rgba(18, 99, 188, .3);
+}
+
+body:not(.login) .btn-secondary,
+body:not(.login) .btn-outline-secondary {
+    color: var(--nt-text) !important;
+    background: #2a394e !important;
+    border-color: #43546d !important;
+}
+
+body:not(.login) button:disabled,
+body:not(.login) input:disabled {
+    opacity: .48 !important;
+    transform: none !important;
+}
+
+body:not(.login) input:not([type="checkbox"]):not([type="radio"]),
+body:not(.login) select,
+body:not(.login) textarea,
+body:not(.login) .form-control,
+body:not(.login) .form-select {
+    color: var(--nt-text) !important;
+    background-color: #111c2b !important;
+    border-color: #3a4b63 !important;
+    border-radius: 6px !important;
+}
+
+body:not(.login) input::placeholder,
+body:not(.login) textarea::placeholder {
+    color: #718198 !important;
+}
+
+body:not(.login) input:focus,
+body:not(.login) select:focus,
+body:not(.login) textarea:focus {
+    border-color: var(--nt-blue) !important;
+    box-shadow: 0 0 0 3px rgba(75, 156, 255, .15) !important;
+}
+
+body:not(.login) #xdevices {
+    padding: 12px !important;
+    background: linear-gradient(145deg, rgba(32, 46, 66, .92), rgba(20, 32, 48, .92)) !important;
+    border: 1px solid var(--nt-line);
+    border-radius: 8px;
+}
+
+body:not(.login) #xdevices .DevSt {
+    margin-bottom: 10px;
+    color: var(--nt-text) !important;
+    background: transparent !important;
+    border-bottom: 1px solid var(--nt-line) !important;
+}
+
+body:not(.login) #DevxCol1 {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fit, minmax(235px, 1fr));
+    gap: 12px;
+    padding: 2px 0 12px;
+}
+
+body:not(.login) #DevxCol1 > div[id^="xv1node"] {
+    min-width: 0 !important;
+    min-height: 92px;
+    padding: 10px !important;
+    background: linear-gradient(145deg, #223147, #19273a) !important;
+    border: 1px solid #3d5574 !important;
+    border-radius: 7px;
+    box-shadow: 0 8px 18px rgba(0, 0, 0, .22);
+    transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease;
+}
+
+body:not(.login) #DevxCol1 > div[id^="xv1node"]:hover {
+    transform: translateY(-2px);
+    border-color: var(--nt-blue) !important;
+    box-shadow: 0 10px 23px rgba(0, 0, 0, .28), 0 0 12px rgba(75, 156, 255, .12);
+}
+
+body:not(.login) #DevxCol1 table {
+    width: 100% !important;
+    color: var(--nt-text) !important;
+    background: transparent !important;
+}
+
+body:not(.login) #DevxCol1 .e1t,
+body:not(.login) #DevxCol1 .e2t {
+    color: var(--nt-text) !important;
+}
+
+body:not(.login) #DevxCol1 .e1t {
+    font-weight: 600;
+}
+
+body:not(.login) #p10info,
+body:not(.login) #p11content,
+body:not(.login) #p12content,
+body:not(.login) #p13content,
+body:not(.login) #p5filetable,
+body:not(.login) #p6info,
+body:not(.login) #p2info {
+    color: var(--nt-text) !important;
+}
+
+body:not(.login) #p10html {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(260px, 1fr));
+    gap: 10px;
+    padding: 14px;
+    background: linear-gradient(145deg, #202e43, #18263a);
+    border: 1px solid var(--nt-line);
+    border-radius: 8px;
+}
+
+body:not(.login) #p10html > .row {
+    margin: 0 !important;
+    padding: 13px 14px;
+    background: rgba(57, 73, 96, .58);
+    border: 1px solid #40516a;
+    border-radius: 7px;
+}
+
+body:not(.login) #p10html > .row > .col:first-child {
+    width: 100%;
+    flex: 0 0 100%;
+    color: var(--nt-muted);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+}
+
+body:not(.login) #p10html > .row > .col:last-child {
+    width: 100%;
+    flex: 0 0 100%;
+    margin-top: 4px;
+    color: var(--nt-text);
+    font-size: 15px;
+}
+
+body:not(.login) #p10html2,
+body:not(.login) #p10html4,
+body:not(.login) #p2AccountSecurity,
+body:not(.login) #p2AccountActions,
+body:not(.login) #p2meshes > .card,
+body:not(.login) #p3events > table,
+body:not(.login) .modal-content,
+body:not(.login) .contextMenu {
+    color: var(--nt-text) !important;
+    background: linear-gradient(145deg, #223147, #19273a) !important;
+    border: 1px solid var(--nt-line) !important;
+    border-radius: 8px !important;
+    box-shadow: 0 9px 24px rgba(0, 0, 0, .22);
+}
+
+body:not(.login) table,
+body:not(.login) .table {
+    color: var(--nt-text) !important;
+    --bs-table-color: var(--nt-text);
+    --bs-table-bg: transparent;
+    --bs-table-border-color: var(--nt-line);
+    --bs-table-striped-color: var(--nt-text);
+    --bs-table-striped-bg: rgba(255, 255, 255, .025);
+    --bs-table-hover-color: #fff;
+    --bs-table-hover-bg: rgba(75, 156, 255, .08);
+}
+
+body:not(.login) a {
+    color: #8bc3ff !important;
+}
+
+body:not(.login) a:hover {
+    color: #d4e9ff !important;
+}
+
+body:not(.login) .modal-header,
+body:not(.login) .modal-footer {
+    border-color: var(--nt-line) !important;
+}
+
+body:not(.login) #Desk,
+body:not(.login) #DeskParent,
+body:not(.login) #terminal,
+body:not(.login) .xterm,
+body:not(.login) .xterm-viewport {
+    background-color: #020407 !important;
+}
+
+body:not(.login) ::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+}
+
+body:not(.login) ::-webkit-scrollbar-track {
+    background: var(--nt-bg);
+}
+
+body:not(.login) ::-webkit-scrollbar-thumb {
+    background: #32435a;
+    border-radius: 10px;
+}
+
+@media (max-width: 850px) {
+    body:not(.login) #column_l {
+        padding: 16px 13px 34px !important;
+    }
+    body:not(.login) #p10html {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Stitch refinement: compact workspace header, labelled native navigation and
+   denser live device cards. These selectors deliberately retain MeshCentral's
+   own controls and data containers. */
+@media (min-width: 851px) {
+    body:not(.login).fullscreen #container {
+        grid-template-columns: 174px minmax(0, 1fr) !important;
+        grid-template-rows: 46px 38px auto 32px !important;
+    }
+
+    body:not(.login) #masthead {
+        min-height: 46px !important;
+        height: 46px !important;
+        padding: 0 16px !important;
+        background: linear-gradient(90deg, #1c4c8c, #2b67ad) !important;
+    }
+
+    body:not(.login) .masthead-container {
+        padding: 4px 0 !important;
+    }
+
+    body:not(.login) .masthead-titles-container .title {
+        font-size: 16px !important;
+    }
+
+    body:not(.login) .masthead-titles-container .title2 {
+        font-size: 10px !important;
+    }
+
+    body:not(.login) #page_leftbar {
+        width: 174px !important;
+        padding: 12px 10px !important;
+    }
+
+    body:not(.login) #page_leftbar .nav {
+        align-items: stretch !important;
+        gap: 5px !important;
+        padding: 0 !important;
+    }
+
+    body:not(.login) #page_leftbar .nav-link {
+        display: flex !important;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 12px;
+        width: 100% !important;
+        min-height: 38px;
+        padding: 0 12px !important;
+        font-size: 16px;
+    }
+
+    body:not(.login) #page_leftbar .nav-link::after {
+        content: attr(aria-label);
+        color: inherit;
+        font-size: 13px;
+        font-weight: 500;
+        white-space: nowrap;
+    }
+
+    body:not(.login) #column_l {
+        padding: 18px 24px 30px !important;
+    }
+
+    body:not(.login) #topbar {
+        min-height: 38px;
+    }
+
+    body:not(.login) .topbar_td {
+        padding: 8px 15px !important;
+        font-size: 12px;
+    }
+}
+
+body:not(.login) #DevxCol1 {
+    grid-template-columns: repeat(auto-fit, minmax(196px, 1fr));
+    gap: 10px;
+}
+
+body:not(.login) #DevxCol1 > div[id^="xv1node"] {
+    min-height: 106px;
+    padding: 12px !important;
+    background: linear-gradient(145deg, #1c2a3e, #142135) !important;
+    border-color: #3b5f8e !important;
+}
+
+body:not(.login) #DevxCol1 table,
+body:not(.login) #DevxCol1 tbody,
+body:not(.login) #DevxCol1 tr,
+body:not(.login) #DevxCol1 td,
+body:not(.login) #DevxCol1 .e1t,
+body:not(.login) #DevxCol1 .e2t,
+body:not(.login) #DevxCol1 .g1t,
+body:not(.login) #DevxCol1 .g2t {
+    background: transparent !important;
+}
+
+body:not(.login) #DevxCol1 .e1t {
+    font-size: 13px;
+    letter-spacing: .01em;
+}
+
+body:not(.login) #p11,
+body:not(.login) #p12 {
+    background: linear-gradient(145deg, #18263a, #111d2d) !important;
+    border: 1px solid var(--nt-line);
+    border-radius: 8px;
+    padding: 10px;
+}
+
+/* Recorded Events: native, permission-checked MeshCentral recordings view. */
+body:not(.login) #p52,
+body:not(.login) #p52recordings {
+    color: var(--nt-text, #e7f0fb) !important;
+}
+body:not(.login) #p52 .pTable,
+body:not(.login) #p52recordings .table {
+    background: var(--nt-surface, #14263d) !important;
+    color: var(--nt-text, #e7f0fb) !important;
+    border: 1px solid var(--nt-border, #314b69) !important;
+    border-radius: 8px;
+    overflow: hidden;
+}
+body:not(.login) #p52recordings .table th,
+body:not(.login) #p52recordings .table td,
+body:not(.login) #p52recordings .table tr {
+    color: var(--nt-text, #e7f0fb) !important;
+    background: var(--nt-surface, #14263d) !important;
+    border-color: var(--nt-border, #314b69) !important;
+}
+body:not(.login) #p52recordings .table thead th,
+body:not(.login) #p52recordings .userTableHeader {
+    background: var(--nt-surface-strong, #1b3554) !important;
+    color: var(--nt-text, #e7f0fb) !important;
+}
+body:not(.login) #p52recordings .table tr:hover td {
+    background: var(--nt-surface-raised, #1a2d46) !important;
+}
+body:not(.login) #p52recordings a {
+    color: var(--nt-accent, #4b9cff) !important;
+}
+body:not(.login) .nt-recorded-events-intro {
+    margin: 12px 0;
+    padding: 10px 12px;
+    color: var(--nt-muted, #a9bdd4);
+    background: var(--nt-surface-strong, #1b3554);
+    border: 1px solid var(--nt-border, #314b69);
+    border-radius: 8px;
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+/* Session Audit workspace. The native recordings table remains in the DOM as
+   the authenticated data source; this UI organizes replay and audit evidence. */
+body:not(.login) #p52.nt-audit-enhanced > .pTable,
+body:not(.login) #p52.nt-audit-enhanced > #p52recordings,
+body:not(.login) #p52.nt-audit-enhanced > #ntRecordedEventsIntro {
+    display: none !important;
+}
+
+body:not(.login) #p52title {
+    margin-bottom: 8px;
+}
+
+body:not(.login) .nt-audit-workspace {
+    --audit-card: #10243a;
+    --audit-card-raised: #162d47;
+    --audit-line: rgba(161, 201, 255, .16);
+    --audit-blue: #5ba9ff;
+    --audit-cyan: #67d9dd;
+    min-height: 0;
+    padding-bottom: 72px;
+    color: var(--nt-text, #e7f0fb);
+}
+
+/* The legacy page shell reserves the footer and clips tall audit workspaces.
+   Give Session Audit its own vertical scroll surface so the replay controls,
+   transcript and activity timeline remain reachable on smaller screens. */
+body:not(.login) #p52.nt-audit-enhanced {
+    height: calc(100vh - 132px) !important;
+    max-height: calc(100vh - 132px) !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    padding-bottom: 72px !important;
+    box-sizing: border-box;
+}
+
+body:not(.login) .nt-audit-toolbar {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 22px;
+    padding: 18px 20px;
+    border: 1px solid var(--audit-line);
+    border-radius: 12px 12px 0 0;
+    background:
+        radial-gradient(circle at 88% 12%, rgba(91, 169, 255, .14), transparent 20rem),
+        linear-gradient(145deg, #142a42, #0d2034);
+}
+
+body:not(.login) .nt-audit-eyebrow,
+body:not(.login) .nt-audit-kicker {
+    color: var(--audit-cyan);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .13em;
+}
+
+body:not(.login) .nt-audit-toolbar h2 {
+    margin: 3px 0 4px;
+    color: #f4f9ff;
+    font-size: 25px;
+    line-height: 1.1;
+}
+
+body:not(.login) .nt-audit-toolbar p,
+body:not(.login) .nt-audit-heading p,
+body:not(.login) .nt-audit-event p,
+body:not(.login) .nt-audit-notice p {
+    margin: 0;
+    color: var(--nt-muted, #a9bdd4);
+    font-size: 12px;
+}
+
+body:not(.login) .nt-audit-filters {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+body:not(.login) .nt-audit-filters label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 230px;
+    padding: 0 11px;
+    border: 1px solid var(--audit-line);
+    border-radius: 8px;
+    background: rgba(4, 17, 30, .48);
+    color: #8eabc8;
+}
+
+body:not(.login) .nt-audit-filters input,
+body:not(.login) .nt-audit-filters select,
+body:not(.login) .nt-audit-filters button {
+    height: 36px;
+    color: var(--nt-text, #e7f0fb);
+    border: 1px solid var(--audit-line);
+    border-radius: 8px;
+    background: #0c1d30;
+}
+
+body:not(.login) .nt-audit-filters input {
+    width: 100%;
+    border: 0;
+    outline: 0;
+    background: transparent;
+}
+
+body:not(.login) .nt-audit-filters select { padding: 0 30px 0 10px; }
+body:not(.login) .nt-audit-filters button { width: 38px; cursor: pointer; }
+body:not(.login) .nt-audit-filters button:hover { color: white; border-color: var(--audit-blue); }
+
+body:not(.login) .nt-audit-summary {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    min-height: 38px;
+    padding: 0 18px;
+    color: #99aec5;
+    border: solid var(--audit-line);
+    border-width: 0 1px 1px;
+    background: #0c1c2e;
+    font-size: 11px;
+}
+
+body:not(.login) .nt-audit-summary strong { color: white; }
+body:not(.login) .nt-audit-summary i { margin-right: 5px; color: var(--audit-cyan); }
+
+body:not(.login) .nt-audit-layout {
+    display: grid;
+    grid-template-columns: minmax(250px, 300px) minmax(0, 1fr);
+    min-height: 700px;
+    border: solid var(--audit-line);
+    border-width: 0 1px 1px;
+    border-radius: 0 0 12px 12px;
+    overflow: visible;
+    background: #091a2b;
+}
+
+body:not(.login) .nt-audit-list {
+    padding: 10px;
+    border-right: 1px solid var(--audit-line);
+    background: #0c1d30;
+    overflow-y: auto;
+}
+
+body:not(.login) .nt-audit-recording {
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    margin-bottom: 7px;
+    padding: 11px 10px;
+    color: var(--nt-text, #e7f0fb);
+    text-align: left;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    background: transparent;
+    cursor: pointer;
+}
+
+body:not(.login) .nt-audit-recording:hover { background: rgba(91, 169, 255, .07); }
+body:not(.login) .nt-audit-recording.is-selected {
+    border-color: rgba(91, 169, 255, .38);
+    background: linear-gradient(135deg, rgba(58, 133, 211, .24), rgba(28, 80, 128, .12));
+    box-shadow: inset 3px 0 var(--audit-blue);
+}
+
+body:not(.login) .nt-audit-recording-icon,
+body:not(.login) .nt-audit-avatar {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    color: #9dccff;
+    border: 1px solid rgba(91, 169, 255, .24);
+    border-radius: 8px;
+    background: rgba(91, 169, 255, .1);
+}
+
+body:not(.login) .nt-audit-recording-copy { min-width: 0; }
+body:not(.login) .nt-audit-recording-copy strong,
+body:not(.login) .nt-audit-recording-copy small,
+body:not(.login) .nt-audit-recording-copy span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body:not(.login) .nt-audit-recording-copy strong { color: #f0f7ff; font-size: 12px; }
+body:not(.login) .nt-audit-recording-copy small { margin: 2px 0; color: #a8bad0; font-size: 10px; }
+body:not(.login) .nt-audit-recording-copy span,
+body:not(.login) .nt-audit-duration { color: #708ba7; font-size: 9px; }
+
+body:not(.login) .nt-audit-detail { min-width: 0; background: #091a2b; }
+body:not(.login) .nt-audit-detail-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 66px;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--audit-line);
+}
+
+body:not(.login) .nt-audit-avatar {
+    width: 40px;
+    height: 40px;
+    color: white;
+    font-size: 12px;
+    font-weight: 800;
+}
+
+body:not(.login) .nt-audit-heading { min-width: 0; flex: 1; }
+body:not(.login) .nt-audit-heading h3 { margin: 1px 0 3px; color: white; font-size: 16px; }
+body:not(.login) .nt-audit-native-link { color: #9dccff !important; font-size: 11px; text-decoration: none; }
+body:not(.login) .nt-audit-native-link i { margin-right: 5px; }
+
+body:not(.login) .nt-audit-tabs {
+    display: flex;
+    gap: 4px;
+    padding: 8px 12px 0;
+    border-bottom: 1px solid var(--audit-line);
+    background: #0b1d30;
+}
+
+body:not(.login) .nt-audit-tabs button {
+    padding: 9px 12px 10px;
+    color: #8fa8c1;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+body:not(.login) .nt-audit-tabs button:hover { color: #d8eaff; }
+body:not(.login) .nt-audit-tabs button.is-active { color: #80bdff; border-bottom-color: var(--audit-blue); }
+
+body:not(.login) .nt-audit-panel { display: none; height: 620px; min-height: 620px; overflow: auto; }
+body:not(.login) .nt-audit-panel.is-active { display: block; }
+body:not(.login) .nt-audit-panel iframe { width: 100%; height: 620px; min-height: 620px; border: 0; background: #000; }
+
+body:not(.login) .nt-audit-metadata {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 20px;
+    margin: 0;
+    padding: 18px 22px;
+}
+
+body:not(.login) .nt-audit-meta-row {
+    padding: 11px 4px;
+    border-bottom: 1px solid rgba(161, 201, 255, .1);
+}
+
+body:not(.login) .nt-audit-meta-row dt { margin-bottom: 4px; color: #7892ad; font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; }
+body:not(.login) .nt-audit-meta-row dd { margin: 0; color: #e0ecfa; font-size: 12px; overflow-wrap: anywhere; }
+
+body:not(.login) .nt-audit-transcript-head {
+    display: flex;
+    justify-content: space-between;
+    padding: 10px 14px;
+    color: #87a0b9;
+    border-bottom: 1px solid var(--audit-line);
+    background: #071522;
+    font-size: 10px;
+}
+
+body:not(.login) .nt-audit-panel pre {
+    min-height: calc(100% - 40px);
+    margin: 0;
+    padding: 18px;
+    color: #d9f4df;
+    background: #030b12;
+    font: 12px/1.55 "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+body:not(.login) .nt-audit-notice,
+body:not(.login) .nt-audit-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    min-height: 260px;
+    padding: 28px;
+    color: #8fb2d4;
+    text-align: left;
+}
+
+body:not(.login) .nt-audit-notice > i,
+body:not(.login) .nt-audit-empty > i { font-size: 26px; }
+body:not(.login) .nt-audit-notice strong { display: block; margin-bottom: 5px; color: #dcecff; }
+body:not(.login) .nt-audit-empty { flex-direction: column; text-align: center; }
+body:not(.login) .nt-audit-empty h3 { margin: 4px 0; color: white; }
+body:not(.login) .nt-audit-empty p { margin: 0; color: var(--nt-muted, #a9bdd4); }
+
+body:not(.login) .nt-audit-timeline {
+    max-width: 740px;
+    margin: 0;
+    padding: 18px 24px;
+    list-style: none;
+}
+
+body:not(.login) .nt-audit-event {
+    position: relative;
+    display: grid;
+    grid-template-columns: 54px 12px minmax(0, 1fr);
+    gap: 10px;
+    min-height: 56px;
+}
+
+body:not(.login) .nt-audit-event::after {
+    content: '';
+    position: absolute;
+    left: 69px;
+    top: 17px;
+    bottom: -2px;
+    width: 1px;
+    background: rgba(91, 169, 255, .22);
+}
+
+body:not(.login) .nt-audit-event:last-child::after { display: none; }
+body:not(.login) .nt-audit-event time { padding-top: 4px; color: #6888a8; font: 10px/1.2 "SFMono-Regular", Consolas, monospace; text-align: right; }
+body:not(.login) .nt-audit-event-dot { z-index: 1; width: 8px; height: 8px; margin-top: 4px; border: 2px solid #183954; border-radius: 50%; background: var(--audit-cyan); box-shadow: 0 0 0 3px rgba(103, 217, 221, .08); }
+body:not(.login) .nt-audit-event strong { display: block; margin-bottom: 3px; color: #dcecff; font-size: 11px; }
+
+@media (max-width: 980px) {
+    body:not(.login) .nt-audit-toolbar { align-items: stretch; flex-direction: column; }
+    body:not(.login) .nt-audit-filters { flex-wrap: wrap; }
+    body:not(.login) .nt-audit-filters label { min-width: min(100%, 260px); flex: 1; }
+    body:not(.login) .nt-audit-layout { grid-template-columns: 1fr; }
+    body:not(.login) .nt-audit-list { max-height: 230px; border-right: 0; border-bottom: 1px solid var(--audit-line); }
+    body:not(.login) .nt-audit-metadata { grid-template-columns: 1fr; }
+}
+
+body:not(.login) #p11title,
+body:not(.login) #p12title {
+    min-height: 40px;
+    margin: -10px -10px 12px !important;
+    padding: 9px 14px !important;
+    background: linear-gradient(90deg, #253850, #1d2e43) !important;
+    border-bottom: 1px solid #405673 !important;
+}
+
+body:not(.login) #DeskParent,
+body:not(.login) #Desk {
+    border-radius: 6px;
+    overflow: hidden;
+    box-shadow: inset 0 0 0 1px #324865, 0 8px 24px rgba(0, 0, 0, .3);
+}
+
+body:not(.login) #terminal,
+body:not(.login) .xterm,
+body:not(.login) .xterm-screen {
+    border-radius: 6px;
+    box-shadow: inset 0 0 0 1px #253c59, 0 8px 24px rgba(0, 0, 0, .34);
+}
+
+body:not(.login) .nt-ssh-action {
+    width: min(100%, 720px);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0 0 16px;
+    padding: 12px 15px;
+    border: 1px solid #3f73a9;
+    border-radius: 9px;
+    color: #edf6ff;
+    background: linear-gradient(135deg, #1d4268, #17304d);
+    box-shadow: 0 8px 20px rgba(4, 14, 26, .22);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color .15s ease, transform .15s ease, box-shadow .15s ease;
+}
+
+body:not(.login) .nt-ssh-action:hover {
+    border-color: #67a8e8;
+    box-shadow: 0 10px 24px rgba(4, 14, 26, .32);
+    transform: translateY(-1px);
+}
+
+body:not(.login) .nt-ssh-action-icon {
+    display: grid;
+    width: 31px;
+    height: 31px;
+    place-items: center;
+    border-radius: 8px;
+    color: #d9efff;
+    background: #2e659d;
+    font-size: 18px;
+    font-weight: 700;
+}
+
+body:not(.login) .nt-ssh-action strong,
+body:not(.login) .nt-ssh-action small {
+    display: block;
+}
+
+body:not(.login) .nt-ssh-action strong { font-size: 13px; }
+body:not(.login) .nt-ssh-action small { margin-top: 2px; color: #b8d2ea; font-size: 11px; }
+body:not(.login) .nt-ssh-action-arrow { margin-left: auto; color: #8ec6f6; font-size: 24px; line-height: 1; }
+
+body:not(.login) .nt-ssh-intro {
+    margin: 0 0 14px;
+    color: #a9c4dd;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+body:not(.login) .nt-ssh-field {
+    display: block;
+    margin: 10px 0;
+    color: #cfe3f6;
+    font-size: 12px;
+}
+
+body:not(.login) .nt-ssh-field input { margin-top: 5px; }
+body:not(.login) .nt-ssh-field select { margin-top: 5px; }
+body:not(.login) .nt-add-agent-flow { min-width: 360px; }
+body:not(.login) .nt-agent-choice { margin: 12px 0; padding: 12px 14px; border: 1px solid var(--nt-border, #314b69); border-radius: 8px; background: var(--nt-surface, #14263d); color: #d9e7f5; }
+body:not(.login) .nt-agent-choice p { margin: 5px 0 0; color: #a8bdd2; }
+body:not(.login) .nt-agent-download-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 8px; margin-top: 10px; }
+body:not(.login) .nt-agent-download { display: flex; flex-direction: column; gap: 3px; padding: 9px 10px; border: 1px solid #3d668e; border-radius: 7px; color: #e8f3ff; text-decoration: none; background: #1b3857; font-size: 12px; }
+body:not(.login) .nt-agent-download:hover { border-color: #72b8f7; background: #234d74; }
+body:not(.login) .nt-agent-download span { color: #9fc0dc; font-size: 11px; }
+body:not(.login) #ntLinuxInstallerCommand { width: 100%; margin-top: 5px; font: 11px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; color: #d8e7f5; background: #0d1c2d; border: 1px solid #314b69; border-radius: 6px; padding: 7px; resize: vertical; }
+body:not(.login) .nt-audit-native-link-disabled { opacity: .65; cursor: default; }
+body:not(.login) .nt-ssh-grid { display: grid; grid-template-columns: minmax(90px, 0.7fr) minmax(160px, 1.3fr); gap: 10px; }
+body:not(.login) #idx_dlgOkButton { min-width: 150px; }
+
+/* General device tables: replace MeshCentral's legacy light-gray inline
+   colors with the same dark NT Central surface hierarchy. */
+body:not(.login) #p10html2,
+body:not(.login) #p10html4,
+body:not(.login) #p10html2 table,
+body:not(.login) #p10html4 table {
+    background: var(--nt-surface, #14263d) !important;
+    color: var(--nt-text, #e7f0fb) !important;
+    border-color: var(--nt-border, #314b69) !important;
+}
+body:not(.login) #p10html2 thead tr,
+body:not(.login) #p10html4 > table > tbody > tr:first-child {
+    background: var(--nt-surface-strong, #1b3554) !important;
+    color: var(--nt-text, #e7f0fb) !important;
+}
+body:not(.login) #p10html2 th,
+body:not(.login) #p10html4 th {
+    background: transparent !important;
+    color: var(--nt-text, #e7f0fb) !important;
+    border-color: var(--nt-border, #314b69) !important;
+}
+body:not(.login) #p10html2 tbody tr,
+body:not(.login) #p10html4 > table > tbody > tr:not(:first-child) {
+    background: var(--nt-surface, #14263d) !important;
+    color: var(--nt-text, #e7f0fb) !important;
+}
+body:not(.login) #p10html2 tbody tr.altBack,
+body:not(.login) #p10html4 > table > tbody > tr:nth-child(even):not(:first-child) {
+    background: var(--nt-surface-raised, #1a2d46) !important;
+}
+body:not(.login) #p10html2 td,
+body:not(.login) #p10html4 td {
+    background: transparent !important;
+    color: var(--nt-text, #e7f0fb) !important;
+    border-color: var(--nt-border, #314b69) !important;
+}
+
+/* My Devices → Details: generated hardware/network cards use legacy
+   light table and .style10 backgrounds. Keep the cards, but bring every
+   nested surface into the NT Central palette. */
+body:not(.login) #p17,
+body:not(.login) #p17info,
+body:not(.login) #p17info2,
+body:not(.login) #p17graph {
+    color: var(--nt-text, #e7f0fb) !important;
+}
+body:not(.login) #p17 table,
+body:not(.login) #p17 tbody,
+body:not(.login) #p17 tr,
+body:not(.login) #p17 td {
+    background: transparent !important;
+    color: var(--nt-text, #e7f0fb) !important;
+    border-color: var(--nt-border, #314b69) !important;
+}
+body:not(.login) #p17info2 > div,
+body:not(.login) #p17info2 > section,
+body:not(.login) #p17info2 .style10,
+body:not(.login) #p17info2 [style*="background"],
+body:not(.login) #p17graph .DevSt {
+    color: var(--nt-text, #e7f0fb) !important;
+    background: var(--nt-surface, #14263d) !important;
+    border-color: var(--nt-border, #314b69) !important;
+}
+body:not(.login) #p17info2 > div,
+body:not(.login) #p17info2 > section {
+    margin-bottom: 12px;
+    border: 1px solid var(--nt-border, #314b69) !important;
+    border-radius: 8px;
+}
+body:not(.login) #p17info2 a,
+body:not(.login) #p17info2 b,
+body:not(.login) #p17graph b {
+    color: var(--nt-text, #e7f0fb) !important;
+}
+
+/* Account and Event views use Bootstrap cards/tables that otherwise keep
+   legacy light neutral backgrounds. */
+body:not(.login) #p2 .card,
+body:not(.login) #p2 .card-body,
+body:not(.login) #p2 .card-header,
+body:not(.login) #p2 .g1,
+body:not(.login) #p2 .g2,
+body:not(.login) #p2 .pTable,
+body:not(.login) #p2 .pTable td {
+    color: var(--nt-text, #e7f0fb) !important;
+    background: var(--nt-surface, #14263d) !important;
+    border-color: var(--nt-border, #314b69) !important;
+}
+body:not(.login) #p2 .card-header,
+body:not(.login) #p2 .g2 {
+    background: var(--nt-surface-strong, #1b3554) !important;
+}
+body:not(.login) #p3 .pTable,
+body:not(.login) #p3 .p3eventsTable {
+    color: var(--nt-text, #e7f0fb) !important;
+    background: var(--nt-surface, #14263d) !important;
+    border: 1px solid var(--nt-border, #314b69) !important;
+    border-radius: 8px;
+    overflow: hidden;
+}
+body:not(.login) #p3 .pTable td,
+body:not(.login) #p3 .pTable th,
+body:not(.login) #p3 .p3eventsTable td,
+body:not(.login) #p3 .p3eventsTable th {
+    color: var(--nt-text, #e7f0fb) !important;
+    background: transparent !important;
+    border-color: var(--nt-border, #314b69) !important;
+}
+body:not(.login) #p3 .p3eventsTable > tbody > tr:first-child > td,
+body:not(.login) #p3 .p3eventsTable > tbody > tr:first-child > th {
+    color: var(--nt-text, #e7f0fb) !important;
+    background: var(--nt-surface-strong, #1b3554) !important;
+    font-weight: 600;
+}
+body:not(.login) #p3 .p3eventsTable > tbody > tr:hover > *,
+body:not(.login) #p3 .table-hover > tbody > tr:hover > * {
+    color: #fff !important;
+    background: rgba(75, 156, 255, .10) !important;
+}
+
+/* Impeccable refinement: intentional hierarchy, restrained surfaces, and
+ * reliable focus affordances while leaving native MeshCentral behavior intact. */
+body:not(.login) {
+    --nt-surface: #172336;
+    --nt-surface-raised: #1c2b40;
+    --nt-surface-strong: #22344c;
+    --nt-border: #344b68;
+    --nt-accent: #70b7f4;
+    --nt-accent-strong: #3d8bd0;
+}
+
+body:not(.login) #column_l,
+body:not(.login) #column_r {
+    background: transparent !important;
+}
+
+body:not(.login) #column_l > h1,
+body:not(.login) #column_l > h2,
+body:not(.login) #column_l > h3 {
+    margin-top: 0;
+    color: #f2f7fc;
+    letter-spacing: -.02em;
+}
+
+body:not(.login) #devListToolbarSpan,
+body:not(.login) .areaHead,
+body:not(.login) .areaFoot,
+body:not(.login) .desktopButtons {
+    background: var(--nt-surface) !important;
+    border-color: var(--nt-border) !important;
+    box-shadow: 0 3px 10px rgba(3, 12, 24, .18) !important;
+}
+
+body:not(.login) .btn,
+body:not(.login) button,
+body:not(.login) input[type="button"],
+body:not(.login) input[type="submit"] {
+    box-shadow: none !important;
+    transition: color .15s ease, background-color .15s ease, border-color .15s ease !important;
+}
+
+body:not(.login) .btn:hover,
+body:not(.login) button:hover,
+body:not(.login) input[type="button"]:hover,
+body:not(.login) input[type="submit"]:hover {
+    filter: none !important;
+    transform: none !important;
+    border-color: var(--nt-accent) !important;
+}
+
+body:not(.login) .btn:focus-visible,
+body:not(.login) button:focus-visible,
+body:not(.login) a:focus-visible,
+body:not(.login) input:focus-visible,
+body:not(.login) select:focus-visible,
+body:not(.login) textarea:focus-visible {
+    outline: 2px solid var(--nt-accent) !important;
+    outline-offset: 2px;
+}
+
+body:not(.login) .btn-primary,
+body:not(.login) input.btn-primary,
+body:not(.login) button.btn-primary {
+    background: var(--nt-accent-strong) !important;
+    border-color: var(--nt-accent) !important;
+}
+
+body:not(.login) .btn-secondary,
+body:not(.login) .btn-outline-secondary {
+    background: var(--nt-surface-strong) !important;
+    border-color: var(--nt-border) !important;
+}
+
+body:not(.login) #DevxCol1 > div[id^="xv1node"] {
+    background: var(--nt-surface) !important;
+    border-color: var(--nt-border) !important;
+    box-shadow: 0 3px 10px rgba(3, 12, 24, .14) !important;
+}
+
+/* My Devices: default3 renders every device, including agentless SSH
+   devices, in an xv1 stand-in. The earlier node-only selector missed
+   SSH cards, leaving them with MeshCentral's legacy neutral styling. */
+body:not(.login) #xdevices div[id^="DevxCol"] {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fit, minmax(196px, 1fr));
+    gap: 10px;
+    padding: 2px 0 12px;
+}
+body:not(.login) #xdevices div[name="xxdevice1"][id^="xv1"] {
+    box-sizing: border-box;
+    width: auto !important;
+    height: 106px !important;
+    min-width: 0 !important;
+    padding: 12px !important;
+    overflow: hidden;
+    background: var(--nt-surface, #14263d) !important;
+    border: 1px solid var(--nt-border, #314b69) !important;
+    border-radius: 8px;
+    box-shadow: 0 3px 10px rgba(3, 12, 24, .14) !important;
+    transition: border-color .16s ease, box-shadow .16s ease;
+}
+body:not(.login) #xdevices div[name="xxdevice1"][id^="xv1"]:hover {
+    border-color: var(--nt-accent, #4b9cff) !important;
+    box-shadow: 0 7px 18px rgba(3, 12, 24, .24) !important;
+}
+body:not(.login) #xdevices div[name="xxdevice1"][id^="xv1"] table,
+body:not(.login) #xdevices div[name="xxdevice1"][id^="xv1"] tbody,
+body:not(.login) #xdevices div[name="xxdevice1"][id^="xv1"] tr,
+body:not(.login) #xdevices div[name="xxdevice1"][id^="xv1"] td,
+body:not(.login) #xdevices div[name="xxdevice1"][id^="xv1"] .g1t,
+body:not(.login) #xdevices div[name="xxdevice1"][id^="xv1"] .g2t {
+    background: transparent !important;
+    color: var(--nt-text, #e7f0fb) !important;
+    border-color: var(--nt-border, #314b69) !important;
+}
+body:not(.login) #xdevices div[name="xxdevice1"][id^="xv1"] .e1t,
+body:not(.login) #xdevices div[name="xxdevice1"][id^="xv1"] .e2t {
+    color: var(--nt-text, #e7f0fb) !important;
+}
+
+/* My Devices \u2192 Event: event rows are generated with table-hover,
+   DevSt and style10 classes rather than the account/event page classes. */
+body:not(.login) #p16events,
+body:not(.login) #p16events .p3eventsTable,
+body:not(.login) #p16events .p3eventsTable tbody,
+body:not(.login) #p16events .p3eventsTable tr,
+body:not(.login) #p16events .p3eventsTable td {
+    color: var(--nt-text, #e7f0fb) !important;
+    border-color: var(--nt-border, #314b69) !important;
+}
+body:not(.login) #p16events .p3eventsTable {
+    width: 100%;
+    margin: 0 0 12px;
+    overflow: hidden;
+    background: var(--nt-surface, #14263d) !important;
+    border: 1px solid var(--nt-border, #314b69) !important;
+    border-radius: 8px;
+}
+body:not(.login) #p16events .p3eventsTable tr {
+    background: var(--nt-surface, #14263d) !important;
+}
+body:not(.login) #p16events .p3eventsTable tr:first-child,
+body:not(.login) #p16events .p3eventsTable .DevSt {
+    background: var(--nt-surface-strong, #1b3554) !important;
+    color: var(--nt-text, #e7f0fb) !important;
+    font-weight: 600;
+}
+body:not(.login) #p16events .p3eventsTable tr[role="button"]:hover {
+    background: var(--nt-surface-raised, #1a2d46) !important;
+}
+body:not(.login) #p16events .p3eventsTable .style10,
+body:not(.login) #p16events .p3eventsTable a {
+    background: transparent !important;
+    color: var(--nt-text, #e7f0fb) !important;
+}
+body:not(.login) #p16events .p3eventsTable a {
+    color: var(--nt-accent, #4b9cff) !important;
+}
+
+/* My Devices \u2192 Details: retain the generated information layout while
+   making every nested section, table and value card part of the NT theme. */
+body:not(.login) #p17info2 .DevSt,
+body:not(.login) #p17info2 div.style10 {
+    color: var(--nt-text, #e7f0fb) !important;
+    background: var(--nt-surface-strong, #1b3554) !important;
+    border: 1px solid var(--nt-border, #314b69) !important;
+    border-radius: 7px;
+}
+body:not(.login) #p17info2 > table,
+body:not(.login) #p17info2 > table > tbody > tr > td > div:not(.DevSt),
+body:not(.login) #p17info2 table table {
+    background: var(--nt-surface, #14263d) !important;
+    border-color: var(--nt-border, #314b69) !important;
+}
+body:not(.login) #p17info2 td,
+body:not(.login) #p17info2 .style10 td,
+body:not(.login) #p17info2 .style10 div {
+    color: var(--nt-text, #e7f0fb) !important;
+}
+
+body:not(.login) #p11,
+body:not(.login) #p12 {
+    background: var(--nt-surface) !important;
+    border-color: var(--nt-border) !important;
+    box-shadow: 0 5px 16px rgba(3, 12, 24, .2) !important;
+}
+
+@media (max-width: 850px) {
+    body:not(.login) .nt-ssh-action { width: 100%; }
+    body:not(.login) #column_l { padding: 14px 16px 24px !important; }
+}
+
+
+/* My Server recording storage and retention card. */
+body:not(.login) .nt-recording-storage-card { margin: 18px 0 28px; padding: 22px 24px; border: 1px solid rgba(103, 169, 230, .24); border-radius: 16px; background: linear-gradient(135deg, rgba(11, 35, 58, .98), rgba(8, 24, 42, .98)); box-shadow: 0 14px 34px rgba(0, 0, 0, .24); color: #dcecff; }
+body:not(.login) .nt-recording-storage-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
+body:not(.login) .nt-recording-eyebrow { color: #78baff; font-size: 10px; font-weight: 800; letter-spacing: .14em; }
+body:not(.login) .nt-recording-storage-head h3 { margin: 4px 0 4px; color: #fff; font-size: 20px; }
+body:not(.login) .nt-recording-storage-head p, body:not(.login) .nt-recording-retention-note { margin: 0; color: #91a9c2; font-size: 12px; }
+body:not(.login) #ntRecordingStorageState { padding: 6px 10px; border: 1px solid rgba(112, 206, 166, .35); border-radius: 999px; color: #8af0c5; font-size: 11px; white-space: nowrap; }
+body:not(.login) .nt-recording-storage-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 20px 0 12px; }
+body:not(.login) .nt-recording-storage-grid > div { padding: 14px; border-radius: 12px; background: rgba(3, 14, 27, .48); }
+body:not(.login) .nt-recording-storage-grid span, body:not(.login) .nt-recording-storage-grid small { display: block; color: #88a5c2; font-size: 11px; }
+body:not(.login) .nt-recording-storage-grid strong { display: block; margin: 5px 0 2px; color: #fff; font-size: 18px; }
+body:not(.login) .nt-recording-storage-track { height: 8px; margin: 4px 0 20px; overflow: hidden; border-radius: 999px; background: rgba(116, 166, 211, .18); }
+body:not(.login) .nt-recording-storage-track span { display: block; width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #52b7ff, #79e3c0); transition: width .25s ease; }
+body:not(.login) .nt-recording-retention-form { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+body:not(.login) .nt-recording-retention-form label { display: flex; min-width: 180px; flex: 1; flex-direction: column; gap: 5px; color: #b7cce3; font-size: 11px; }
+body:not(.login) .nt-recording-retention-form input { box-sizing: border-box; width: 100%; padding: 9px 10px; border: 1px solid rgba(112, 169, 220, .35); border-radius: 8px; background: rgba(1, 12, 24, .7); color: #fff; }
+body:not(.login) .nt-recording-retention-form small { color: #7894b0; font-size: 10px; }
+body:not(.login) #ntRecordingSave { padding: 10px 15px; border: 1px solid #54b8ff; border-radius: 8px; background: #1677b9; color: #fff; cursor: pointer; font-weight: 700; }
+body:not(.login) #ntRecordingSave:disabled { opacity: .6; cursor: wait; }
+body:not(.login) #ntRecordingSaveState { min-width: 120px; padding-bottom: 10px; color: #8af0c5; font-size: 11px; }
+body:not(.login) .nt-recording-retention-note { margin-top: 16px; line-height: 1.5; }
+@media (max-width: 700px) { body:not(.login) .nt-recording-storage-card { padding: 18px; } body:not(.login) .nt-recording-storage-grid { grid-template-columns: 1fr; } body:not(.login) .nt-recording-storage-head { flex-direction: column; } }
+
+
+/* NT device status dashboard styles */
+/* Operators see only their assigned-device workspace. MeshCentral's node
+   permissions remain the security boundary; this is navigation only. */
+body.nt-operator-view #page_leftbar nav > :not(#LeftMenuMyDevices),
+body.nt-operator-view #MainMenuSpan td:not(#MainMenuMyDevices),
+body.nt-operator-view #LeftMenuRecordedEvents,
+body.nt-operator-view #LeftMenuSessionPolicy,
+body.nt-operator-view #AddDevicesButton { display: none !important; }
+
+body:not(.login) #ntDeviceDashboard {
+    margin: 0 0 20px;
+    color: var(--nt-text);
+}
+body:not(.login) #ntDeviceDashboard h2 {
+    margin: 0;
+    color: var(--nt-text);
+    font-size: 20px;
+    font-weight: 600;
+}
+body:not(.login) .nt-device-summary {
+    padding: 18px 20px;
+    border: 1px solid var(--nt-border);
+    border-radius: 14px;
+    background: linear-gradient(145deg, var(--nt-card-high), var(--nt-card));
+    box-shadow: var(--nt-shadow);
+}
+body:not(.login) .nt-device-summary-heading,
+body:not(.login) .nt-device-grid-heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+}
+body:not(.login) .nt-device-summary-heading > span,
+body:not(.login) .nt-device-grid-heading > span {
+    color: var(--nt-muted);
+    font-size: 12px;
+}
+body:not(.login) .nt-device-summary-body {
+    display: flex;
+    align-items: center;
+    gap: 28px;
+    margin-top: 16px;
+}
+body:not(.login) .nt-device-donut {
+    width: 112px;
+    height: 112px;
+    flex: 0 0 112px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: conic-gradient(#31d391 0 var(--nt-online-percent), #e15c68 var(--nt-online-percent) 100%);
+    position: relative;
+    color: var(--nt-text);
+}
+body:not(.login) .nt-device-donut::after {
+    content: '';
+    position: absolute;
+    inset: 9px;
+    border-radius: 50%;
+    background: var(--nt-panel);
+}
+body:not(.login) .nt-device-donut > * { position: relative; z-index: 1; }
+body:not(.login) .nt-device-donut strong { font-size: 24px; line-height: 1; }
+body:not(.login) .nt-device-donut span { margin-top: 5px; color: var(--nt-muted); font-size: 11px; }
+body:not(.login) .nt-device-summary-stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(92px, 1fr));
+    gap: 10px 22px;
+    width: min(100%, 470px);
+}
+body:not(.login) .nt-device-summary-stat {
+    display: grid;
+    grid-template-columns: 10px 1fr auto;
+    align-items: center;
+    gap: 8px;
+    color: var(--nt-muted);
+    font-size: 13px;
+}
+body:not(.login) .nt-device-summary-stat strong { color: var(--nt-text); font-size: 18px; }
+body:not(.login) .nt-device-summary-dot { width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+body:not(.login) .nt-device-summary-stat.is-online { color: #31d391; }
+body:not(.login) .nt-device-summary-stat.is-offline { color: #e15c68; }
+body:not(.login) .nt-device-summary-stat.is-warning { color: #f0b84b; }
+body:not(.login) .nt-device-summary-stat.is-ssh { color: var(--nt-primary); }
+body:not(.login) .nt-device-grid-heading { margin: 22px 0 12px; }
+body:not(.login) .nt-device-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 14px;
+}
+body:not(.login) .nt-device-card {
+    min-height: 142px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 18px;
+    text-align: left;
+    color: var(--nt-text);
+    border: 1px solid rgba(51, 156, 255, 0.72);
+    border-radius: 14px;
+    background: linear-gradient(145deg, var(--nt-card-high), var(--nt-card));
+    box-shadow: var(--nt-shadow);
+    cursor: pointer;
+}
+body:not(.login) .nt-device-card:hover,
+body:not(.login) .nt-device-card:focus-visible {
+    border-color: var(--nt-primary-strong);
+    transform: translateY(-2px);
+    outline: none;
+}
+body:not(.login) .nt-device-card-top,
+body:not(.login) .nt-device-card-meta {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+body:not(.login) .nt-device-icon {
+    width: 42px;
+    height: 42px;
+    flex: 0 0 42px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    background: rgba(5, 20, 36, 0.56);
+    color: var(--nt-primary);
+    font-size: 20px;
+}
+body:not(.login) .nt-device-name-wrap { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+body:not(.login) .nt-device-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+body:not(.login) .nt-device-address { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--nt-muted); font-size: 11px; font-weight: 400; }
+body:not(.login) .nt-device-card-meta { justify-content: space-between; }
+body:not(.login) .nt-device-platform { color: var(--nt-muted); font-size: 13px; }
+body:not(.login) .nt-device-platform.is-windows { color: #6ba8ff; }
+body:not(.login) .nt-device-platform.is-mac { color: #d9e3f0; }
+body:not(.login) .nt-device-platform.is-linux { color: #f0b84b; }
+body:not(.login) .nt-device-platform.is-ssh { color: #a1c9ff; }
+body:not(.login) .nt-device-connect {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 14px;
+    border: 1px solid rgba(49, 211, 145, 0.6);
+    border-radius: 999px;
+    background: rgba(49, 211, 145, 0.12);
+    color: #31d391;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+body:not(.login) .nt-device-connect:hover,
+body:not(.login) .nt-device-connect:focus-visible {
+    background: rgba(49, 211, 145, 0.26);
+    color: #7ef0c2;
+    box-shadow: 0 0 12px rgba(49, 211, 145, 0.35);
+    outline: none;
+}
+body:not(.login) .nt-device-status {
+    padding: 5px 11px;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
+}
+body:not(.login) .nt-device-status.is-online { color: #31d391; box-shadow: 0 0 12px rgba(49, 211, 145, 0.28); }
+body:not(.login) .nt-device-status.is-offline { color: #e15c68; box-shadow: 0 0 12px rgba(225, 92, 104, 0.24); }
+body:not(.login) .nt-device-status.is-warning { color: #f0b84b; box-shadow: 0 0 12px rgba(240, 184, 75, 0.22); }
+body:not(.login) .nt-device-status.is-ssh { color: var(--nt-primary); box-shadow: 0 0 12px rgba(161, 201, 255, 0.22); }
+body:not(.login) .nt-device-status.is-agentless { color: #a5b8d4; box-shadow: 0 0 12px rgba(165, 184, 212, 0.18); }
+body:not(.login) .nt-device-status.is-agentless-on { color: #31d391; box-shadow: 0 0 12px rgba(49, 211, 145, 0.28); }
+body:not(.login) .nt-device-status.is-agentless-off { color: #f0b84b; box-shadow: 0 0 12px rgba(240, 184, 75, 0.22); }
+body:not(.login) .nt-device-card.is-agentless-on { border-color: rgba(49, 211, 145, 0.55); }
+body:not(.login) .nt-device-empty {
+    padding: 28px;
+    border: 1px dashed var(--nt-border);
+    border-radius: 12px;
+    color: var(--nt-muted);
+    text-align: center;
+}
+body:not(.login) #xdevices.nt-native-devices-hidden { display: none !important; }
+@media (max-width: 700px) {
+    body:not(.login) .nt-device-summary-body { align-items: flex-start; flex-direction: column; gap: 18px; }
+    body:not(.login) .nt-device-summary-stats { width: 100%; grid-template-columns: 1fr 1fr; }
+    body:not(.login) .nt-device-card { min-height: 128px; }
+}
+
+
+/* Visual (GUI) desktop replay */
+body:not(.login) .nt-gui-replay {
+    display: flex;
+    flex-direction: column;
+    height: 620px;
+    min-height: 620px;
+    background: #000;
+}
+body:not(.login) .nt-gui-replay-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex: 0 0 auto;
+    padding: 8px 14px;
+    color: #87a0b9;
+    background: #071522;
+    border-bottom: 1px solid var(--audit-line);
+    font-size: 11px;
+}
+body:not(.login) .nt-gui-replay-toolbar label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+body:not(.login) .nt-gui-replay-toolbar label > i { color: var(--audit-cyan); }
+body:not(.login) .nt-gui-replay-toolbar select {
+    background: #0d1c2c;
+    color: #dcecff;
+    border: 1px solid #2a4157;
+    border-radius: 4px;
+    padding: 3px 6px;
+    font-size: 11px;
+}
+body:not(.login) .nt-gui-replay-hint {
+    color: #6888a8;
+    font-size: 10px;
+}
+body:not(.login) .nt-gui-replay iframe {
+    flex: 1 1 auto;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    border: 0;
+    background: #000;
+}
+
+
+/* NT Session Policy side panel */
+body:not(.login) #ntSessionPolicyPanel {
+    position: fixed;
+    top: 84px;
+    left: 174px;
+    right: 0;
+    bottom: 0;
+    z-index: 500;
+    background: #0a1626;
+    color: #e7f0fb;
+    font-family: Inter, "Segoe UI", Arial, sans-serif;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    box-shadow: -10px 0 40px rgba(0, 0, 0, .45);
+}
+body:not(.login) #ntSessionPolicyPanel .nt-policy-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 18px;
+    padding: 22px 28px 16px;
+    border-bottom: 1px solid rgba(103, 169, 230, .18);
+}
+body:not(.login) #ntSessionPolicyPanel .nt-policy-eyebrow { color: #78baff; font-size: 10px; font-weight: 800; letter-spacing: .14em; }
+body:not(.login) #ntSessionPolicyPanel .nt-policy-head h2 { margin: 4px 0; color: #fff; font-size: 22px; }
+body:not(.login) #ntSessionPolicyPanel .nt-policy-head p { margin: 0; color: #91a9c2; font-size: 12px; }
+body:not(.login) #ntSessionPolicyPanel .nt-policy-close {
+    background: transparent;
+    border: 1px solid rgba(103, 169, 230, .3);
+    border-radius: 8px;
+    color: #dcecff;
+    font-size: 18px;
+    width: 36px;
+    height: 36px;
+    cursor: pointer;
+}
+body:not(.login) #ntSessionPolicyPanel .nt-policy-layout {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+    gap: 22px;
+    padding: 22px 28px 42px;
+    align-items: start;
+}
+body:not(.login) #ntSessionPolicyPanel .nt-policy-list,
+body:not(.login) #ntSessionPolicyPanel .nt-policy-editor {
+    background: #10203a;
+    border: 1px solid rgba(103, 169, 230, .2);
+    border-radius: 14px;
+    padding: 18px;
+}
+body:not(.login) #ntSessionPolicyPanel .nt-policy-scope-item {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    width: 100%;
+    text-align: left;
+    background: rgba(3, 14, 27, .5);
+    border: 1px solid rgba(103, 169, 230, .2);
+    border-radius: 10px;
+    padding: 12px;
+    color: #dcecff;
+    cursor: pointer;
+    margin-bottom: 14px;
+}
+body:not(.login) #ntSessionPolicyPanel .nt-policy-scope-item.is-active { border-color: #5ba9ff; background: rgba(91, 169, 255, .12); }
+body:not(.login) #ntSessionPolicyPanel .nt-policy-scope-item strong { display: block; font-size: 14px; }
+body:not(.login) #ntSessionPolicyPanel .nt-policy-scope-item small { color: #88a5c2; font-size: 11px; }
+body:not(.login) #ntSessionPolicyPanel .nt-policy-devices-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+    color: #b7cce3;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .06em;
+}
+body:not(.login) #ntSessionPolicyPanel .nt-policy-devices-head input {
+    flex: 1 1 auto;
+    max-width: 170px;
+    padding: 6px 9px;
+    border: 1px solid rgba(112, 169, 220, .3);
+    border-radius: 7px;
+    background: rgba(1, 12, 24, .7);
+    color: #fff;
+    font-size: 12px;
+}
+body:not(.login) #ntSessionPolicyPanel .nt-policy-devices {
+    max-height: calc(100vh - 330px);
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+body:not(.login) #ntSessionPolicyPanel .nt-policy-device {
+    display: grid;
+    grid-template-columns: 18px minmax(0, 1fr) auto;
+    gap: 8px;
+    align-items: center;
+    padding: 9px 10px;
+    border: 1px solid rgba(103, 169, 230, .16);
+    border-radius: 9px;
+    background: rgba(3, 14, 27, .4);
+    cursor: pointer;
+    font-size: 13px;
+}
+body:not(.login) #ntSessionPolicyPanel .nt-policy-device.is-active { border-color: #5ba9ff; background: rgba(91, 169, 255, .1); }
+body:not(.login) #ntSessionPolicyPanel .nt-policy-device-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body:not(.login) #ntSessionPolicyPanel .nt-policy-device small { color: #88a5c2; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body:not(.login) #ntSessionPolicyPanel .nt-policy-empty { color: #88a5c2; font-size: 12px; padding: 10px 4px; }
+body:not(.login) #ntSessionPolicyPanel .nt-policy-note { background: rgba(91, 169, 255, .08); border: 1px solid rgba(91, 169, 255, .2); color: #cfe4ff; border-radius: 9px; padding: 9px 12px; font-size: 12px; margin-bottom: 14px; }
+body:not(.login) #ntSessionPolicyPanel .nt-policy-note button { background: transparent; border: 0; color: #78baff; text-decoration: underline; cursor: pointer; font-size: 12px; padding: 0; }
+body:not(.login) #ntSessionPolicyPanel .nt-policy-field { margin: 12px 0; }
+body:not(.login) #ntSessionPolicyPanel .nt-policy-switch { display: flex; align-items: center; gap: 10px; font-size: 14px; color: #e7f0fb; cursor: pointer; padding: 6px 0; }
+body:not(.login) #ntSessionPolicyPanel .nt-policy-switch input { width: 17px; height: 17px; }
+body:not(.login) #ntSessionPolicyPanel .nt-policy-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 10px 0; }
+body:not(.login) #ntSessionPolicyPanel .nt-policy-editor label { display: flex; flex-direction: column; gap: 5px; color: #b7cce3; font-size: 12px; margin: 10px 0; }
+body:not(.login) #ntSessionPolicyPanel .nt-policy-editor input[type=text],
+body:not(.login) #ntSessionPolicyPanel .nt-policy-editor input[type=number] {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 9px 10px;
+    border: 1px solid rgba(112, 169, 220, .35);
+    border-radius: 8px;
+    background: rgba(1, 12, 24, .7);
+    color: #fff;
+    font-size: 13px;
+}
+body:not(.login) #ntSessionPolicyPanel .nt-policy-editor small { color: #7894b0; font-size: 10.5px; }
+body:not(.login) #ntSessionPolicyPanel .nt-policy-actions { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
+body:not(.login) #ntSessionPolicyPanel #ntPolicySave { padding: 10px 18px; border: 1px solid #54b8ff; border-radius: 8px; background: #1677b9; color: #fff; cursor: pointer; font-weight: 700; font-size: 13px; }
+body:not(.login) #ntSessionPolicyPanel #ntPolicySaveState { color: #8af0c5; font-size: 12px; }
+body:not(.login) #LeftMenuSessionPolicy.is-active { background: rgba(91, 169, 255, .16); }
+
+/* My Devices: the page shell clips tall dashboards - give the device panel
+   its own scroll surface like the Session Audit panel. */
+body:not(.login) #p1.nt-device-enhanced {
+    height: calc(100vh - 132px) !important;
+    max-height: calc(100vh - 132px) !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    padding-bottom: 42px !important;
+    box-sizing: border-box;
+}
+@media (max-width: 1100px) {
+    body:not(.login) #ntSessionPolicyPanel { left: 0; }
+    body:not(.login) #ntSessionPolicyPanel .nt-policy-layout { grid-template-columns: 1fr; }
+}
+
+/* ============================================================
+   NTCD Live Sessions panel (NTCD real-time audit).
+   ============================================================ */
+#ntLiveSessionsPanel {
+    position: fixed;
+    top: 84px; bottom: 0;
+    left: 174px; right: 0;
+    z-index: 1000;
+    background: #10141c;
+    border-left: 1px solid #26303f;
+    display: flex;
+    flex-direction: column;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #dfe7f2;
+    box-shadow: -8px 0 40px rgba(0,0,0,0.55);
+}
+#ntLiveSessionsPanel .nt-live-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 20px 24px;
+    border-bottom: 1px solid #26303f;
+    background: #141a24;
+}
+#ntLiveSessionsPanel .nt-live-head > div:first-child { flex: 1 1 auto; }
+#ntLiveSessionsPanel .nt-live-eyebrow {
+    display: block;
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #31d391;
+    font-weight: 700;
+    margin-bottom: 4px;
+}
+#ntLiveSessionsPanel .nt-live-head h2 { margin: 0 0 6px; font-size: 20px; color: #fff; }
+#ntLiveSessionsPanel .nt-live-head p { margin: 0; font-size: 13px; color: #8b98a5; }
+#ntLiveSessionsPanel .nt-live-count-wrap {
+    display: flex; flex-direction: column; align-items: center;
+    padding: 6px 14px; border-radius: 10px;
+    background: rgba(49,211,145,0.1); border: 1px solid rgba(49,211,145,0.35);
+    min-width: 62px;
+}
+#ntLiveSessionsPanel .nt-live-count-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; color: #8b98a5; }
+#ntLiveSessionsPanel .nt-live-count { font-size: 26px; font-weight: 800; color: #31d391; line-height: 1.1; }
+#ntLiveSessionsPanel .nt-live-close {
+    background: transparent; border: none; color: #8b98a5;
+    font-size: 26px; line-height: 1; cursor: pointer; padding: 0 4px;
+}
+#ntLiveSessionsPanel .nt-live-close:hover { color: #fff; }
+#ntLiveSessionsPanel .nt-live-body { flex: 0 1 auto; max-height: 42%; overflow: auto; padding: 14px 24px; }
+#ntLiveSessionsPanel .nt-live-foot {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 24px; border-top: 1px solid #26303f; background: #141a24;
+    font-size: 12px; color: #8b98a5;
+}
+#ntLiveSessionsPanel .nt-live-hint i { color: #31d391; font-size: 8px; vertical-align: middle; margin-right: 4px; }
+#ntLiveSessionsPanel .nt-live-refresh {
+    background: #1b2536; color: #dfe7f2; border: 1px solid #33415a;
+    border-radius: 6px; padding: 6px 12px; cursor: pointer; font-size: 12px;
+}
+#ntLiveSessionsPanel .nt-live-refresh:hover { background: #243248; }
+
+#ntLiveSessionsPanel .nt-live-empty {
+    text-align: center; padding: 24px 20px; color: #8b98a5;
+}
+#ntLiveSessionsPanel .nt-live-empty-icon { font-size: 44px; margin-bottom: 12px; opacity: 0.5; }
+#ntLiveSessionsPanel .nt-live-empty strong { display: block; font-size: 16px; color: #b6c2cf; margin-bottom: 6px; }
+#ntLiveSessionsPanel .nt-live-empty p { margin: 0; font-size: 13px; }
+
+#ntLiveSessionsPanel .nt-live-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+#ntLiveSessionsPanel .nt-live-table thead th {
+    text-align: left; font-weight: 600; font-size: 11px; text-transform: uppercase;
+    letter-spacing: 0.06em; color: #8b98a5; padding: 8px 10px;
+    border-bottom: 1px solid #26303f;
+}
+#ntLiveSessionsPanel .nt-live-table tbody td {
+    padding: 12px 10px; border-bottom: 1px solid #1c2430; vertical-align: middle;
+}
+#ntLiveSessionsPanel .nt-live-table tbody tr:hover { background: #141a24; }
+#ntLiveSessionsPanel .nt-live-user-avatar {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 28px; height: 28px; border-radius: 50%;
+    background: #1b2536; border: 1px solid #33415a; color: #31d391;
+    font-size: 12px; font-weight: 700; margin-right: 8px; vertical-align: middle;
+}
+#ntLiveSessionsPanel .nt-live-user-name { vertical-align: middle; color: #e6edf3; font-weight: 600; }
+#ntLiveSessionsPanel .nt-live-monospace { font-variant-numeric: tabular-nums; font-family: "SF Mono", Consolas, monospace; color: #b6c2cf; }
+#ntLiveSessionsPanel .nt-live-dur { color: #31d391; font-weight: 600; }
+#ntLiveSessionsPanel .nt-live-actions-col { text-align: right; }
+#ntLiveSessionsPanel .nt-live-actions { display: inline-flex; gap: 8px; }
+#ntLiveSessionsPanel .nt-live-watch,
+#ntLiveSessionsPanel .nt-live-disconnect {
+    border-radius: 6px; padding: 6px 14px; cursor: pointer; font-size: 12px; font-weight: 600; border: 1px solid;
+}
+#ntLiveSessionsPanel .nt-live-watch {
+    background: rgba(49,211,145,0.12); border-color: rgba(49,211,145,0.5); color: #31d391;
+}
+#ntLiveSessionsPanel .nt-live-watch:hover { background: rgba(49,211,145,0.24); }
+#ntLiveSessionsPanel .nt-live-disconnect {
+    background: rgba(220,53,69,0.12); border-color: rgba(220,53,69,0.5); color: #f28b8b;
+}
+#ntLiveSessionsPanel .nt-live-disconnect:hover { background: rgba(220,53,69,0.26); }
+
+/* Live session access history (watchers / disconnects). */
+#ntLiveSessionsPanel .nt-live-history {
+    flex: 1 1 auto;
+    min-height: 190px;
+    display: flex;
+    flex-direction: column;
+    border-top: 1px solid #26303f;
+    background: #0c1118;
+}
+#ntLiveSessionsPanel .nt-live-history-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 24px 10px;
+}
+#ntLiveSessionsPanel .nt-live-history-head > div { min-width: 0; }
+#ntLiveSessionsPanel .nt-live-history-eyebrow {
+    display: block;
+    margin-bottom: 3px;
+    color: #78baff;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .14em;
+}
+#ntLiveSessionsPanel .nt-live-history-head h3 { margin: 0 0 4px; color: #f1f6fc; font-size: 16px; }
+#ntLiveSessionsPanel .nt-live-history-head p { margin: 0; color: #8b98a5; font-size: 12px; }
+#ntLiveSessionsPanel .nt-live-history-count {
+    min-width: 34px;
+    padding: 4px 10px;
+    border: 1px solid rgba(120,186,255,.35);
+    border-radius: 999px;
+    background: rgba(120,186,255,.1);
+    color: #9ed0ff;
+    font-size: 12px;
+    font-weight: 700;
+    text-align: center;
+}
+#ntLiveSessionsPanel .nt-live-history-body { flex: 1 1 auto; overflow: auto; padding: 0 24px 16px; }
+#ntLiveSessionsPanel .nt-live-history-empty {
+    padding: 22px 10px;
+    border: 1px dashed #26303f;
+    border-radius: 8px;
+    text-align: center;
+    color: #7e8fa3;
+    font-size: 12.5px;
+}
+#ntLiveSessionsPanel .nt-live-history-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+#ntLiveSessionsPanel .nt-live-history-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 8px 10px;
+    border-bottom: 1px solid #26303f;
+    background: #0c1118;
+    text-align: left;
+    color: #8b98a5;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+#ntLiveSessionsPanel .nt-live-history-table tbody td {
+    padding: 9px 10px;
+    border-bottom: 1px solid #1b2430;
+    vertical-align: middle;
+    color: #c9d4e2;
+}
+#ntLiveSessionsPanel .nt-live-history-table tbody tr:hover { background: #111925; }
+#ntLiveSessionsPanel .nt-live-history-time { white-space: nowrap; font-variant-numeric: tabular-nums; color: #9fb0c4 !important; font-size: 11px; }
+#ntLiveSessionsPanel .nt-live-history-actor { color: #e6edf3; font-weight: 600; }
+#ntLiveSessionsPanel .nt-live-history-role { display: block; margin-top: 1px; color: #7f93a8; font-size: 10px; }
+#ntLiveSessionsPanel .nt-live-history-action {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 700;
+}
+#ntLiveSessionsPanel .nt-live-history-action.is-watch {
+    border: 1px solid rgba(49,211,145,.35);
+    background: rgba(49,211,145,.12);
+    color: #31d391;
+}
+#ntLiveSessionsPanel .nt-live-history-action.is-disconnect {
+    border: 1px solid rgba(255,95,95,.35);
+    background: rgba(255,95,95,.12);
+    color: #ff8b8b;
+}
+#ntLiveSessionsPanel .nt-live-history-kind {
+    display: inline-block;
+    margin-right: 4px;
+    padding: 1px 6px;
+    border-radius: 5px;
+    background: #182334;
+    color: #9db7d3;
+    font-size: 10px;
+}
+#ntLiveSessionsPanel .nt-live-history-details { max-width: 280px; color: #9fb0c4 !important; overflow-wrap: anywhere; }
+
+@media (max-width: 1100px) {
+    #ntLiveSessionsPanel { left: 0; }
+}
+
+/* NTCD device dashboard: admin group tabs and device card edit action */
+.nt-device-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0 12px; }
+.nt-device-tab { padding: 5px 13px; border: 1px solid var(--nt-line); border-radius: 999px; background: rgba(34, 49, 71, .72); color: var(--nt-text); font-size: 12px; cursor: pointer; transition: background .15s ease, border-color .15s ease; }
+.nt-device-tab:hover { border-color: var(--nt-blue); }
+.nt-device-tab.is-active { background: var(--nt-blue); border-color: var(--nt-blue); color: #fff; }
+.nt-device-edit { background: #2d3f57; }
+
+/* NTCD Access Groups dialogs and group tags */
+.nt-access-group-section { margin-top: 12px; }
+.nt-access-section-label { display: block; margin: 12px 0 6px; color: #cfe0f5; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.nt-access-group-help { margin-bottom: 6px; color: #9fb2ca; font-size: 11px; }
+.nt-access-group-create { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(180px, 1.4fr) auto; gap: 8px; align-items: end; margin: 10px 0 14px; padding: 10px; border: 1px solid var(--nt-line); border-radius: 8px; background: rgba(17, 25, 38, .45); }
+.nt-access-group-create .nt-ssh-field { margin: 0; }
+.nt-access-group-create .nt-access-status { grid-column: 1 / -1; min-height: 15px; color: #9fb2ca; font-size: 11px; }
+.nt-access-group-list { display: flex; flex-direction: column; gap: 7px; max-height: 310px; overflow: auto; }
+.nt-access-group-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 10px; border: 1px solid var(--nt-line); border-radius: 7px; background: rgba(21, 31, 47, .6); }
+.nt-access-group-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.nt-access-group-info strong { color: #e6f0fc; font-size: 13px; }
+.nt-access-group-info small { color: #9fb2ca; font-size: 11px; overflow-wrap: anywhere; }
+.nt-access-group-meta { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 2px; color: #9fb2ca; font-size: 11px; }
+.nt-access-group-meta b { color: #dbeafe; }
+.nt-access-empty-note { padding: 10px 12px; border: 1px dashed var(--nt-line); border-radius: 7px; color: #9fb2ca; font-size: 12px; line-height: 1.5; }
+.nt-access-error { margin: 8px 0; padding: 8px 10px; border: 1px solid rgba(220, 53, 69, .55); border-radius: 7px; background: rgba(220, 53, 69, .14); color: #ffb3b3; font-size: 12px; }
+.nt-access-check-list { max-height: 270px; overflow: auto; padding: 5px 10px; border: 1px solid var(--nt-line); border-radius: 7px; background: rgba(9, 14, 24, .35); }
+.nt-access-check-row { display: flex; align-items: flex-start; gap: 9px; padding: 7px 2px; border-bottom: 1px solid rgba(255, 255, 255, .06); cursor: pointer; }
+.nt-access-check-row:last-child { border-bottom: 0; }
+.nt-access-check-row input { margin-top: 3px; flex: 0 0 auto; }
+.nt-access-check-row > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.nt-access-check-row strong { color: #e6f0fc; font-size: 13px; }
+.nt-access-check-row small { color: #9fb2ca; font-size: 11px; overflow-wrap: anywhere; }
+.nt-group-tag { display: inline-block; padding: 2px 7px; margin: 1px 3px 1px 0; border: 1px solid rgba(49, 211, 145, .45); border-radius: 999px; background: rgba(49, 211, 145, .12); color: #8ff0c7; font-size: 11px; white-space: nowrap; }
+.nt-group-none { color: #9fb2ca; font-size: 11px; font-style: italic; }
+.nt-create-groups-note { margin-top: 8px; color: #9fb2ca; font-size: 11px; }
+@media (max-width: 760px) {
+    .nt-access-group-create { grid-template-columns: 1fr; }
+}
+
+/* NTCD unified Add Devices dialog (device types + Web Application) */
+.nt-add-agent-flow { max-height: 70vh; overflow-y: auto; padding-right: 4px; }
+.nt-add-agent-flow .nt-access-check-list { max-height: 190px; }
+.nt-add-webapp-actions { margin: 12px 0 4px; }
+#ntAddWebAppStatus { min-height: 16px; margin-top: 6px; color: #9fb2ca; font-size: 11px; }
+
+/* NTCD My Server statistics summary above My Devices */
+body:not(.login) .nt-server-stats-panel {
+    margin: 0 0 20px;
+    padding: 18px 20px;
+    border: 1px solid #344b68;
+    border-radius: 14px;
+    background: linear-gradient(145deg, #1b2b43, #142135);
+    box-shadow: 0 8px 24px rgba(3, 12, 24, .22);
+    color: var(--nt-text, #e7eef8);
+}
+body:not(.login) .nt-server-stats-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+}
+body:not(.login) .nt-server-stats-eyebrow {
+    display: block;
+    color: #78baff;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .14em;
+}
+body:not(.login) .nt-server-stats-head h2 {
+    margin: 3px 0 0;
+    color: #f2f7fc;
+    font-size: 20px;
+    font-weight: 600;
+}
+body:not(.login) .nt-server-stats-updated {
+    color: #91a9c2;
+    font-size: 11px;
+    white-space: nowrap;
+}
+body:not(.login) .nt-server-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+}
+body:not(.login) .nt-server-stat-card {
+    min-width: 0;
+    padding: 13px 14px;
+    border: 1px solid rgba(112, 169, 220, .24);
+    border-radius: 10px;
+    background: rgba(3, 14, 27, .42);
+}
+body:not(.login) .nt-server-stat-top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 9px;
+}
+body:not(.login) .nt-server-stat-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    background: rgba(75, 156, 255, .13);
+    color: #78baff;
+    font-size: 12px;
+}
+body:not(.login) .nt-server-stat-label {
+    color: #b8cce2;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+}
+body:not(.login) .nt-server-stat-value {
+    color: #f2f7fc;
+    font-size: 21px;
+    font-weight: 700;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+}
+body:not(.login) .nt-server-stat-value small {
+    color: #91a9c2;
+    font-size: 11px;
+    font-weight: 400;
+}
+body:not(.login) .nt-server-stat-metrics {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+}
+body:not(.login) .nt-server-stat-metrics > div {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+body:not(.login) .nt-server-stat-metrics span {
+    color: #91a9c2;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+}
+body:not(.login) .nt-server-stat-metrics strong {
+    color: #f2f7fc;
+    font-size: 18px;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+}
+body:not(.login) .nt-server-stat-bar {
+    height: 7px;
+    margin-top: 9px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: rgba(116, 166, 211, .18);
+}
+body:not(.login) .nt-server-stat-bar span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #2f8cff, #69c0ff);
+    transition: width .25s ease;
+}
+body:not(.login) .nt-server-stat-bar.is-danger span { background: linear-gradient(90deg, #e15c68, #fb8c96); }
+body:not(.login) .nt-server-stat-sub {
+    margin-top: 7px;
+    color: #91a9c2;
+    font-size: 11px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+body:not(.login) .nt-server-stat-card.is-loading .nt-server-stat-value { opacity: .45; }
+@media (max-width: 900px) {
+    body:not(.login) .nt-server-stats-grid { grid-template-columns: 1fr; }
+    body:not(.login) .nt-server-stats-head { flex-direction: column; align-items: flex-start; }
+}
+
+/* Web Application General view (admin card click) */
+body:not(.login) .nt-webapp-general { min-width: 340px; }
+body:not(.login) .nt-webapp-general-row {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr);
+    gap: 12px;
+    align-items: start;
+    padding: 11px 2px;
+    border-bottom: 1px solid rgba(112, 169, 220, .18);
+}
+body:not(.login) .nt-webapp-general-row > span { color: #91a9c2; font-size: 12px; }
+body:not(.login) .nt-webapp-general-row > strong { color: #f2f7fc; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+body:not(.login) .nt-webapp-general-actions { margin-top: 16px; display: flex; justify-content: flex-end; }
+
+/* Session Policy: Group Policy tab and group list */
+body:not(.login) #ntSessionPolicyPanel .nt-policy-tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+}
+body:not(.login) #ntSessionPolicyPanel .nt-policy-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border: 1px solid rgba(103, 169, 230, .22);
+    border-radius: 999px;
+    background: rgba(3, 14, 27, .4);
+    color: #b7cce3;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+}
+body:not(.login) #ntSessionPolicyPanel .nt-policy-tab:hover { border-color: #5ba9ff; color: #fff; }
+body:not(.login) #ntSessionPolicyPanel .nt-policy-tab.is-active { border-color: #5ba9ff; background: rgba(91, 169, 255, .16); color: #fff; }
+body:not(.login) #ntSessionPolicyPanel .nt-policy-group-item {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+    gap: 9px;
+    align-items: center;
+    width: 100%;
+    padding: 9px 10px;
+    border: 1px solid rgba(103, 169, 230, .16);
+    border-radius: 9px;
+    background: rgba(3, 14, 27, .4);
+    color: #e7f0fb;
+    text-align: left;
+    cursor: pointer;
+}
+body:not(.login) #ntSessionPolicyPanel .nt-policy-group-item:hover,
+body:not(.login) #ntSessionPolicyPanel .nt-policy-group-item.is-active { border-color: #5ba9ff; background: rgba(91, 169, 255, .11); }
+body:not(.login) #ntSessionPolicyPanel .nt-policy-group-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    background: rgba(91, 169, 255, .14);
+    color: #78baff;
+    font-size: 11px;
+}
+body:not(.login) #ntSessionPolicyPanel .nt-policy-group-copy { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+body:not(.login) #ntSessionPolicyPanel .nt-policy-group-copy strong { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body:not(.login) #ntSessionPolicyPanel .nt-policy-group-copy small { color: #88a5c2; font-size: 10.5px; }
+body:not(.login) #ntSessionPolicyPanel .nt-policy-group-state {
+    padding: 2px 7px;
+    border: 1px solid rgba(136, 165, 194, .35);
+    border-radius: 999px;
+    color: #a9bdd4;
+    font-size: 10px;
+    white-space: nowrap;
+}
+body:not(.login) #ntSessionPolicyPanel .nt-policy-group-state.is-custom {
+    border-color: rgba(49, 211, 145, .45);
+    background: rgba(49, 211, 145, .12);
+    color: #8ff0c7;
+}
+
+/* NTCD Access Summary tab (admin dashboard analytics) */
+body:not(.login) .nt-summary-dashboard {
+    margin-top: 14px;
+    color: var(--nt-text, #e7eef8);
+}
+body:not(.login) .nt-summary-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+}
+body:not(.login) .nt-summary-eyebrow {
+    display: block;
+    color: #78baff;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .14em;
+}
+body:not(.login) .nt-summary-head h2 {
+    margin: 3px 0 4px;
+    color: #f2f7fc;
+    font-size: 21px;
+    font-weight: 600;
+}
+body:not(.login) .nt-summary-head p {
+    margin: 0;
+    color: #9fb2ca;
+    font-size: 12px;
+}
+body:not(.login) .nt-summary-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+body:not(.login) .nt-summary-range {
+    display: inline-flex;
+    gap: 4px;
+    padding: 3px;
+    border: 1px solid rgba(112, 169, 220, .28);
+    border-radius: 999px;
+    background: rgba(3, 14, 27, .45);
+}
+body:not(.login) .nt-summary-range-btn {
+    padding: 5px 10px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: #a9bdd4;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+}
+body:not(.login) .nt-summary-range-btn.is-active {
+    background: #2f8cff;
+    color: #fff;
+}
+body:not(.login) .nt-summary-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 11px;
+    border: 1px solid rgba(112, 169, 220, .35);
+    border-radius: 8px;
+    background: rgba(17, 29, 47, .75);
+    color: #d9e7f5;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+}
+body:not(.login) .nt-summary-btn:hover { border-color: #5ba9ff; color: #fff; }
+body:not(.login) .nt-summary-btn.is-primary { background: #1b6fc0; border-color: #54a6f5; color: #fff; }
+body:not(.login) .nt-summary-btn.is-accent { background: #147d69; border-color: #39b99f; color: #fff; }
+body:not(.login) .nt-summary-kpis {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 14px;
+}
+body:not(.login) .nt-summary-kpi {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+    padding: 14px;
+    border: 1px solid #344b68;
+    border-radius: 11px;
+    background: linear-gradient(145deg, #1b2b43, #142135);
+}
+body:not(.login) .nt-summary-kpi-icon {
+    display: inline-flex;
+    width: 32px;
+    height: 32px;
+    flex: 0 0 32px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9px;
+    background: rgba(75, 156, 255, .15);
+    color: #78baff;
+    font-size: 14px;
+}
+body:not(.login) .nt-summary-kpi-copy { min-width: 0; display: flex; flex-direction: column; }
+body:not(.login) .nt-summary-kpi-copy span {
+    color: #91a9c2;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+}
+body:not(.login) .nt-summary-kpi-copy strong {
+    color: #f2f7fc;
+    font-size: 21px;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+}
+body:not(.login) .nt-summary-kpi-copy small { color: #91a9c2; font-size: 10.5px; margin-top: 2px; }
+body:not(.login) .nt-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+}
+body:not(.login) .nt-summary-panel {
+    min-width: 0;
+    padding: 16px;
+    border: 1px solid #344b68;
+    border-radius: 12px;
+    background: linear-gradient(145deg, #1b2b43, #142135);
+    box-shadow: 0 8px 24px rgba(3, 12, 24, .18);
+}
+body:not(.login) .nt-summary-panel-wide { grid-column: span 2; }
+body:not(.login) .nt-summary-panel-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+body:not(.login) .nt-summary-panel-head h3 {
+    margin: 0 0 3px;
+    color: #eef5fd;
+    font-size: 13px;
+    font-weight: 700;
+}
+body:not(.login) .nt-summary-panel-head p { margin: 0; color: #91a9c2; font-size: 11px; }
+body:not(.login) .nt-summary-panel-pill {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(75, 156, 255, .14);
+    color: #78baff;
+    font-size: 11px;
+    font-weight: 700;
+}
+body:not(.login) .nt-summary-bars, body:not(.login) .nt-summary-pairs, body:not(.login) .nt-summary-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+body:not(.login) .nt-summary-bar-row, body:not(.login) .nt-summary-pair, body:not(.login) .nt-summary-list-row {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 9px;
+}
+body:not(.login) .nt-summary-rank {
+    display: inline-flex;
+    width: 22px;
+    height: 22px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 7px;
+    background: rgba(75, 156, 255, .13);
+    color: #8fc7ff;
+    font-size: 10px;
+    font-weight: 700;
+}
+body:not(.login) .nt-summary-bar-main, body:not(.login) .nt-summary-pair-main, body:not(.login) .nt-summary-list-main { min-width: 0; }
+body:not(.login) .nt-summary-bar-label, body:not(.login) .nt-summary-pair-label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 4px;
+    font-size: 12px;
+}
+body:not(.login) .nt-summary-bar-label strong, body:not(.login) .nt-summary-pair-label strong {
+    color: #e7f0fb;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+}
+body:not(.login) .nt-summary-arrow { color: #78baff; font-size: 12px; }
+body:not(.login) .nt-summary-badge {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgba(75, 156, 255, .14);
+    color: #8fc7ff;
+    font-size: 9.5px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+body:not(.login) .nt-summary-badge.is-web { background: rgba(49, 211, 145, .13); color: #8ff0c7; }
+body:not(.login) .nt-summary-bar-track {
+    height: 7px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: rgba(116, 166, 211, .18);
+}
+body:not(.login) .nt-summary-bar-track span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #2f8cff, #69c0ff);
+    transition: width .25s ease;
+}
+body:not(.login) .nt-summary-bar-value {
+    display: flex;
+    min-width: 70px;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 1px;
+    text-align: right;
+}
+body:not(.login) .nt-summary-bar-value strong { color: #f2f7fc; font-size: 14px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+body:not(.login) .nt-summary-bar-value small { color: #91a9c2; font-size: 10px; white-space: nowrap; }
+body:not(.login) .nt-summary-list-row { padding: 5px 0; border-bottom: 1px solid rgba(112, 169, 220, .12); }
+body:not(.login) .nt-summary-list-row:last-child { border-bottom: 0; }
+body:not(.login) .nt-summary-list-main { display: flex; flex-direction: column; gap: 1px; }
+body:not(.login) .nt-summary-list-main strong { color: #e7f0fb; font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
+body:not(.login) .nt-summary-list-main small { color: #91a9c2; font-size: 10px; }
+body:not(.login) .nt-summary-hours {
+    display: grid;
+    grid-template-columns: repeat(24, minmax(0, 1fr));
+    align-items: end;
+    gap: 4px;
+    height: 145px;
+    padding-top: 6px;
+}
+body:not(.login) .nt-summary-hour {
+    display: flex;
+    min-width: 0;
+    height: 100%;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+}
+body:not(.login) .nt-summary-hour-track {
+    display: flex;
+    width: 100%;
+    height: 110px;
+    align-items: flex-end;
+    overflow: hidden;
+    border-radius: 4px;
+    background: rgba(116, 166, 211, .13);
+}
+body:not(.login) .nt-summary-hour-track span {
+    display: block;
+    width: 100%;
+    border-radius: 4px 4px 0 0;
+    background: linear-gradient(180deg, #2f8cff, #69c0ff);
+}
+body:not(.login) .nt-summary-hour.is-peak .nt-summary-hour-track span { background: linear-gradient(180deg, #1d7ee8, #7bd0ff); }
+body:not(.login) .nt-summary-hour small { color: #91a9c2; font-size: 9px; }
+body:not(.login) .nt-summary-hour-value {
+    display: block;
+    min-height: 11px;
+    color: #d7e8fb;
+    font-size: 9px;
+    font-style: normal;
+    font-weight: 700;
+    line-height: 1.1;
+    text-align: center;
+}
+body:not(.login) .nt-summary-days {
+    display: flex;
+    align-items: flex-end;
+    gap: 5px;
+    height: 135px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+}
+body:not(.login) .nt-summary-day {
+    display: flex;
+    min-width: 22px;
+    flex: 1 0 22px;
+    height: 100%;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+}
+body:not(.login) .nt-summary-day-track {
+    display: flex;
+    width: 100%;
+    height: 100px;
+    align-items: flex-end;
+    overflow: hidden;
+    border-radius: 3px;
+    background: rgba(116, 166, 211, .13);
+}
+body:not(.login) .nt-summary-day-track span {
+    display: block;
+    width: 100%;
+    border-radius: 3px 3px 0 0;
+    background: linear-gradient(180deg, #2f8cff, #69c0ff);
+}
+body:not(.login) .nt-summary-day small { color: #91a9c2; font-size: 8px; white-space: nowrap; }
+body:not(.login) .nt-summary-day-value {
+    display: block;
+    min-height: 11px;
+    color: #d7e8fb;
+    font-size: 9.5px;
+    font-style: normal;
+    font-weight: 700;
+    line-height: 1.1;
+    text-align: center;
+}
+body:not(.login) .nt-summary-custom-range {
+    display: none;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 0 0 14px;
+    padding: 10px 12px;
+    border: 1px solid rgba(112, 169, 220, .28);
+    border-radius: 9px;
+    background: rgba(3, 14, 27, .42);
+    color: #a9bdd4;
+    font-size: 11px;
+}
+body:not(.login) .nt-summary-custom-range.is-open { display: flex; }
+body:not(.login) .nt-summary-custom-range label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    color: #b7cce3;
+}
+body:not(.login) .nt-summary-custom-range input[type="datetime-local"] {
+    padding: 6px 8px;
+    border: 1px solid rgba(112, 169, 220, .35);
+    border-radius: 7px;
+    background: rgba(1, 12, 24, .72);
+    color: #e7f0fb;
+    font-size: 11px;
+    color-scheme: dark;
+}
+body:not(.login) .nt-summary-custom-hint { color: #7f98b2; font-size: 10.5px; }
+body:not(.login) .nt-summary-chart { margin-top: 2px; overflow-x: auto; }
+body:not(.login) .nt-summary-chart-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin: 0 0 4px;
+    color: #a9bdd4;
+    font-size: 11px;
+}
+body:not(.login) .nt-summary-chart-legend span { display: inline-flex; align-items: center; gap: 5px; }
+body:not(.login) .nt-summary-chart-legend i {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+}
+body:not(.login) .nt-summary-line-svg { display: block; width: 100%; height: auto; }
+body:not(.login) .nt-summary-table-wrap { max-width: 100%; overflow-x: auto; }
+body:not(.login) .nt-summary-table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+body:not(.login) .nt-summary-table th {
+    padding: 7px 8px;
+    border-bottom: 1px solid rgba(112, 169, 220, .22);
+    color: #8fa8c3;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: .05em;
+    text-align: left;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+body:not(.login) .nt-summary-table td {
+    padding: 8px 8px;
+    border-bottom: 1px solid rgba(112, 169, 220, .12);
+    color: #cfe0f3;
+    vertical-align: middle;
+}
+body:not(.login) .nt-summary-table tbody tr:last-child td { border-bottom: 0; }
+body:not(.login) .nt-summary-table strong { color: #eef5fd; font-weight: 600; }
+body:not(.login) .nt-summary-table-bar {
+    display: inline-block;
+    width: 70px;
+    height: 6px;
+    margin-right: 6px;
+    overflow: hidden;
+    border-radius: 99px;
+    background: rgba(116, 166, 211, .18);
+    vertical-align: middle;
+}
+body:not(.login) .nt-summary-table-bar span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #f0a26b, #f7c59f);
+}
+body:not(.login) .nt-summary-nowrap { white-space: nowrap; }
+body:not(.login) .nt-summary-foot {
+    margin-top: 10px;
+    color: #91a9c2;
+    font-size: 11px;
+    line-height: 1.5;
+}
+body:not(.login) .nt-summary-foot strong { color: #dbeafe; }
+body:not(.login) .nt-summary-empty { padding: 20px 10px; color: #91a9c2; font-size: 12px; text-align: center; }
+body:not(.login) .nt-summary-state {
+    display: flex;
+    min-height: 220px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 24px;
+    border: 1px solid #344b68;
+    border-radius: 12px;
+    background: linear-gradient(145deg, #1b2b43, #142135);
+    text-align: center;
+}
+body:not(.login) .nt-summary-state i { color: #78baff; font-size: 26px; }
+body:not(.login) .nt-summary-state strong { color: #eef5fd; font-size: 15px; }
+body:not(.login) .nt-summary-state p { margin: 0 0 6px; color: #91a9c2; font-size: 12px; }
+body:not(.login) .nt-summary-state.is-error i { color: #fb8c96; }
+@media (max-width: 1100px) {
+    body:not(.login) .nt-summary-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    body:not(.login) .nt-summary-grid { grid-template-columns: 1fr; }
+    body:not(.login) .nt-summary-panel-wide { grid-column: auto; }
+}
+@media (max-width: 680px) {
+    body:not(.login) .nt-summary-kpis { grid-template-columns: 1fr; }
+}
+
+/* NTCD Summary standalone sidebar view (p53) */
+body:not(.login) #p53 .nt-summary-view {
+    height: calc(100vh - 132px);
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding: 8px 8px 42px;
+    box-sizing: border-box;
+}
+body:not(.login) #p53 .nt-summary-dashboard { margin-top: 0; }
+
+/* Focus views: hide top navigation tabs/sub-tabs on Session Audit,
+   Session Policy, Live Sessions and account/user pages. */
+body:not(.login).nt-topnav-hidden #MainMenuSpan,
+body:not(.login).nt-topnav-hidden #MainSubMenuSpan,
+body:not(.login).nt-topnav-hidden #MeshSubMenuSpan,
+body:not(.login).nt-topnav-hidden #EventsSubMenuSpan,
+body:not(.login).nt-topnav-hidden #UserSubMenuSpan,
+body:not(.login).nt-topnav-hidden #UsersSubMenuSpan,
+body:not(.login).nt-topnav-hidden #ServerSubMenuSpan {
+    display: none !important;
+}
+
+/* Native Users / Groups / Recordings sub-tabs are replaced by the NTCD
+   Users Account page and navigation. Hide them immediately to avoid a flash. */
+body:not(.login) #UsersSubMenuSpan,
+body:not(.login) #UsersSubMenu,
+body:not(.login) #UserSubMenuSpan,
+body:not(.login) #UserSubMenu {
+    display: none !important;
+}
+
+/* My Server and My Account sidebar entries removed by request. The Users
+   Account page is the single place to manage user accounts. */
+body:not(.login) #MainMenuMyServer,
+body:not(.login) #page_leftbar .nav-link#LeftMenuMyServer,
+body:not(.login) #page_leftbar .lbbutton#LeftMenuMyServer,
+body:not(.login) #mobileServerMenuItem,
+body:not(.login) #ServerSubMenuSpan,
+body:not(.login) #MainMenuMyAccount,
+body:not(.login) #page_leftbar .nav-link#LeftMenuMyAccount,
+body:not(.login) #page_leftbar .lbbutton#LeftMenuMyAccount {
+    display: none !important;
+}
+
+/* Top-right user menu: only Logout remains; all other menu entries,
+   submenus and dividers are hidden. */
+body:not(.login) #userDropdownMenuContainer > :not([data-action="logout"]) {
+    display: none !important;
+}
+
+/* Session Policy / Live Sessions panels intentionally have no close button. */
+body:not(.login) #ntSessionPolicyPanel .nt-policy-close,
+body:not(.login) #ntLiveSessionsPanel .nt-live-close { display: none !important; }
+
+/* NTCD Groups tab: Access Groups and assigned devices */
+body:not(.login) .nt-groups-dashboard { margin-top: 14px; color: var(--nt-text, #e7eef8); }
+body:not(.login) .nt-groups-head { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:16px; }
+body:not(.login) .nt-groups-head h2 { margin:3px 0 4px; color:#f2f7fc; font-size:21px; font-weight:600; }
+body:not(.login) .nt-groups-head p { margin:0; color:#9fb2ca; font-size:12px; }
+body:not(.login) .nt-groups-controls { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+body:not(.login) .nt-groups-search { display:flex; align-items:center; gap:6px; padding:6px 10px; border:1px solid rgba(112,169,220,.32); border-radius:8px; background:rgba(3,14,27,.45); color:#91a9c2; }
+body:not(.login) .nt-groups-search input { min-width:190px; border:0; outline:none; background:transparent; color:#e7f0fb; font-size:12px; }
+body:not(.login) .nt-groups-search input::placeholder { color:#7f94aa; }
+body:not(.login) .nt-group-cards { display:flex; flex-direction:column; gap:14px; }
+body:not(.login) .nt-group-card { border:1px solid #344b68; border-radius:12px; background:linear-gradient(145deg,#1b2b43,#142135); box-shadow:0 8px 24px rgba(3,12,24,.18); overflow:hidden; }
+body:not(.login) .nt-group-head { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:14px 16px; border-bottom:1px solid rgba(112,169,220,.15); }
+body:not(.login) .nt-group-title { display:flex; align-items:flex-start; gap:10px; min-width:220px; flex:1 1 auto; }
+body:not(.login) .nt-group-title-icon { display:inline-flex; width:32px; height:32px; flex:0 0 32px; align-items:center; justify-content:center; border-radius:9px; background:rgba(75,156,255,.15); color:#78baff; font-size:14px; }
+body:not(.login) .nt-group-title h3 { margin:0 0 2px; color:#eef5fd; font-size:14px; font-weight:700; }
+body:not(.login) .nt-group-title p { margin:0; color:#91a9c2; font-size:11px; }
+body:not(.login) .nt-group-meta { display:flex; gap:6px; flex-wrap:wrap; }
+body:not(.login) .nt-group-count { padding:3px 8px; border-radius:999px; background:rgba(75,156,255,.12); color:#8fc7ff; font-size:10.5px; font-weight:600; white-space:nowrap; }
+body:not(.login) .nt-group-actions { display:flex; gap:6px; flex-wrap:wrap; }
+body:not(.login) .nt-group-action-btn, body:not(.login) .nt-group-device-btn { display:inline-flex; align-items:center; gap:5px; padding:5px 9px; border:1px solid rgba(112,169,220,.32); border-radius:7px; background:rgba(17,29,47,.7); color:#d9e7f5; font-size:11px; font-weight:600; cursor:pointer; }
+body:not(.login) .nt-group-action-btn:hover, body:not(.login) .nt-group-device-btn:hover { border-color:#5ba9ff; color:#fff; }
+body:not(.login) .nt-group-action-btn.is-primary { background:#1b6fc0; border-color:#54a6f5; color:#fff; }
+body:not(.login) .nt-group-action-btn.is-danger { background:rgba(220,53,69,.13); border-color:rgba(220,53,69,.45); color:#fb8c96; }
+body:not(.login) .nt-group-device-btn.is-connect { background:rgba(49,211,145,.12); border-color:rgba(49,211,145,.5); color:#8ff0c7; }
+body:not(.login) .nt-group-empty { padding:16px; color:#91a9c2; font-size:12px; }
+body:not(.login) .nt-group-devices { max-height:280px; overflow-y:auto; padding:4px 8px 8px; }
+body:not(.login) .nt-group-device { display:flex; align-items:center; gap:9px; padding:8px 8px; border-bottom:1px solid rgba(112,169,220,.1); }
+body:not(.login) .nt-group-device:last-child { border-bottom:0; }
+body:not(.login) .nt-group-device-icon { display:inline-flex; width:28px; height:28px; flex:0 0 28px; align-items:center; justify-content:center; border-radius:8px; background:rgba(75,156,255,.12); color:#78baff; font-size:12px; }
+body:not(.login) .nt-group-device-copy { display:flex; flex:1 1 auto; min-width:0; flex-direction:column; gap:2px; }
+body:not(.login) .nt-group-device-copy strong { color:#e7f0fb; font-size:12.5px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+body:not(.login) .nt-group-device-copy small { color:#91a9c2; font-size:10.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+body:not(.login) .nt-group-device-actions { display:flex; gap:6px; flex:0 0 auto; }
+@media (max-width:760px) {
+    body:not(.login) .nt-groups-search input { min-width:130px; }
+    body:not(.login) .nt-group-head { align-items:flex-start; flex-direction:column; }
+    body:not(.login) .nt-group-device { flex-wrap:wrap; }
+    body:not(.login) .nt-group-device-actions { width:100%; padding-left:37px; }
+}
+
+/* NTCD Group separator at the end of My Devices cards */
+body:not(.login) .nt-groups-section {
+    margin-top: 26px;
+    padding-top: 18px;
+    border-top: 1px solid var(--nt-line, #304158);
+}
+body:not(.login) .nt-group-separator-heading {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--nt-line, #304158);
+}
+body:not(.login) .nt-group-separator-heading h2 {
+    margin: 3px 0 4px;
+    color: #f2f7fc;
+    font-size: 21px;
+    font-weight: 600;
+}
+body:not(.login) .nt-group-separator-heading p {
+    margin: 0;
+    color: #9fb2ca;
+    font-size: 12px;
+}
+body:not(.login) .nt-group-accordion { gap: 10px; }
+body:not(.login) .nt-group-accordion-item .nt-group-head {
+    justify-content: flex-start;
+    gap: 10px;
+    padding: 12px 14px;
+}
+body:not(.login) .nt-group-title-btn {
+    border: 0;
+    background: transparent;
+    color: inherit;
+    padding: 0;
+    margin: 0;
+    cursor: pointer;
+    text-align: left;
+    font: inherit;
+    align-items: center;
+}
+body:not(.login) .nt-group-title-btn > span:last-child {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+body:not(.login) .nt-group-expand-btn {
+    display: inline-flex;
+    width: 28px;
+    height: 28px;
+    flex: 0 0 28px;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid rgba(112, 169, 220, .32);
+    border-radius: 7px;
+    background: rgba(17, 29, 47, .7);
+    color: #9fc7f5;
+    font-size: 11px;
+    cursor: pointer;
+}
+body:not(.login) .nt-group-expand-btn:hover { border-color: #5ba9ff; color: #fff; }
+body:not(.login) .nt-group-expand-btn i { transition: transform .15s ease; }
+body:not(.login) .nt-group-accordion-item.is-open .nt-group-expand-btn i { transform: rotate(90deg); }
+body:not(.login) .nt-group-accordion-body {
+    border-top: 1px solid rgba(112, 169, 220, .12);
+    padding: 4px 8px 8px;
+}
+body:not(.login) .nt-group-empty-state {
+    display: flex;
+    min-height: 150px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 20px;
+    border: 1px dashed rgba(112, 169, 220, .3);
+    border-radius: 10px;
+    background: rgba(3, 14, 27, .25);
+    text-align: center;
+}
+body:not(.login) .nt-group-empty-state i { color: #78baff; font-size: 22px; }
+body:not(.login) .nt-group-empty-state strong { color: #eef5fd; font-size: 14px; }
+body:not(.login) .nt-group-empty-state p { margin: 0 0 5px; color: #91a9c2; font-size: 12px; }
+body:not(.login) .nt-group-empty-state.is-error i { color: #fb8c96; }
+
+/* ============================================================
+   NTCD Credential Vault side panel + admin dialog.
+   ============================================================ */
+body.nt-operator-view #LeftMenuVault { display: none !important; }
+body:not(.login) #LeftMenuVault.is-active { background: rgba(91, 169, 255, .16); }
+body:not(.login) #ntVaultPanel {
+    position: fixed;
+    top: 84px;
+    left: 174px;
+    right: 0;
+    bottom: 0;
+    z-index: 950;
+    background: #0a1626;
+    color: #e7f0fb;
+    font-family: Inter, "Segoe UI", Arial, sans-serif;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: -10px 0 40px rgba(0, 0, 0, .45);
+}
+body:not(.login) #ntVaultPanel .nt-vault-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 18px;
+    padding: 20px 26px 14px;
+    border-bottom: 1px solid rgba(103, 169, 230, .18);
+    flex: 0 0 auto;
+}
+body:not(.login) #ntVaultPanel .nt-vault-head-text { min-width: 0; }
+body:not(.login) #ntVaultPanel .nt-vault-eyebrow { color: #78baff; font-size: 10px; font-weight: 800; letter-spacing: .14em; }
+body:not(.login) #ntVaultPanel .nt-vault-head h2 { margin: 4px 0; color: #fff; font-size: 22px; }
+body:not(.login) #ntVaultPanel .nt-vault-head p { margin: 0; color: #91a9c2; font-size: 12px; max-width: 760px; }
+body:not(.login) #ntVaultPanel .nt-vault-keyinfo { margin-top: 6px; color: #6f8aa6; font-size: 11px; }
+body:not(.login) #ntVaultPanel .nt-vault-head-right { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; flex: 0 0 auto; }
+body:not(.login) #ntVaultPanel .nt-vault-stats { display: flex; gap: 14px; flex-wrap: wrap; justify-content: flex-end; color: #91a9c2; font-size: 11.5px; }
+body:not(.login) #ntVaultPanel .nt-vault-stats b { color: #e7f0fb; font-size: 14px; }
+body:not(.login) #ntVaultPanel .nt-vault-head-actions { display: flex; gap: 8px; align-items: center; }
+body:not(.login) #ntVaultPanel .nt-vault-btn,
+.nt-vault-editor .nt-vault-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 12px;
+    border: 1px solid rgba(112, 169, 220, .35);
+    border-radius: 8px;
+    background: rgba(3, 14, 27, .5);
+    color: #dcecff;
+    font-size: 12px;
+    cursor: pointer;
+}
+body:not(.login) #ntVaultPanel .nt-vault-btn:hover { border-color: #5ba9ff; color: #fff; }
+body:not(.login) #ntVaultPanel .nt-vault-btn.is-primary { background: #1677b9; border-color: #54b8ff; color: #fff; font-weight: 700; }
+body:not(.login) #ntVaultPanel .nt-vault-btn.is-danger { border-color: rgba(255, 107, 107, .4); color: #ffb3b3; }
+body:not(.login) #ntVaultPanel .nt-vault-btn.is-danger:hover { border-color: #ff6b6b; background: rgba(255, 107, 107, .12); color: #fff; }
+body:not(.login) #ntVaultPanel .nt-vault-close { padding: 4px 10px; font-size: 18px; line-height: 1; }
+body:not(.login) #ntVaultPanel .nt-vault-body {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 14px 26px 22px;
+    overflow: hidden;
+    min-height: 0;
+}
+body:not(.login) #ntVaultPanel .nt-vault-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(320px, 1fr);
+    gap: 18px;
+    flex: 1 1 auto;
+    overflow: hidden;
+    min-height: 0;
+}
+body:not(.login) #ntVaultPanel .nt-vault-grid.is-wide { grid-template-columns: minmax(0, 1fr); }
+body:not(.login) #ntVaultPanel .nt-vault-table-wrap { flex: 1 1 auto; overflow: auto; min-height: 0; background: #10203a; border: 1px solid rgba(103, 169, 230, .2); border-radius: 12px; }
+body:not(.login) #ntVaultPanel .nt-vault-section-head { display: flex; align-items: center; gap: 8px; padding: 11px 14px; border-bottom: 1px solid rgba(103, 169, 230, .16); color: #cfe4ff; font-size: 12.5px; position: sticky; top: 0; background: #10203a; z-index: 2; }
+body:not(.login) #ntVaultPanel .nt-vault-section-head span { margin-left: auto; color: #7f99b5; font-size: 11px; }
+body:not(.login) #ntVaultPanel table.nt-vault-table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+body:not(.login) #ntVaultPanel table.nt-vault-table th { position: sticky; top: 33px; background: #12233d; color: #8fa3bd; text-align: left; font-weight: 700; padding: 7px 9px; border-bottom: 1px solid rgba(103, 169, 230, .18); white-space: nowrap; z-index: 1; }
+body:not(.login) #ntVaultPanel table.nt-vault-table td { padding: 7px 9px; border-bottom: 1px solid rgba(103, 169, 230, .09); color: #c9dbee; vertical-align: top; }
+body:not(.login) #ntVaultPanel table.nt-vault-table tr.is-unvaulted td { background: rgba(255, 193, 7, .035); }
+body:not(.login) #ntVaultPanel .nt-vault-health { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+body:not(.login) #ntVaultPanel .nt-vault-health-card {
+    display: flex; align-items: center; gap: 10px; text-align: left;
+    background: #10203a; border: 1px solid rgba(103, 169, 230, .2); border-radius: 10px; padding: 9px 12px; color: #cfe4ff; cursor: pointer; min-width: 0;
+}
+body:not(.login) #ntVaultPanel .nt-vault-health-card b { font-size: 20px; line-height: 1; color: #fff; }
+body:not(.login) #ntVaultPanel .nt-vault-health-card span { font-size: 10.5px; color: #8fa3bd; line-height: 1.25; }
+body:not(.login) #ntVaultPanel .nt-vault-health-card.is-warn { border-color: rgba(255, 193, 7, .45); }
+body:not(.login) #ntVaultPanel .nt-vault-health-card.is-warn b { color: #ffd666; }
+body:not(.login) #ntVaultPanel .nt-vault-health-card.is-danger { border-color: rgba(255, 107, 107, .5); }
+body:not(.login) #ntVaultPanel .nt-vault-health-card.is-danger b { color: #ff9c9c; }
+body:not(.login) #ntVaultPanel .nt-vault-tabs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+body:not(.login) #ntVaultPanel .nt-vault-tab {
+    display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: 8px 8px 0 0; border: 1px solid transparent; border-bottom: 2px solid transparent;
+    background: transparent; color: #91a9c2; font-size: 12.5px; font-weight: 600; cursor: pointer;
+}
+body:not(.login) #ntVaultPanel .nt-vault-tab:hover { color: #fff; }
+body:not(.login) #ntVaultPanel .nt-vault-tab.is-active { color: #fff; background: #10203a; border-color: rgba(103, 169, 230, .22); border-bottom-color: #5ba9ff; }
+body:not(.login) #ntVaultPanel .nt-vault-tab-badge { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 10px; background: rgba(91, 169, 255, .16); color: #a9d2ff; }
+body:not(.login) #ntVaultPanel .nt-vault-notice { margin-left: auto; font-size: 11.5px; color: #cfe4ff; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body:not(.login) #ntVaultPanel .nt-vault-notice.is-ok { color: #8af0c5; }
+body:not(.login) #ntVaultPanel .nt-vault-notice.is-error { color: #ff9c9c; white-space: normal; }
+body:not(.login) #ntVaultPanel .nt-vault-badge.is-danger { background: rgba(255, 107, 107, .14); border-color: rgba(255, 107, 107, .4); color: #ffb3b3; }
+body:not(.login) #ntVaultPanel .nt-vault-badge.is-manual { background: rgba(140, 120, 255, .14); border-color: rgba(140, 120, 255, .35); color: #cfc6ff; }
+body:not(.login) #ntVaultPanel .nt-vault-run-status { font-weight: 700; }
+body:not(.login) #ntVaultPanel .nt-vault-run-status.is-success { color: #7de8bd; }
+body:not(.login) #ntVaultPanel .nt-vault-run-status.is-failed,
+body:not(.login) #ntVaultPanel .nt-vault-run-status.is-rollback-failed { color: #ff9c9c; }
+body:not(.login) #ntVaultPanel .nt-vault-run-status.is-manual,
+body:not(.login) #ntVaultPanel .nt-vault-run-status.is-dry-run { color: #cfc6ff; }
+body:not(.login) #ntVaultPanel .nt-vault-action.is-rot-success { background: rgba(49, 211, 145, .12); color: #7de8bd; }
+body:not(.login) #ntVaultPanel .nt-vault-action.is-rot-failed,
+body:not(.login) #ntVaultPanel .nt-vault-action.is-rot-rollback-failed,
+body:not(.login) #ntVaultPanel .nt-vault-action.is-rot-rolled-back { background: rgba(255, 107, 107, .14); color: #ffb3b3; }
+body:not(.login) #ntVaultPanel .nt-vault-action.is-rot-manual,
+body:not(.login) #ntVaultPanel .nt-vault-action.is-rot-dry-run,
+body:not(.login) #ntVaultPanel .nt-vault-action.is-rot-skipped { background: rgba(140, 120, 255, .16); color: #cfc6ff; }
+body:not(.login) #ntVaultPanel .nt-vault-discovery-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-bottom: 2px; }
+body:not(.login) #ntVaultPanel .nt-vault-discovery-summary { color: #c4d6ea; font-size: 12px; }
+body:not(.login) #ntVaultPanel .nt-vault-discovery-summary b { color: #fff; }
+body:not(.login) #ntVaultPanel .nt-vault-discovery-counts { display: flex; gap: 14px; font-size: 11.5px; color: #8fa3bd; }
+body:not(.login) #ntVaultPanel .nt-vault-discovery-counts b { color: #fff; font-size: 14px; }
+body:not(.login) #ntVaultPanel .nt-vault-discovery-counts .is-warn b { color: #ffd666; }
+body:not(.login) #ntVaultPanel .nt-vault-scan-errors { background: rgba(255, 107, 107, .08); border: 1px solid rgba(255, 107, 107, .3); border-radius: 9px; padding: 8px 12px; color: #ffc9c9; font-size: 11.5px; max-height: 90px; overflow: auto; }
+body:not(.login) #ntVaultPanel .nt-vault-action.is-discovery-scan { background: rgba(49, 211, 145, .12); color: #7de8bd; }
+body:not(.login) #ntVaultPanel .nt-vault-main { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+body:not(.login) #ntVaultPanel .nt-vault-toolbar { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+body:not(.login) #ntVaultPanel .nt-vault-search {
+    display: flex; align-items: center; gap: 8px; flex: 1 1 auto; max-width: 420px;
+    padding: 7px 10px; border: 1px solid rgba(112, 169, 220, .3); border-radius: 8px; background: rgba(1, 12, 24, .7); color: #8fa3bd;
+}
+body:not(.login) #ntVaultPanel .nt-vault-search input { flex: 1 1 auto; border: 0; outline: 0; background: transparent; color: #fff; font-size: 12.5px; }
+body:not(.login) #ntVaultPanel .nt-vault-count { color: #7f99b5; font-size: 11.5px; }
+body:not(.login) #ntVaultPanel .nt-vault-list { flex: 1 1 auto; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 4px; }
+body:not(.login) #ntVaultPanel .nt-vault-row {
+    display: flex; gap: 12px; align-items: center; justify-content: space-between;
+    background: #10203a; border: 1px solid rgba(103, 169, 230, .2); border-radius: 12px; padding: 12px 14px;
+}
+body:not(.login) #ntVaultPanel .nt-vault-row-main { min-width: 0; flex: 1 1 auto; }
+body:not(.login) #ntVaultPanel .nt-vault-row-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+body:not(.login) #ntVaultPanel .nt-vault-row-title strong { color: #fff; font-size: 14px; }
+body:not(.login) #ntVaultPanel .nt-vault-row-sub { margin-top: 5px; color: #c4d6ea; font-size: 12px; word-break: break-word; }
+body:not(.login) #ntVaultPanel .nt-vault-row-meta { margin-top: 4px; color: #7f99b5; font-size: 11px; }
+body:not(.login) #ntVaultPanel .nt-vault-row-actions { display: flex; gap: 6px; flex: 0 0 auto; flex-wrap: wrap; justify-content: flex-end; }
+body:not(.login) #ntVaultPanel .nt-vault-badge {
+    display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700; letter-spacing: .02em;
+    background: rgba(91, 169, 255, .12); border: 1px solid rgba(91, 169, 255, .3); color: #a9d2ff;
+}
+body:not(.login) #ntVaultPanel .nt-vault-badge.is-ok { background: rgba(49, 211, 145, .1); border-color: rgba(49, 211, 145, .3); color: #7de8bd; }
+body:not(.login) #ntVaultPanel .nt-vault-badge.is-stale { background: rgba(255, 193, 7, .12); border-color: rgba(255, 193, 7, .4); color: #ffd666; }
+body:not(.login) #ntVaultPanel .nt-vault-badge.is-bind { background: rgba(140, 120, 255, .14); border-color: rgba(140, 120, 255, .35); color: #cfc6ff; }
+body:not(.login) #ntVaultPanel .nt-vault-badge.is-unbound { background: rgba(143, 163, 189, .1); border-color: rgba(143, 163, 189, .3); color: #9fb3c8; }
+body:not(.login) #ntVaultPanel .nt-vault-empty { color: #91a9c2; font-size: 13px; padding: 26px 18px; text-align: center; line-height: 1.6; background: rgba(16, 32, 58, .5); border: 1px dashed rgba(103, 169, 230, .25); border-radius: 12px; }
+body:not(.login) #ntVaultPanel .nt-vault-error { color: #ffb3b3; }
+body:not(.login) #ntVaultPanel .nt-vault-side { display: flex; flex-direction: column; min-height: 0; min-width: 0; background: #10203a; border: 1px solid rgba(103, 169, 230, .2); border-radius: 12px; overflow: hidden; }
+body:not(.login) #ntVaultPanel .nt-vault-side-head { display: flex; align-items: center; gap: 8px; padding: 11px 14px; border-bottom: 1px solid rgba(103, 169, 230, .16); color: #cfe4ff; font-size: 12.5px; }
+body:not(.login) #ntVaultPanel .nt-vault-side-head span { margin-left: auto; color: #7f99b5; font-size: 11px; }
+body:not(.login) #ntVaultPanel .nt-vault-audit-wrap { overflow: auto; flex: 1 1 auto; }
+body:not(.login) #ntVaultPanel table.nt-vault-audit { width: 100%; border-collapse: collapse; font-size: 11px; }
+body:not(.login) #ntVaultPanel table.nt-vault-audit th { position: sticky; top: 0; background: #12233d; color: #8fa3bd; text-align: left; font-weight: 700; padding: 7px 8px; border-bottom: 1px solid rgba(103, 169, 230, .18); white-space: nowrap; }
+body:not(.login) #ntVaultPanel table.nt-vault-audit td { padding: 7px 8px; border-bottom: 1px solid rgba(103, 169, 230, .09); color: #c9dbee; vertical-align: top; }
+body:not(.login) #ntVaultPanel .nt-vault-audit-time { white-space: nowrap; color: #8fa3bd; }
+body:not(.login) #ntVaultPanel .nt-vault-audit-detail { color: #8fa3bd; max-width: 190px; word-break: break-word; }
+body:not(.login) #ntVaultPanel .nt-vault-audit-ip { display: block; color: #5f7b97; font-size: 10px; }
+body:not(.login) #ntVaultPanel .nt-vault-empty-cell { text-align: center; color: #8fa3bd; padding: 18px !important; }
+body:not(.login) #ntVaultPanel .nt-vault-action { display: inline-block; padding: 1px 6px; border-radius: 6px; font-weight: 700; font-size: 10px; text-transform: uppercase; letter-spacing: .02em; background: rgba(91, 169, 255, .14); color: #a9d2ff; }
+body:not(.login) #ntVaultPanel .nt-vault-action.is-use { background: rgba(49, 211, 145, .12); color: #7de8bd; }
+body:not(.login) #ntVaultPanel .nt-vault-action.is-reveal,
+body:not(.login) #ntVaultPanel .nt-vault-action.is-use-denied,
+body:not(.login) #ntVaultPanel .nt-vault-action.is-decrypt-fail { background: rgba(255, 107, 107, .14); color: #ffb3b3; }
+body:not(.login) #ntVaultPanel .nt-vault-action.is-create,
+body:not(.login) #ntVaultPanel .nt-vault-action.is-bind,
+body:not(.login) #ntVaultPanel .nt-vault-action.is-grant { background: rgba(140, 120, 255, .16); color: #cfc6ff; }
+body:not(.login) #ntVaultPanel .nt-vault-action.is-delete,
+body:not(.login) #ntVaultPanel .nt-vault-action.is-unbind { background: rgba(255, 193, 7, .12); color: #ffd666; }
+
+/* Vault editor dialog (inside MeshCentral's generic modal) */
+.nt-vault-editor .nt-vault-editor-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.nt-vault-editor .nt-vault-editor-note { color: #8fa3bd; font-size: 11px; margin: 6px 0 10px; line-height: 1.45; }
+.nt-vault-editor .nt-vault-editor-grants { margin-top: 12px; border-top: 1px solid rgba(103, 169, 230, .18); padding-top: 10px; }
+.nt-vault-editor .nt-vault-editor-label { font-weight: 700; font-size: 12.5px; color: #dcecff; margin-bottom: 4px; }
+.nt-vault-editor .nt-vault-grant-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.nt-vault-editor .nt-vault-grant-title { font-size: 11px; font-weight: 700; color: #8fa3bd; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 6px; }
+.nt-vault-editor .nt-vault-grant { display: flex; align-items: center; gap: 7px; font-size: 12.5px; padding: 3px 0; cursor: pointer; }
+.nt-vault-editor .nt-vault-grant em { color: #8fa3bd; font-style: normal; font-size: 10.5px; }
+.nt-vault-editor .nt-vault-editor-status { margin-top: 10px; font-size: 12px; color: #8af0c5; min-height: 16px; }
+.nt-vault-editor .nt-vault-editor-status.is-error { color: #ff9c9c; }
+.nt-vault-editor .nt-ssh-field { display: block; margin-bottom: 8px; font-size: 12px; }
+.nt-vault-editor .nt-ssh-field input, .nt-vault-editor .nt-ssh-field select, .nt-vault-editor .nt-ssh-field textarea { width: 100%; box-sizing: border-box; margin-top: 4px; }
+.nt-vault-reveal-grid .nt-ssh-field { display: block; margin-bottom: 8px; font-size: 12px; }
+.nt-vault-reveal-grid .nt-ssh-field input, .nt-vault-reveal-grid .nt-ssh-field textarea { width: 100%; box-sizing: border-box; margin-top: 4px; font-family: monospace; }
+
+@media (max-width: 1500px) {
+    body:not(.login) #ntVaultPanel .nt-vault-health { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 1200px) {
+    body:not(.login) #ntVaultPanel .nt-vault-grid { grid-template-columns: 1fr; overflow-y: auto; }
+    body:not(.login) #ntVaultPanel .nt-vault-body { overflow-y: auto; }
+    body:not(.login) #ntVaultPanel .nt-vault-list { overflow-y: visible; }
+}
+@media (max-width: 1100px) {
+    body:not(.login) #ntVaultPanel { left: 0; }
+    .nt-vault-editor .nt-vault-editor-grid, .nt-vault-editor .nt-vault-grant-grid { grid-template-columns: 1fr; }
+}
+
+.nt-vault-editor .nt-vault-editor-rule { margin-top: 12px; border-top: 1px solid rgba(103, 169, 230, .18); padding-top: 10px; }
+
+
+/* ============================================================
+   NTCD Credential Vault side panel + admin dialog.
+   ============================================================ */
+body.nt-operator-view #LeftMenuVault { display: none !important; }
+body:not(.login) #LeftMenuVault.is-active { background: rgba(91, 169, 255, .16); }
+body:not(.login) #ntAccessPanel {
+    position: fixed;
+    top: 84px;
+    left: 174px;
+    right: 0;
+    bottom: 0;
+    z-index: 950;
+    background: #0a1626;
+    color: #e7f0fb;
+    font-family: Inter, "Segoe UI", Arial, sans-serif;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: -10px 0 40px rgba(0, 0, 0, .45);
+}
+body:not(.login) #ntAccessPanel .nt-vault-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 18px;
+    padding: 20px 26px 14px;
+    border-bottom: 1px solid rgba(103, 169, 230, .18);
+    flex: 0 0 auto;
+}
+body:not(.login) #ntAccessPanel .nt-vault-head-text { min-width: 0; }
+body:not(.login) #ntAccessPanel .nt-vault-eyebrow { color: #78baff; font-size: 10px; font-weight: 800; letter-spacing: .14em; }
+body:not(.login) #ntAccessPanel .nt-vault-head h2 { margin: 4px 0; color: #fff; font-size: 22px; }
+body:not(.login) #ntAccessPanel .nt-vault-head p { margin: 0; color: #91a9c2; font-size: 12px; max-width: 760px; }
+body:not(.login) #ntAccessPanel .nt-vault-keyinfo { margin-top: 6px; color: #6f8aa6; font-size: 11px; }
+body:not(.login) #ntAccessPanel .nt-vault-head-right { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; flex: 0 0 auto; }
+body:not(.login) #ntAccessPanel .nt-vault-stats { display: flex; gap: 14px; flex-wrap: wrap; justify-content: flex-end; color: #91a9c2; font-size: 11.5px; }
+body:not(.login) #ntAccessPanel .nt-vault-stats b { color: #e7f0fb; font-size: 14px; }
+body:not(.login) #ntAccessPanel .nt-vault-head-actions { display: flex; gap: 8px; align-items: center; }
+body:not(.login) #ntAccessPanel .nt-vault-btn,
+.nt-vault-editor .nt-vault-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 12px;
+    border: 1px solid rgba(112, 169, 220, .35);
+    border-radius: 8px;
+    background: rgba(3, 14, 27, .5);
+    color: #dcecff;
+    font-size: 12px;
+    cursor: pointer;
+}
+body:not(.login) #ntAccessPanel .nt-vault-btn:hover { border-color: #5ba9ff; color: #fff; }
+body:not(.login) #ntAccessPanel .nt-vault-btn.is-primary { background: #1677b9; border-color: #54b8ff; color: #fff; font-weight: 700; }
+body:not(.login) #ntAccessPanel .nt-vault-btn.is-danger { border-color: rgba(255, 107, 107, .4); color: #ffb3b3; }
+body:not(.login) #ntAccessPanel .nt-vault-btn.is-danger:hover { border-color: #ff6b6b; background: rgba(255, 107, 107, .12); color: #fff; }
+body:not(.login) #ntAccessPanel .nt-vault-close { padding: 4px 10px; font-size: 18px; line-height: 1; }
+body:not(.login) #ntAccessPanel .nt-vault-body {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 14px 26px 22px;
+    overflow: hidden;
+    min-height: 0;
+}
+body:not(.login) #ntAccessPanel .nt-vault-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(320px, 1fr);
+    gap: 18px;
+    flex: 1 1 auto;
+    overflow: hidden;
+    min-height: 0;
+}
+body:not(.login) #ntAccessPanel .nt-vault-grid.is-wide { grid-template-columns: minmax(0, 1fr); }
+body:not(.login) #ntAccessPanel .nt-vault-table-wrap { flex: 1 1 auto; overflow: auto; min-height: 0; background: #10203a; border: 1px solid rgba(103, 169, 230, .2); border-radius: 12px; }
+body:not(.login) #ntAccessPanel .nt-vault-section-head { display: flex; align-items: center; gap: 8px; padding: 11px 14px; border-bottom: 1px solid rgba(103, 169, 230, .16); color: #cfe4ff; font-size: 12.5px; position: sticky; top: 0; background: #10203a; z-index: 2; }
+body:not(.login) #ntAccessPanel .nt-vault-section-head span { margin-left: auto; color: #7f99b5; font-size: 11px; }
+body:not(.login) #ntAccessPanel table.nt-vault-table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+body:not(.login) #ntAccessPanel table.nt-vault-table th { position: sticky; top: 33px; background: #12233d; color: #8fa3bd; text-align: left; font-weight: 700; padding: 7px 9px; border-bottom: 1px solid rgba(103, 169, 230, .18); white-space: nowrap; z-index: 1; }
+body:not(.login) #ntAccessPanel table.nt-vault-table td { padding: 7px 9px; border-bottom: 1px solid rgba(103, 169, 230, .09); color: #c9dbee; vertical-align: top; }
+body:not(.login) #ntAccessPanel table.nt-vault-table tr.is-unvaulted td { background: rgba(255, 193, 7, .035); }
+body:not(.login) #ntAccessPanel .nt-vault-health { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+body:not(.login) #ntAccessPanel .nt-vault-health-card {
+    display: flex; align-items: center; gap: 10px; text-align: left;
+    background: #10203a; border: 1px solid rgba(103, 169, 230, .2); border-radius: 10px; padding: 9px 12px; color: #cfe4ff; cursor: pointer; min-width: 0;
+}
+body:not(.login) #ntAccessPanel .nt-vault-health-card b { font-size: 20px; line-height: 1; color: #fff; }
+body:not(.login) #ntAccessPanel .nt-vault-health-card span { font-size: 10.5px; color: #8fa3bd; line-height: 1.25; }
+body:not(.login) #ntAccessPanel .nt-vault-health-card.is-warn { border-color: rgba(255, 193, 7, .45); }
+body:not(.login) #ntAccessPanel .nt-vault-health-card.is-warn b { color: #ffd666; }
+body:not(.login) #ntAccessPanel .nt-vault-health-card.is-danger { border-color: rgba(255, 107, 107, .5); }
+body:not(.login) #ntAccessPanel .nt-vault-health-card.is-danger b { color: #ff9c9c; }
+body:not(.login) #ntAccessPanel .nt-vault-tabs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+body:not(.login) #ntAccessPanel .nt-vault-tab {
+    display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: 8px 8px 0 0; border: 1px solid transparent; border-bottom: 2px solid transparent;
+    background: transparent; color: #91a9c2; font-size: 12.5px; font-weight: 600; cursor: pointer;
+}
+body:not(.login) #ntAccessPanel .nt-vault-tab:hover { color: #fff; }
+body:not(.login) #ntAccessPanel .nt-vault-tab.is-active { color: #fff; background: #10203a; border-color: rgba(103, 169, 230, .22); border-bottom-color: #5ba9ff; }
+body:not(.login) #ntAccessPanel .nt-vault-tab-badge { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 10px; background: rgba(91, 169, 255, .16); color: #a9d2ff; }
+body:not(.login) #ntAccessPanel .nt-vault-notice { margin-left: auto; font-size: 11.5px; color: #cfe4ff; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body:not(.login) #ntAccessPanel .nt-vault-notice.is-ok { color: #8af0c5; }
+body:not(.login) #ntAccessPanel .nt-vault-notice.is-error { color: #ff9c9c; white-space: normal; }
+body:not(.login) #ntAccessPanel .nt-vault-badge.is-danger { background: rgba(255, 107, 107, .14); border-color: rgba(255, 107, 107, .4); color: #ffb3b3; }
+body:not(.login) #ntAccessPanel .nt-vault-badge.is-manual { background: rgba(140, 120, 255, .14); border-color: rgba(140, 120, 255, .35); color: #cfc6ff; }
+body:not(.login) #ntAccessPanel .nt-vault-run-status { font-weight: 700; }
+body:not(.login) #ntAccessPanel .nt-vault-run-status.is-success { color: #7de8bd; }
+body:not(.login) #ntAccessPanel .nt-vault-run-status.is-failed,
+body:not(.login) #ntAccessPanel .nt-vault-run-status.is-rollback-failed { color: #ff9c9c; }
+body:not(.login) #ntAccessPanel .nt-vault-run-status.is-manual,
+body:not(.login) #ntAccessPanel .nt-vault-run-status.is-dry-run { color: #cfc6ff; }
+body:not(.login) #ntAccessPanel .nt-vault-action.is-rot-success { background: rgba(49, 211, 145, .12); color: #7de8bd; }
+body:not(.login) #ntAccessPanel .nt-vault-action.is-rot-failed,
+body:not(.login) #ntAccessPanel .nt-vault-action.is-rot-rollback-failed,
+body:not(.login) #ntAccessPanel .nt-vault-action.is-rot-rolled-back { background: rgba(255, 107, 107, .14); color: #ffb3b3; }
+body:not(.login) #ntAccessPanel .nt-vault-action.is-rot-manual,
+body:not(.login) #ntAccessPanel .nt-vault-action.is-rot-dry-run,
+body:not(.login) #ntAccessPanel .nt-vault-action.is-rot-skipped { background: rgba(140, 120, 255, .16); color: #cfc6ff; }
+body:not(.login) #ntAccessPanel .nt-vault-discovery-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-bottom: 2px; }
+body:not(.login) #ntAccessPanel .nt-vault-discovery-summary { color: #c4d6ea; font-size: 12px; }
+body:not(.login) #ntAccessPanel .nt-vault-discovery-summary b { color: #fff; }
+body:not(.login) #ntAccessPanel .nt-vault-discovery-counts { display: flex; gap: 14px; font-size: 11.5px; color: #8fa3bd; }
+body:not(.login) #ntAccessPanel .nt-vault-discovery-counts b { color: #fff; font-size: 14px; }
+body:not(.login) #ntAccessPanel .nt-vault-discovery-counts .is-warn b { color: #ffd666; }
+body:not(.login) #ntAccessPanel .nt-vault-scan-errors { background: rgba(255, 107, 107, .08); border: 1px solid rgba(255, 107, 107, .3); border-radius: 9px; padding: 8px 12px; color: #ffc9c9; font-size: 11.5px; max-height: 90px; overflow: auto; }
+body:not(.login) #ntAccessPanel .nt-vault-action.is-discovery-scan { background: rgba(49, 211, 145, .12); color: #7de8bd; }
+body:not(.login) #ntAccessPanel .nt-vault-main { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+body:not(.login) #ntAccessPanel .nt-vault-toolbar { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+body:not(.login) #ntAccessPanel .nt-vault-search {
+    display: flex; align-items: center; gap: 8px; flex: 1 1 auto; max-width: 420px;
+    padding: 7px 10px; border: 1px solid rgba(112, 169, 220, .3); border-radius: 8px; background: rgba(1, 12, 24, .7); color: #8fa3bd;
+}
+body:not(.login) #ntAccessPanel .nt-vault-search input { flex: 1 1 auto; border: 0; outline: 0; background: transparent; color: #fff; font-size: 12.5px; }
+body:not(.login) #ntAccessPanel .nt-vault-count { color: #7f99b5; font-size: 11.5px; }
+body:not(.login) #ntAccessPanel .nt-vault-list { flex: 1 1 auto; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 4px; }
+body:not(.login) #ntAccessPanel .nt-vault-row {
+    display: flex; gap: 12px; align-items: center; justify-content: space-between;
+    background: #10203a; border: 1px solid rgba(103, 169, 230, .2); border-radius: 12px; padding: 12px 14px;
+}
+body:not(.login) #ntAccessPanel .nt-vault-row-main { min-width: 0; flex: 1 1 auto; }
+body:not(.login) #ntAccessPanel .nt-vault-row-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+body:not(.login) #ntAccessPanel .nt-vault-row-title strong { color: #fff; font-size: 14px; }
+body:not(.login) #ntAccessPanel .nt-vault-row-sub { margin-top: 5px; color: #c4d6ea; font-size: 12px; word-break: break-word; }
+body:not(.login) #ntAccessPanel .nt-vault-row-meta { margin-top: 4px; color: #7f99b5; font-size: 11px; }
+body:not(.login) #ntAccessPanel .nt-vault-row-actions { display: flex; gap: 6px; flex: 0 0 auto; flex-wrap: wrap; justify-content: flex-end; }
+body:not(.login) #ntAccessPanel .nt-vault-badge {
+    display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700; letter-spacing: .02em;
+    background: rgba(91, 169, 255, .12); border: 1px solid rgba(91, 169, 255, .3); color: #a9d2ff;
+}
+body:not(.login) #ntAccessPanel .nt-vault-badge.is-ok { background: rgba(49, 211, 145, .1); border-color: rgba(49, 211, 145, .3); color: #7de8bd; }
+body:not(.login) #ntAccessPanel .nt-vault-badge.is-stale { background: rgba(255, 193, 7, .12); border-color: rgba(255, 193, 7, .4); color: #ffd666; }
+body:not(.login) #ntAccessPanel .nt-vault-badge.is-bind { background: rgba(140, 120, 255, .14); border-color: rgba(140, 120, 255, .35); color: #cfc6ff; }
+body:not(.login) #ntAccessPanel .nt-vault-badge.is-unbound { background: rgba(143, 163, 189, .1); border-color: rgba(143, 163, 189, .3); color: #9fb3c8; }
+body:not(.login) #ntAccessPanel .nt-vault-empty { color: #91a9c2; font-size: 13px; padding: 26px 18px; text-align: center; line-height: 1.6; background: rgba(16, 32, 58, .5); border: 1px dashed rgba(103, 169, 230, .25); border-radius: 12px; }
+body:not(.login) #ntAccessPanel .nt-vault-error { color: #ffb3b3; }
+body:not(.login) #ntAccessPanel .nt-vault-side { display: flex; flex-direction: column; min-height: 0; min-width: 0; background: #10203a; border: 1px solid rgba(103, 169, 230, .2); border-radius: 12px; overflow: hidden; }
+body:not(.login) #ntAccessPanel .nt-vault-side-head { display: flex; align-items: center; gap: 8px; padding: 11px 14px; border-bottom: 1px solid rgba(103, 169, 230, .16); color: #cfe4ff; font-size: 12.5px; }
+body:not(.login) #ntAccessPanel .nt-vault-side-head span { margin-left: auto; color: #7f99b5; font-size: 11px; }
+body:not(.login) #ntAccessPanel .nt-vault-audit-wrap { overflow: auto; flex: 1 1 auto; }
+body:not(.login) #ntAccessPanel table.nt-vault-audit { width: 100%; border-collapse: collapse; font-size: 11px; }
+body:not(.login) #ntAccessPanel table.nt-vault-audit th { position: sticky; top: 0; background: #12233d; color: #8fa3bd; text-align: left; font-weight: 700; padding: 7px 8px; border-bottom: 1px solid rgba(103, 169, 230, .18); white-space: nowrap; }
+body:not(.login) #ntAccessPanel table.nt-vault-audit td { padding: 7px 8px; border-bottom: 1px solid rgba(103, 169, 230, .09); color: #c9dbee; vertical-align: top; }
+body:not(.login) #ntAccessPanel .nt-vault-audit-time { white-space: nowrap; color: #8fa3bd; }
+body:not(.login) #ntAccessPanel .nt-vault-audit-detail { color: #8fa3bd; max-width: 190px; word-break: break-word; }
+body:not(.login) #ntAccessPanel .nt-vault-audit-ip { display: block; color: #5f7b97; font-size: 10px; }
+body:not(.login) #ntAccessPanel .nt-vault-empty-cell { text-align: center; color: #8fa3bd; padding: 18px !important; }
+body:not(.login) #ntAccessPanel .nt-vault-action { display: inline-block; padding: 1px 6px; border-radius: 6px; font-weight: 700; font-size: 10px; text-transform: uppercase; letter-spacing: .02em; background: rgba(91, 169, 255, .14); color: #a9d2ff; }
+body:not(.login) #ntAccessPanel .nt-vault-action.is-use { background: rgba(49, 211, 145, .12); color: #7de8bd; }
+body:not(.login) #ntAccessPanel .nt-vault-action.is-reveal,
+body:not(.login) #ntAccessPanel .nt-vault-action.is-use-denied,
+body:not(.login) #ntAccessPanel .nt-vault-action.is-decrypt-fail { background: rgba(255, 107, 107, .14); color: #ffb3b3; }
+body:not(.login) #ntAccessPanel .nt-vault-action.is-create,
+body:not(.login) #ntAccessPanel .nt-vault-action.is-bind,
+body:not(.login) #ntAccessPanel .nt-vault-action.is-grant { background: rgba(140, 120, 255, .16); color: #cfc6ff; }
+body:not(.login) #ntAccessPanel .nt-vault-action.is-delete,
+body:not(.login) #ntAccessPanel .nt-vault-action.is-unbind { background: rgba(255, 193, 7, .12); color: #ffd666; }
+
+/* Vault editor dialog (inside MeshCentral's generic modal) */
+.nt-vault-editor .nt-vault-editor-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.nt-vault-editor .nt-vault-editor-note { color: #8fa3bd; font-size: 11px; margin: 6px 0 10px; line-height: 1.45; }
+.nt-vault-editor .nt-vault-editor-grants { margin-top: 12px; border-top: 1px solid rgba(103, 169, 230, .18); padding-top: 10px; }
+.nt-vault-editor .nt-vault-editor-label { font-weight: 700; font-size: 12.5px; color: #dcecff; margin-bottom: 4px; }
+.nt-vault-editor .nt-vault-grant-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.nt-vault-editor .nt-vault-grant-title { font-size: 11px; font-weight: 700; color: #8fa3bd; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 6px; }
+.nt-vault-editor .nt-vault-grant { display: flex; align-items: center; gap: 7px; font-size: 12.5px; padding: 3px 0; cursor: pointer; }
+.nt-vault-editor .nt-vault-grant em { color: #8fa3bd; font-style: normal; font-size: 10.5px; }
+.nt-vault-editor .nt-vault-editor-status { margin-top: 10px; font-size: 12px; color: #8af0c5; min-height: 16px; }
+.nt-vault-editor .nt-vault-editor-status.is-error { color: #ff9c9c; }
+.nt-vault-editor .nt-ssh-field { display: block; margin-bottom: 8px; font-size: 12px; }
+.nt-vault-editor .nt-ssh-field input, .nt-vault-editor .nt-ssh-field select, .nt-vault-editor .nt-ssh-field textarea { width: 100%; box-sizing: border-box; margin-top: 4px; }
+.nt-vault-reveal-grid .nt-ssh-field { display: block; margin-bottom: 8px; font-size: 12px; }
+.nt-vault-reveal-grid .nt-ssh-field input, .nt-vault-reveal-grid .nt-ssh-field textarea { width: 100%; box-sizing: border-box; margin-top: 4px; font-family: monospace; }
+
+@media (max-width: 1500px) {
+    body:not(.login) #ntAccessPanel .nt-vault-health { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 1200px) {
+    body:not(.login) #ntAccessPanel .nt-vault-grid { grid-template-columns: 1fr; overflow-y: auto; }
+    body:not(.login) #ntAccessPanel .nt-vault-body { overflow-y: auto; }
+    body:not(.login) #ntAccessPanel .nt-vault-list { overflow-y: visible; }
+}
+@media (max-width: 1100px) {
+    body:not(.login) #ntAccessPanel { left: 0; }
+    .nt-vault-editor .nt-vault-editor-grid, .nt-vault-editor .nt-vault-grant-grid { grid-template-columns: 1fr; }
+}
+
+.nt-vault-editor .nt-vault-editor-rule { margin-top: 12px; border-top: 1px solid rgba(103, 169, 230, .18); padding-top: 10px; }
+
+/* ============================================================
+   NTCD Phase 3: Just-in-Time Access panel + request dialogs.
+   ============================================================ */
+body:not(.login) #LeftMenuAccess.is-active { background: rgba(91, 169, 255, .16); }
+body:not(.login) #ntAccessPanel .nt-vault-body { overflow-y: auto; }
+body:not(.login) #ntAccessPanel .nt-vault-head-actions { margin-top: 2px; }
+body:not(.login) #ntAccessPanel .nt-access-block { flex: 0 1 auto; max-height: 46vh; margin-bottom: 4px; }
+body:not(.login) #ntAccessPanel .nt-vault-section-head { gap: 10px; }
+body:not(.login) #ntAccessPanel .nt-vault-section-head .nt-vault-btn { margin-left: 10px; }
+.nt-access-hint { color: #8fa3bd; font-size: 11px; }
+.nt-access-actions { margin-top: 6px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.nt-access-target { font-size: 15px; color: #fff; margin-bottom: 8px; }
+.nt-access-badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700; background: rgba(91, 169, 255, .14); border: 1px solid rgba(91, 169, 255, .35); color: #a9d2ff; }
+.nt-access-note { color: #8fa3bd; font-size: 11.5px; margin: 6px 0 10px; line-height: 1.45; }
+.nt-access-reason { background: rgba(1, 12, 24, .6); border: 1px solid rgba(103, 169, 230, .2); border-radius: 8px; padding: 8px 10px; font-size: 12px; color: #cfe4ff; margin: 8px 0; }
+.nt-access-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.nt-access-breakglass { margin-top: 12px; border: 1px dashed rgba(255, 107, 107, .45); border-radius: 10px; padding: 10px 12px; background: rgba(255, 107, 107, .05); }
+.nt-access-breakglass-title { color: #ffb3b3; font-weight: 700; font-size: 12.5px; margin-bottom: 4px; }
+.nt-access-policy-editor .nt-access-inline-num { display: inline-block; width: 90px; margin: 0 6px; }
+.nt-access-policy-editor .nt-vault-grant { margin: 7px 0; }
+body:not(.login) #ntAccessPanel .nt-vault-badge.is-warn { background: rgba(255, 193, 7, .12); border-color: rgba(255, 193, 7, .4); color: #ffd666; }
+@media (max-width: 1100px) { .nt-access-form-grid { grid-template-columns: 1fr; } }
+
+/* Non-admin users (operator view): hide every sidebar/top navigation item except
+   My Devices from the very first paint, before userinfo/JS classes apply.
+   Admin pages get body.nt-full-admin once userinfo is known. */
+body:not(.login):not(.nt-full-admin) #page_leftbar nav > :not(#LeftMenuMyDevices),
+body:not(.login):not(.nt-full-admin) #MainMenuSpan td:not(#MainMenuMyDevices),
+body:not(.login):not(.nt-full-admin) #LeftMenuMyAccount,
+body:not(.login):not(.nt-full-admin) #LeftMenuMyEvents,
+body:not(.login):not(.nt-full-admin) #LeftMenuMyFiles,
+body:not(.login):not(.nt-full-admin) #LeftMenuMyUsers,
+body:not(.login):not(.nt-full-admin) #LeftMenuMyServer,
+body:not(.login):not(.nt-full-admin) #LeftMenuRecordedEvents,
+body:not(.login):not(.nt-full-admin) #LeftMenuSessionPolicy,
+body:not(.login):not(.nt-full-admin) #LeftMenuLiveSessions,
+body:not(.login):not(.nt-full-admin) #LeftMenuVault,
+body:not(.login):not(.nt-full-admin) #LeftMenuAccess,
+body:not(.login):not(.nt-full-admin) #AddDevicesButton,
+body:not(.login):not(.nt-full-admin) #ntAddGroupButton,
+body:not(.login):not(.nt-full-admin) #ntEnforceCmdButton,
+body:not(.login):not(.nt-full-admin) #MainMenuMyAccount,
+body:not(.login):not(.nt-full-admin) #MainMenuMyEvents,
+body:not(.login):not(.nt-full-admin) #MainMenuMyFiles,
+body:not(.login):not(.nt-full-admin) #MainMenuMyUsers,
+body:not(.login):not(.nt-full-admin) #MainMenuMyServer { display: none !important; }
+
+/* While the account role / admin nav bindings are being resolved, hide the
+   sidebar and top tab strip so every navigation entry appears together. */
+body.nt-nav-loading #page_leftbar nav,
+body.nt-nav-loading #MainMenuSpan { visibility: hidden !important; }
+
+/* NTCD critical-device badge on device cards */
+.nt-critical-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: 7px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: #ffd6d6;
+    background: rgba(220, 38, 38, .22);
+    border: 1px solid rgba(248, 113, 113, .55);
+    vertical-align: middle;
+    white-space: nowrap;
+}
+
+/* My Users (Users Account) page: remove the leftover colored toolbar/tab band
+   and style the users table + headers to match the dark NT Central theme. */
+body:not(.login) #p4 .pTable,
+body:not(.login) #p4toolbarActions,
+body:not(.login) #p4toolbarActions.style14 {
+    background: transparent !important;
+    border-color: var(--nt-line) !important;
+    color: var(--nt-text) !important;
+    box-shadow: none !important;
+}
+body:not(.login) #p4 .pTable > tbody > tr > td { background: transparent !important; border-color: transparent !important; }
+body:not(.login) #p3users > table {
+    width: 100%;
+    color: var(--nt-text, #e7f0fb) !important;
+    background: var(--nt-surface, #172336) !important;
+    border: 1px solid var(--nt-line, #314b69) !important;
+    border-radius: 8px;
+    overflow: hidden;
+}
+body:not(.login) #p3users > table > tbody > tr > th {
+    color: var(--nt-text, #e7f0fb) !important;
+    background: var(--nt-surface-strong, #22344c) !important;
+    border-color: var(--nt-line, #314b69) !important;
+    padding: 9px 10px !important;
+    font-weight: 600;
+}
+body:not(.login) #p3users > table > tbody > tr > td {
+    color: var(--nt-text, #e7f0fb) !important;
+    background: transparent !important;
+    border-color: var(--nt-line, #314b69) !important;
+}
+body:not(.login) #p3users .userTableHeader {
+    color: var(--nt-text, #e7f0fb) !important;
+    background: #1b3554 !important;
+    border-bottom: 1px solid var(--nt-line, #314b69) !important;
+    font-weight: 600;
+}
+body:not(.login) #p3users > table > tbody > tr:hover > td { background: rgba(75, 156, 255, .08) !important; }
+body:not(.login) #p30html3 a { color: #8bc3ff !important; }
+body:not(.login) #p30html2 table { width: 100%; }
+
+/* Remove the leftover grey/secondary colour band behind the sub-menu tabs
+   (Users / Groups / Recordings, Events, Account, etc.) so only the active
+   tab highlight is shown. */
+body:not(.login) #MainSubMenuSpan,
+body:not(.login) #MeshSubMenuSpan,
+body:not(.login) #EventsSubMenuSpan,
+body:not(.login) #UserSubMenuSpan,
+body:not(.login) #UsersSubMenuSpan,
+body:not(.login) #MainSubMenu,
+body:not(.login) #MeshSubMenu,
+body:not(.login) #EventsSubMenu,
+body:not(.login) #UserSubMenu,
+body:not(.login) #UsersSubMenu,
+body:not(.login) #UserDummyMenu {
+    background: transparent !important;
+    color: var(--nt-muted, #9fb2ca) !important;
+    border-bottom: 1px solid var(--nt-line, #314b69) !important;
+}
+body:not(.login) #UsersSubMenu .topbar_td,
+body:not(.login) #EventsSubMenu .topbar_td,
+body:not(.login) #UserSubMenu .topbar_td {
+    border-bottom: 2px solid transparent !important;
+}
+
+/* Auditor role: read-only Session Audit + Live Sessions access only. */
+body:not(.login).nt-auditor #page_leftbar nav > :not(#LeftMenuRecordedEvents):not(#LeftMenuLiveSessions) { display: none !important; }
+body:not(.login).nt-auditor #page_leftbar nav > #LeftMenuRecordedEvents,
+body:not(.login).nt-auditor #page_leftbar nav > #LeftMenuLiveSessions { display: flex !important; }
+body:not(.login).nt-auditor #MainMenuSpan,
+body:not(.login).nt-auditor #AddDevicesButton,
+body:not(.login).nt-auditor #ntAddGroupButton,
+body:not(.login).nt-auditor #ntEnforceCmdButton { display: none !important; }
+
+/* ============================================================
+   Mandatory MFA enrollment section in New Account dialog
+   ============================================================ */
+.nt-mfa-enroll-box {
+    margin: 4px 0 10px;
+    padding: 12px 14px;
+    border: 1px solid rgba(91, 169, 255, .35);
+    border-radius: 10px;
+    background: rgba(11, 25, 43, .85);
+    color: #e7f0fb;
+}
+.nt-mfa-enroll-title {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    color: #9fc9ff;
+    margin-bottom: 10px;
+}
+.nt-mfa-enroll-title span { color: #ffb86b; font-weight: 600; text-transform: none; letter-spacing: 0; }
+.nt-mfa-enroll-body { display: flex; gap: 14px; align-items: flex-start; }
+.nt-mfa-qr {
+    width: 200px; height: 200px; min-width: 200px;
+    display: flex; align-items: center; justify-content: center;
+    background: #fff; border-radius: 8px; padding: 5px; overflow: hidden;
+}
+.nt-mfa-qr img { width: 190px !important; height: 190px !important; max-width: 190px !important; max-height: 190px !important; display: block !important; image-rendering: pixelated; }
+.nt-mfa-qr canvas { display: none !important; }
+.nt-mfa-loading { font-size: 11px; color: #6b7d95; text-align: center; padding: 6px; }
+.nt-mfa-enroll-info { flex: 1; min-width: 0; }
+.nt-mfa-enroll-help { font-size: 12px; color: #b8c9df; line-height: 1.45; margin-bottom: 8px; }
+.nt-mfa-secret-row { font-size: 11.5px; color: #b8c9df; margin-bottom: 8px; word-break: break-all; }
+.nt-mfa-secret-row code { color: #9fe3ff; font-size: 12px; letter-spacing: .04em; background: rgba(1, 12, 24, .6); padding: 2px 6px; border-radius: 5px; }
+.nt-mfa-code-input { max-width: 220px; letter-spacing: .25em; font-weight: 700; text-align: center; }
+.nt-mfa-enroll-status { font-size: 11px; color: #8fa3bd; margin-top: 6px; line-height: 1.35; }
+@media (max-width: 560px) { .nt-mfa-enroll-body { flex-direction: column; align-items: center; } .nt-mfa-enroll-info { width: 100%; } }
+/* Accounts without MFA: hide navigation and My Account tabs; only the
+   mandatory authenticator-app setup popup is visible. */
+body.nt-mfa-required #page_leftbar,
+body.nt-mfa-required #MainMenuSpan,
+body.nt-mfa-required #p2 { display: none !important; }
+body.nt-mfa-required #xxAddAgentModal .btn-close,
+body.nt-mfa-required #idx_dlgCancelButton { display: none !important; }
+
+/* Native Account Security -> Manage authenticator app: clean, larger QR layout. */
+.nt-mfa-native {
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+    color: #dbe8f7;
+    text-align: left;
+}
+.nt-mfa-native-info { flex: 1; min-width: 0; }
+.nt-mfa-native-lead { font-size: 12px; line-height: 1.45; color: #b8c9df; margin-bottom: 10px; }
+.nt-mfa-native-secret { font-size: 12px; color: #b8c9df; margin-bottom: 12px; line-height: 1.6; }
+.nt-mfa-native-secret code {
+    display: inline-block; margin-top: 4px; color: #9fe3ff; background: rgba(1, 12, 24, .6);
+    border: 1px solid rgba(91, 169, 255, .25); border-radius: 6px; padding: 5px 8px;
+    font-size: 12px; line-height: 1.6; letter-spacing: .06em; word-break: break-word;
+}
+.nt-mfa-native-token-label { font-size: 12px; color: #cfe0f5; font-weight: 600; margin-bottom: 5px; }
+.nt-mfa-native-token { max-width: 230px; letter-spacing: .25em; font-weight: 700; text-align: center; }
+.nt-mfa-native-qr {
+    flex: 0 0 auto; width: 210px; height: 210px; padding: 5px; background: #fff;
+    border-radius: 8px; display: flex; align-items: center; justify-content: center; overflow: hidden;
+}
+.nt-mfa-native-qr #qrcode {
+    width: 200px !important; height: 200px !important; min-width: 0 !important; min-height: 0 !important;
+    padding: 0 !important; background: transparent !important; border: 0 !important;
+    display: flex; align-items: center; justify-content: center; box-sizing: border-box !important;
+}
+.nt-mfa-native-qr #qrcode img {
+    width: 200px !important; height: 200px !important; max-width: 200px !important; max-height: 200px !important;
+    display: block !important; image-rendering: pixelated;
+}
+.nt-mfa-native-qr #qrcode canvas { display: none !important; }
+@media (max-width: 560px) {
+    .nt-mfa-native { flex-direction: column-reverse; align-items: center; }
+    .nt-mfa-native-info { width: 100%; }
+}
+
+/* Combined login: email + password + authenticator code on one screen. */
+body.login #ntLoginMfaRow td { padding-top: 8px; }
+body.login #ntLoginMfaToken { letter-spacing: .22em; text-align: center; font-weight: 700; }
+body.login #ntLoginMfaToken::placeholder { letter-spacing: normal; text-align: left; font-weight: 400; }
+
+.nt-mfa-next-login {
+    display: flex; gap: 8px; align-items: flex-start;
+    margin: 0 0 10px; font-size: 11.5px; line-height: 1.45; color: #cfe0f5; cursor: pointer;
+}
+.nt-mfa-next-login input { margin-top: 2px; flex: 0 0 auto; }
+.nt-mfa-next-login strong { color: #9fc9ff; }
+
+/* Wrap long dialog titles inside the modal header instead of overflowing. */
+body:not(.login) #xxAddAgentModal .modal-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+}
+body:not(.login) #xxAddAgentModal .modal-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    line-height: 1.35;
+    font-size: 17px;
+}
+body:not(.login) #xxAddAgentModal .btn-close {
+    flex: 0 0 auto;
+    position: static;
+    margin: 0;
+}
+
+/* JIT policy editor: show target clearly + danger spacing for Remove button. */
+.nt-access-policy-target {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    margin-bottom: 8px;
+    border: 1px solid rgba(91, 169, 255, .28);
+    border-radius: 8px;
+    background: rgba(11, 25, 43, .72);
+    color: #f2f7fc;
+    font-size: 13px;
+}
+.nt-access-policy-danger {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid rgba(255, 107, 107, .25);
+}
+
+/* Users > user detail: inline role selector (Administrator / User / Auditor). */
+.nt-role-select {
+    display: inline-block;
+    width: auto;
+    min-width: 165px;
+    max-width: 100%;
+    padding: 4px 30px 4px 10px;
+    font-size: 13px;
+    line-height: 1.4;
+    color: #f2f7fc;
+    background-color: rgba(11, 25, 43, .92);
+    border: 1px solid rgba(91, 169, 255, .38);
+    border-radius: 7px;
+}
+.nt-role-select:focus {
+    border-color: #5ba9ff;
+    box-shadow: 0 0 0 2px rgba(91, 169, 255, .22);
+}
+.nt-role-select:disabled {
+    opacity: .68;
+}
+.nt-role-select option {
+    color: #f2f7fc;
+    background: #0b192b;
+}
+.nt-role-status {
+    display: inline-block;
+    margin-left: 8px;
+    font-size: 12px;
+    color: #8fe3b0;
+    vertical-align: middle;
+}
+
+/* ============================================================
+   NTCD Settings side panel (full administrators only).
+   ============================================================ */
+body:not(.login):not(.nt-full-admin) #LeftMenuSettings { display: none !important; }
+body:not(.login) #LeftMenuSettings.is-active { background: rgba(91, 169, 255, .16); }
+body:not(.login) #ntSettingsPanel {
+    position: fixed;
+    top: 84px;
+    left: 174px;
+    right: 0;
+    bottom: 0;
+    z-index: 955;
+    background: #0a1626;
+    color: #e7f0fb;
+    font-family: Inter, "Segoe UI", Arial, sans-serif;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: -10px 0 40px rgba(0, 0, 0, .45);
+}
+body:not(.login) #ntSettingsPanel .nt-vault-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 18px;
+    padding: 20px 26px 14px;
+    border-bottom: 1px solid rgba(103, 169, 230, .18);
+    flex: 0 0 auto;
+}
+body:not(.login) #ntSettingsPanel .nt-vault-head-text { min-width: 0; }
+body:not(.login) #ntSettingsPanel .nt-vault-eyebrow { color: #78baff; font-size: 10px; font-weight: 800; letter-spacing: .14em; }
+body:not(.login) #ntSettingsPanel .nt-vault-head h2 { margin: 4px 0; color: #fff; font-size: 22px; }
+body:not(.login) #ntSettingsPanel .nt-vault-head p { margin: 0; color: #91a9c2; font-size: 12px; max-width: 760px; }
+body:not(.login) #ntSettingsPanel .nt-vault-head-right { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; flex: 0 0 auto; }
+body:not(.login) #ntSettingsPanel .nt-vault-head-actions { display: flex; gap: 8px; align-items: center; }
+body:not(.login) #ntSettingsPanel .nt-vault-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 12px;
+    border: 1px solid rgba(112, 169, 220, .35);
+    border-radius: 8px;
+    background: rgba(3, 14, 27, .5);
+    color: #dcecff;
+    font-size: 12px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+body:not(.login) #ntSettingsPanel .nt-vault-btn:hover { border-color: #5ba9ff; color: #fff; }
+body:not(.login) #ntSettingsPanel .nt-vault-btn.is-primary { background: #1677b9; border-color: #54b8ff; color: #fff; font-weight: 700; }
+body:not(.login) #ntSettingsPanel .nt-vault-btn.is-danger { border-color: rgba(255, 107, 107, .4); color: #ffb3b3; }
+body:not(.login) #ntSettingsPanel .nt-vault-btn.is-danger:hover { border-color: #ff6b6b; background: rgba(255, 107, 107, .12); color: #fff; }
+body:not(.login) #ntSettingsPanel .nt-vault-btn:disabled { opacity: .55; cursor: wait; }
+body:not(.login) #ntSettingsPanel .nt-vault-close { padding: 4px 10px; font-size: 18px; line-height: 1; }
+body:not(.login) #ntSettingsPanel .nt-vault-body {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 14px 26px 22px;
+    overflow: hidden;
+    min-height: 0;
+}
+body:not(.login) #ntSettingsPanel .nt-vault-tabs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+body:not(.login) #ntSettingsPanel .nt-vault-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 13px;
+    border-radius: 8px 8px 0 0;
+    border: 1px solid transparent;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: #91a9c2;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+}
+body:not(.login) #ntSettingsPanel .nt-vault-tab:hover { color: #fff; }
+body:not(.login) #ntSettingsPanel .nt-vault-tab.is-active { color: #fff; background: #10203a; border-color: rgba(103, 169, 230, .22); border-bottom-color: #5ba9ff; }
+body:not(.login) #ntSettingsPanel .nt-vault-notice { margin-left: auto; font-size: 11.5px; color: #cfe4ff; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body:not(.login) #ntSettingsPanel .nt-vault-notice.is-ok { color: #8af0c5; }
+body:not(.login) #ntSettingsPanel .nt-vault-notice.is-error { color: #ff9c9c; white-space: normal; }
+body:not(.login) #ntSettingsPanel .nt-vault-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: .02em;
+    background: rgba(91, 169, 255, .12);
+    border: 1px solid rgba(91, 169, 255, .3);
+    color: #a9d2ff;
+}
+body:not(.login) #ntSettingsPanel .nt-vault-badge.is-ok { background: rgba(49, 211, 145, .1); border-color: rgba(49, 211, 145, .3); color: #7de8bd; }
+body:not(.login) #ntSettingsPanel .nt-vault-badge.is-stale { background: rgba(255, 193, 7, .12); border-color: rgba(255, 193, 7, .4); color: #ffd666; }
+body:not(.login) #ntSettingsPanel .nt-vault-badge.is-unbound { background: rgba(143, 163, 189, .1); border-color: rgba(143, 163, 189, .3); color: #9fb3c8; }
+body:not(.login) #ntSettingsPanel .nt-vault-empty {
+    color: #91a9c2;
+    font-size: 13px;
+    padding: 26px 18px;
+    text-align: center;
+    line-height: 1.6;
+    background: rgba(16, 32, 58, .5);
+    border: 1px dashed rgba(103, 169, 230, .25);
+    border-radius: 12px;
+}
+body:not(.login) #ntSettingsPanel .nt-settings-tabs-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; flex: 0 0 auto; }
+body:not(.login) #ntSettingsPanel .nt-settings-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-right: 4px; }
+body:not(.login) #ntSettingsPanel .nt-settings-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+body:not(.login) #ntSettingsPanel .nt-settings-grid.is-single { grid-template-columns: minmax(0, 1fr); }
+body:not(.login) #ntSettingsPanel .nt-settings-card {
+    min-width: 0;
+    padding: 16px 18px;
+    background: #10203a;
+    border: 1px solid rgba(103, 169, 230, .2);
+    border-radius: 12px;
+}
+body:not(.login) #ntSettingsPanel .nt-settings-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; margin-bottom: 10px; }
+body:not(.login) #ntSettingsPanel .nt-settings-card-head > div { min-width: 0; }
+body:not(.login) #ntSettingsPanel .nt-settings-eyebrow { color: #78baff; font-size: 9.5px; font-weight: 800; letter-spacing: .12em; }
+body:not(.login) #ntSettingsPanel .nt-settings-card h3 { margin: 4px 0 4px; color: #fff; font-size: 16px; }
+body:not(.login) #ntSettingsPanel .nt-settings-card p { margin: 0; color: #91a9c2; font-size: 11.5px; line-height: 1.5; }
+body:not(.login) #ntSettingsPanel .nt-settings-kv { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; margin: 10px 0 14px; }
+body:not(.login) #ntSettingsPanel .nt-settings-kv > div { min-width: 0; padding: 8px 10px; border: 1px solid rgba(103, 169, 230, .14); border-radius: 8px; background: rgba(3, 14, 27, .35); }
+body:not(.login) #ntSettingsPanel .nt-settings-kv span { display: block; color: #8fa3bd; font-size: 10px; margin-bottom: 3px; }
+body:not(.login) #ntSettingsPanel .nt-settings-kv b { display: block; color: #e7f0fb; font-size: 12px; overflow-wrap: anywhere; }
+body:not(.login) #ntSettingsPanel .nt-settings-kv-edit { display: flex; align-items: center; gap: 6px; min-width: 0; }
+body:not(.login) #ntSettingsPanel .nt-settings-kv-edit b { flex: 1 1 auto; min-width: 0; }
+body:not(.login) #ntSettingsPanel .nt-settings-inline-input {
+    display: none;
+    box-sizing: border-box;
+    flex: 1 1 auto;
+    min-width: 0;
+    width: 100%;
+    padding: 6px 8px;
+    border: 1px solid rgba(112, 169, 220, .45);
+    border-radius: 7px;
+    background: rgba(1, 12, 24, .75);
+    color: #fff;
+    font-family: inherit;
+    font-size: 12px;
+}
+body:not(.login) #ntSettingsPanel .nt-settings-inline-input:focus { outline: none; border-color: #5ba9ff; box-shadow: 0 0 0 2px rgba(91, 169, 255, .18); }
+body:not(.login) #ntSettingsPanel .nt-settings-kv-item.is-editing b { display: none; }
+body:not(.login) #ntSettingsPanel .nt-settings-kv-item.is-editing .nt-settings-inline-input { display: block; }
+body:not(.login) #ntSettingsPanel .nt-settings-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 26px;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 1px solid rgba(112, 169, 220, .3);
+    border-radius: 7px;
+    background: rgba(91, 169, 255, .08);
+    color: #9fc7f5;
+    cursor: pointer;
+}
+body:not(.login) #ntSettingsPanel .nt-settings-icon-btn:hover { border-color: #5ba9ff; background: rgba(91, 169, 255, .16); color: #fff; }
+body:not(.login) #ntSettingsPanel .nt-settings-icon-btn.is-active { border-color: #5ba9ff; background: rgba(91, 169, 255, .22); color: #fff; }
+body:not(.login) #ntSettingsPanel .nt-settings-field-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+body:not(.login) #ntSettingsPanel .nt-settings-field-head > span { color: #b7cce3; }
+body:not(.login) #ntSettingsPanel .nt-settings-dns-list { display: flex; flex-direction: column; gap: 6px; }
+body:not(.login) #ntSettingsPanel .nt-settings-dns-row { display: flex; align-items: center; gap: 6px; }
+body:not(.login) #ntSettingsPanel .nt-settings-dns-row .nt-settings-dns-input { flex: 1 1 auto; min-width: 0; width: auto; }
+body:not(.login) #ntSettingsPanel .nt-settings-field { display: flex; flex-direction: column; gap: 5px; margin: 10px 0; color: #b7cce3; font-size: 12px; }
+body:not(.login) #ntSettingsPanel .nt-settings-field > span { color: #b7cce3; }
+body:not(.login) #ntSettingsPanel .nt-settings-field input,
+body:not(.login) #ntSettingsPanel .nt-settings-field select,
+body:not(.login) #ntSettingsPanel .nt-settings-field textarea {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 9px 10px;
+    border: 1px solid rgba(112, 169, 220, .35);
+    border-radius: 8px;
+    background: rgba(1, 12, 24, .7);
+    color: #fff;
+    font-family: inherit;
+    font-size: 12.5px;
+}
+body:not(.login) #ntSettingsPanel .nt-settings-field textarea { resize: vertical; min-height: 72px; line-height: 1.45; }
+body:not(.login) #ntSettingsPanel .nt-settings-field input:focus,
+body:not(.login) #ntSettingsPanel .nt-settings-field select:focus,
+body:not(.login) #ntSettingsPanel .nt-settings-field textarea:focus { outline: none; border-color: #5ba9ff; box-shadow: 0 0 0 2px rgba(91, 169, 255, .18); }
+body:not(.login) #ntSettingsPanel .nt-settings-field small { color: #7894b0; font-size: 10.5px; line-height: 1.45; }
+body:not(.login) #ntSettingsPanel .nt-settings-field small code { color: #a9d2ff; }
+body:not(.login) #ntSettingsPanel .nt-settings-hint { color: #7894b0; font-size: 10.5px; line-height: 1.45; margin: 4px 0 0; }
+body:not(.login) #ntSettingsPanel .nt-settings-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+body:not(.login) #ntSettingsPanel .nt-settings-switch { display: inline-flex; align-items: center; gap: 8px; color: #dbeafe; font-size: 12.5px; cursor: pointer; user-select: none; }
+body:not(.login) #ntSettingsPanel .nt-settings-switch input { width: 16px; height: 16px; accent-color: #5ba9ff; }
+body:not(.login) #ntSettingsPanel .nt-settings-banner,
+body:not(.login) #ntSettingsPanel .nt-settings-error-banner,
+body:not(.login) #ntSettingsPanel .nt-settings-info {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 10px 12px;
+    margin-bottom: 12px;
+    border-radius: 9px;
+    font-size: 11.5px;
+    line-height: 1.5;
+}
+body:not(.login) #ntSettingsPanel .nt-settings-banner.is-warn { background: rgba(255, 193, 7, .1); border: 1px solid rgba(255, 193, 7, .4); color: #ffe2a3; align-items: center; flex-wrap: wrap; }
+body:not(.login) #ntSettingsPanel .nt-settings-banner-actions { margin-left: auto; display: inline-flex; gap: 8px; flex-wrap: wrap; }
+body:not(.login) #ntSettingsPanel .nt-settings-error-banner { background: rgba(255, 107, 107, .1); border: 1px solid rgba(255, 107, 107, .35); color: #ffb3b3; }
+body:not(.login) #ntSettingsPanel .nt-settings-info { background: rgba(91, 169, 255, .08); border: 1px solid rgba(91, 169, 255, .2); color: #cfe4ff; margin: 12px 0 0; }
+body:not(.login) #ntSettingsPanel .nt-settings-info i,
+body:not(.login) #ntSettingsPanel .nt-settings-banner i,
+body:not(.login) #ntSettingsPanel .nt-settings-error-banner i { margin-top: 2px; flex: 0 0 auto; }
+body:not(.login) #ntSettingsPanel .nt-settings-retention-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+body:not(.login) #ntSettingsPanel .nt-settings-retention-grid .nt-settings-field { margin: 0; }
+body:not(.login) #ntSettingsPanel .nt-settings-lastrun { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-top: 16px; padding-top: 14px; border-top: 1px solid rgba(103, 169, 230, .16); }
+body:not(.login) #ntSettingsPanel .nt-settings-lastrun > div { min-width: 0; }
+body:not(.login) #ntSettingsPanel .nt-settings-lastrun span { display: block; color: #8fa3bd; font-size: 10px; margin-bottom: 3px; }
+body:not(.login) #ntSettingsPanel .nt-settings-lastrun b { color: #e7f0fb; font-size: 11.5px; overflow-wrap: anywhere; }
+body:not(.login) #ntSettingsPanel .nt-settings-preview { margin-top: 16px; padding: 13px 14px; border: 1px solid rgba(103, 169, 230, .22); border-radius: 10px; background: rgba(3, 14, 27, .35); }
+body:not(.login) #ntSettingsPanel .nt-settings-preview-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
+body:not(.login) #ntSettingsPanel .nt-settings-preview-head strong { font-size: 12.5px; color: #e7f0fb; }
+body:not(.login) #ntSettingsPanel .nt-settings-preview-head span { color: #8fa3bd; font-size: 10.5px; }
+body:not(.login) #ntSettingsPanel .nt-settings-preview-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+body:not(.login) #ntSettingsPanel .nt-settings-preview-grid > div { min-width: 0; padding: 9px 10px; border: 1px solid rgba(103, 169, 230, .14); border-radius: 8px; background: rgba(16, 32, 58, .65); }
+body:not(.login) #ntSettingsPanel .nt-settings-preview-grid > div.is-total { border-color: rgba(91, 169, 255, .4); }
+body:not(.login) #ntSettingsPanel .nt-settings-preview-grid span { display: block; color: #8fa3bd; font-size: 10px; margin-bottom: 3px; }
+body:not(.login) #ntSettingsPanel .nt-settings-preview-grid b { display: block; color: #fff; font-size: 17px; line-height: 1.1; margin-bottom: 2px; }
+body:not(.login) #ntSettingsPanel .nt-settings-preview-grid small { color: #8fa3bd; font-size: 10px; line-height: 1.35; display: block; }
+body:not(.login) #ntSettingsPanel .nt-settings-paths { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 14px; margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(103, 169, 230, .14); }
+body:not(.login) #ntSettingsPanel .nt-settings-paths > div { min-width: 0; }
+body:not(.login) #ntSettingsPanel .nt-settings-paths span { display: block; color: #7894b0; font-size: 10px; margin-bottom: 2px; }
+body:not(.login) #ntSettingsPanel .nt-settings-paths code { color: #9fc7f5; font-size: 10.5px; overflow-wrap: anywhere; }
+body:not(.login) #ntSettingsPanel .nt-settings-empty { display: flex; min-height: 170px; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 20px; border: 1px dashed rgba(103, 169, 230, .25); border-radius: 10px; background: rgba(3, 14, 27, .25); text-align: center; }
+body:not(.login) #ntSettingsPanel .nt-settings-empty i { color: #78baff; font-size: 22px; }
+body:not(.login) #ntSettingsPanel .nt-settings-empty strong { color: #eef5fd; font-size: 13px; }
+body:not(.login) #ntSettingsPanel .nt-settings-empty p { margin: 0; font-size: 11.5px; }
+body:not(.login) #ntSettingsPanel .nt-settings-table-wrap { overflow: auto; border: 1px solid rgba(103, 169, 230, .16); border-radius: 10px; background: rgba(3, 14, 27, .25); }
+body:not(.login) #ntSettingsPanel table.nt-vault-table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+body:not(.login) #ntSettingsPanel table.nt-vault-table th { background: #12233d; color: #8fa3bd; text-align: left; font-weight: 700; padding: 8px 9px; border-bottom: 1px solid rgba(103, 169, 230, .18); white-space: nowrap; }
+body:not(.login) #ntSettingsPanel table.nt-vault-table td { padding: 8px 9px; border-bottom: 1px solid rgba(103, 169, 230, .09); color: #c9dbee; vertical-align: top; }
+body:not(.login) #ntSettingsPanel table.nt-vault-table tr:last-child td { border-bottom: 0; }
+body:not(.login) #ntSettingsPanel table.nt-vault-table code { color: #a9d2ff; font-size: 10.5px; }
+body:not(.login) #ntSettingsPanel .nt-settings-row-actions { white-space: nowrap; }
+body:not(.login) #ntSettingsPanel .nt-settings-row-actions .nt-vault-btn { padding: 5px 8px; font-size: 11px; }
+body:not(.login) #ntSettingsPanel .nt-settings-cats { max-width: 180px; color: #9fb3c8; font-size: 10.5px; line-height: 1.4; }
+body:not(.login) #ntSettingsPanel .nt-settings-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
+body:not(.login) #ntSettingsPanel .nt-settings-cats-block { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(103, 169, 230, .16); }
+body:not(.login) #ntSettingsPanel .nt-settings-cats-title { color: #b7cce3; font-size: 12px; margin-bottom: 4px; }
+body:not(.login) #ntSettingsPanel .nt-settings-cat-row { display: flex; align-items: flex-start; gap: 8px; padding: 5px 0; cursor: pointer; color: #cfe4ff; font-size: 12px; }
+body:not(.login) #ntSettingsPanel .nt-settings-cat-row input { margin-top: 2px; accent-color: #5ba9ff; }
+body:not(.login) #ntSettingsPanel .nt-settings-cat-row span { display: flex; flex-direction: column; gap: 2px; }
+body:not(.login) #ntSettingsPanel .nt-settings-cat-row strong { color: #e7f0fb; font-size: 12px; font-weight: 600; }
+body:not(.login) #ntSettingsPanel .nt-settings-cat-row small { color: #8fa3bd; font-size: 10.5px; line-height: 1.4; }
+@media (max-width: 1500px) {
+    body:not(.login) #ntSettingsPanel .nt-settings-grid { grid-template-columns: minmax(0, 1fr); }
+    body:not(.login) #ntSettingsPanel .nt-settings-retention-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 1100px) {
+    body:not(.login) #ntSettingsPanel { left: 0; }
+    body:not(.login) #ntSettingsPanel .nt-settings-retention-grid,
+    body:not(.login) #ntSettingsPanel .nt-settings-form-grid,
+    body:not(.login) #ntSettingsPanel .nt-settings-preview-grid,
+    body:not(.login) #ntSettingsPanel .nt-settings-lastrun,
+    body:not(.login) #ntSettingsPanel .nt-settings-paths { grid-template-columns: minmax(0, 1fr); }
+}

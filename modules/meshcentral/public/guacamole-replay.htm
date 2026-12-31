@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="robots" content="noindex,nofollow">
+<title>Desktop Replay</title>
+<style>
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #000; overflow: hidden; }
+    #app { display: flex; flex-direction: column; width: 100vw; height: 100vh; }
+    /* Scrollable replay surface: recorded desktops can be larger than the
+       window and must remain scrollable inside the Session Audit iframe. */
+    #displayWrap {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow: auto;
+        background: #000;
+    }
+    #display {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 100%;
+        min-height: 100%;
+        background: #000;
+    }
+    #controls {
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 12px;
+        background: #10141c;
+        border-top: 1px solid #26303f;
+        color: #dfe7f2;
+        font-family: sans-serif;
+        font-size: 13px;
+    }
+    #controls button, #controls select {
+        background: #1b2536;
+        color: #dfe7f2;
+        border: 1px solid #33415a;
+        border-radius: 6px;
+        padding: 6px 10px;
+        cursor: pointer;
+        font-size: 13px;
+    }
+    #controls button:hover { background: #243248; }
+    #controls input[type=range] { flex: 1 1 auto; cursor: pointer; }
+    #timeLabel { font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 110px; text-align: center; }
+    #status {
+        position: fixed;
+        top: 0; left: 0; right: 0;
+        padding: 10px 16px;
+        color: #fff;
+        background: rgba(0,0,0,0.78);
+        font-family: sans-serif;
+        font-size: 13px;
+        display: none;
+        z-index: 10;
+    }
+</style>
+</head>
+<body>
+<div id="app">
+    <div id="displayWrap"><div id="display"></div></div>
+    <div id="controls">
+        <button type="button" id="btnPlay" title="Play / Pause">&#9654; Play</button>
+        <button type="button" id="btnBack" title="Back 10 seconds">&#8722;10s</button>
+        <button type="button" id="btnFwd" title="Forward 10 seconds">+10s</button>
+        <button type="button" id="btnRestart" title="Restart from the beginning">&#8634; Restart</button>
+        <input type="range" id="seek" min="0" max="0" step="1" value="0" title="Seek">
+        <span id="timeLabel">00:00 / 00:00</span>
+        <select id="speed" title="Playback speed">
+            <option value="0.25">1/4&times;</option>
+            <option value="0.5">1/2&times;</option>
+            <option value="1" selected>1&times;</option>
+            <option value="2">2&times;</option>
+            <option value="4">4&times;</option>
+            <option value="8">8&times;</option>
+        </select>
+    </div>
+</div>
+<div id="status"></div>
+<script src="scripts/guacamole-common-js/all.min.js"></script>
+<script>
+(function () {
+    var statusEl = document.getElementById('status');
+    var displayEl = document.getElementById('display');
+    var wrapEl = document.getElementById('displayWrap');
+    var btnPlay = document.getElementById('btnPlay');
+    var btnBack = document.getElementById('btnBack');
+    var btnFwd = document.getElementById('btnFwd');
+    var btnRestart = document.getElementById('btnRestart');
+    var seekEl = document.getElementById('seek');
+    var timeLabel = document.getElementById('timeLabel');
+    var speedEl = document.getElementById('speed');
+
+    function showStatus(msg) { statusEl.textContent = msg; statusEl.style.display = 'block'; }
+    function hideStatus() { statusEl.style.display = 'none'; }
+
+    function parseUriArgs() {
+        var r = {};
+        var q = window.location.search.substring(1);
+        if (q) {
+            q.split('&').forEach(function (kv) {
+                var i = kv.indexOf('=');
+                if (i >= 0) {
+                    try { r[decodeURIComponent(kv.substring(0, i))] = decodeURIComponent(kv.substring(i + 1)); } catch (e) { }
+                }
+            });
+        }
+        return r;
+    }
+
+    // Path prefix for this page ('' for the default domain, '/domain/' otherwise).
+    function domainPath() {
+        var p = window.location.pathname;
+        var i = p.lastIndexOf('/');
+        return p.substring(0, i + 1);
+    }
+
+    var urlargs = parseUriArgs();
+    var file = urlargs.file || '';
+
+    if (!file) { showStatus('Missing recording file.'); return; }
+
+    // ---- Playback state (mirrors the server schedule) ----
+    var tunnel = null, client = null, display = null;
+    var duration = 0;          // seconds, from ntmeta
+    var seekBase = 0;          // seconds the current connection started at
+    var speed = parseFloat(urlargs.speed);
+    if (!isFinite(speed) || speed <= 0) speed = 1;
+    speedEl.value = String(speed);
+    var playing = false;       // playback active on the current connection
+    var startedAt = 0;         // wall clock when the current connection (re)started
+    var finished = false;
+    var PLAY_HTML = '&#9654; Play';
+    var PAUSE_HTML = '&#10074;&#10074; Pause';
+
+    function fmt(seconds) {
+        var s = Math.max(0, Math.floor(seconds));
+        var m = Math.floor(s / 60), h = Math.floor(m / 60);
+        var mm = String(m % 60).padStart(2, '0'), ss = String(s % 60).padStart(2, '0');
+        return (h ? String(h) + ':' : '') + mm + ':' + ss;
+    }
+
+    function currentSeconds() {
+        if (!playing) return seekBase;
+        return seekBase + ((Date.now() - startedAt) / 1000) * speed;
+    }
+
+    function updateLabel() {
+        var cur = Math.min(playing ? currentSeconds() : (parseFloat(seekEl.value) || 0), duration || Infinity);
+        if (document.activeElement !== seekEl) { seekEl.value = String(Math.floor(Math.max(0, cur))); }
+        timeLabel.textContent = fmt(cur) + ' / ' + fmt(duration);
+        if (playing && !paused && (duration > 0) && (cur >= duration)) {
+            playing = false;
+            finished = true;
+            seekEl.value = seekEl.max;
+            setPlayButton(PLAY_HTML);
+            showStatus('Replay complete.');
+        }
+    }
+    setInterval(updateLabel, 250);
+
+    function setPlayButton(html) { btnPlay.innerHTML = html; }
+
+    function sendControl(obj) {
+        try {
+            if ((tunnel != null) && tunnel.isConnected()) { tunnel.sendMessage('ntctl', JSON.stringify(obj)); }
+        } catch (e) { }
+    }
+
+    // ---- Connection lifecycle ----
+    // Seeking creates a fresh connection: the server burst-delivers every
+    // recorded instruction before the seek point (unpaced) so the display is
+    // reconstructed, then playback continues with normal pacing.
+    function startPlayback(atSeconds) {
+        if (tunnel != null) { try { client.disconnect(); } catch (e) { } try { tunnel.disconnect(); } catch (e) { } }
+        tunnel = null; client = null; display = null;
+        while (displayEl.firstChild) displayEl.removeChild(displayEl.firstChild);
+
+        finished = false;
+        paused = false;
+        hideStatus();
+        showStatus('Loading recording...');
+
+        var wsProto = (window.location.protocol === 'https:') ? 'wss://' : 'ws://';
+        var wsUrl = wsProto + window.location.host + domainPath() + 'guacdreplay.ashx';
+        tunnel = new Guacamole.WebSocketTunnel(wsUrl);
+        // Long receive timeout: while paused the server sends only keepalives.
+        tunnel.receiveTimeout = 86400000;
+        tunnel.unstableThreshold = 86400000;
+        client = new Guacamole.Client(tunnel);
+        display = client.getDisplay();
+        displayEl.appendChild(display.getElement());
+
+        // Scale the recorded desktop to fit the window (read-only, no remote resize).
+        function scaleDisplay() {
+            var w = wrapEl.clientWidth, h = wrapEl.clientHeight;
+            var dw = display.getWidth(), dh = display.getHeight();
+            if (dw && dh) { display.scale(Math.min(w / dw, h / dh, 1)); }
+        }
+        display.onresize = function () { scaleDisplay(); };
+        window.onresize = scaleDisplay;
+
+        // Wrap the client's tunnel handlers so we can add ours without
+        // breaking the client's internal state machine.
+        var clientOnInstruction = tunnel.oninstruction;
+        tunnel.oninstruction = function (op, args) {
+            if (op === 'ntmeta') {
+                var d = parseFloat(args && args[0]);
+                if (isFinite(d) && (d > 0)) {
+                    duration = d;
+                    seekEl.max = String(Math.floor(d));
+                }
+                hideStatus();
+                return;
+            }
+            clientOnInstruction(op, args);
+        };
+        var clientOnStateChange = tunnel.onstatechange;
+        tunnel.onstatechange = function (state) {
+            console.log('[tunnel state]', state);
+            if (state === Guacamole.Tunnel.State.CLOSED) {
+                if (!finished && !paused) { playing = false; setPlayButton(PLAY_HTML); }
+            }
+            if (clientOnStateChange) clientOnStateChange(state);
+        };
+
+        client.onstatechange = function (state) {
+            if (state === Guacamole.Client.State.CONNECTED) {
+                hideStatus();
+                playing = true;
+                    startedAt = Date.now();
+                    seekBase = atSeconds || 0;
+                    setPlayButton(PAUSE_HTML);
+            } else if (state === Guacamole.Client.State.DISCONNECTED) {
+                playing = false;
+                setPlayButton(PLAY_HTML);
+                if (finished) { showStatus('Replay complete.'); }
+            }
+        };
+        client.onerror = function (error) {
+            console.log('[replay error]', JSON.stringify(error));
+            showStatus('Replay error: ' + (error && error.message ? error.message : 'unknown'));
+        };
+        var origOnErr = tunnel.onerror;
+        tunnel.onerror = function (status) {
+            console.log('[tunnel error]', status);
+            if (origOnErr) origOnErr(status);
+        };
+
+        seekBase = Math.max(0, atSeconds || 0);
+        client.connect('file=' + encodeURIComponent(file) + '&speed=' + speed + (seekBase > 0 ? '&seek=' + seekBase : ''));
+        updateLabel();
+    }
+
+    // ---- Controls ----
+    // Pause: disconnect the WebSocket (display freezes on last frame).
+    // Play: reconnect from the remembered position (like a seek to current pos).
+    var pausePosition = 0;
+    var paused = false;
+    btnPlay.addEventListener('click', function () {
+        if (finished) {
+            // Ended: restart from the beginning.
+            paused = false;
+            startPlayback(0);
+            return;
+        }
+        if (playing) {
+            // PAUSE: freeze the display. Ask the server to stop the clock when
+            // the connection is still open (instant resume); otherwise the
+            // stream already ended and only the UI needs to stop.
+            pausePosition = currentSeconds();
+            playing = false;
+            paused = true;
+            seekBase = pausePosition;
+            seekEl.value = String(Math.floor(pausePosition));
+            sendControl({ op: 'pause' });
+            setPlayButton(PLAY_HTML);
+            updateLabel();
+            return;
+        }
+        if (paused) {
+            // RESUME: continue the same connection if it is still open,
+            // otherwise reconnect from the paused position.
+            if ((tunnel != null) && tunnel.isConnected()) {
+                paused = false;
+                playing = true;
+                startedAt = Date.now();
+                seekBase = pausePosition;
+                sendControl({ op: 'resume' });
+                setPlayButton(PAUSE_HTML);
+            } else {
+                paused = false;
+                startPlayback(pausePosition);
+            }
+            return;
+        }
+        // Idle (nothing streamed yet): start from the slider position.
+        startPlayback(parseFloat(seekEl.value) || 0);
+    });
+
+    function seekTo(seconds) {
+        var d = duration || 0;
+        var target = Math.max(0, Math.min(seconds, d));
+        seekEl.value = String(Math.floor(target));
+        startPlayback(target);
+    }
+    btnBack.addEventListener('click', function () { seekTo(currentSeconds() - 10); });
+    btnFwd.addEventListener('click', function () { seekTo(currentSeconds() + 10); });
+    btnRestart.addEventListener('click', function () { seekTo(0); });
+
+    // Live label while dragging; commit the seek on release/change.
+    seekEl.addEventListener('input', function () {
+        timeLabel.textContent = fmt(parseFloat(seekEl.value) || 0) + ' / ' + fmt(duration);
+        if (playing) {
+            sendControl({ op: 'pause' });
+            playing = false;
+            paused = false;
+            setPlayButton(PLAY_HTML);
+        }
+    });
+    seekEl.addEventListener('change', function () { seekTo(parseFloat(seekEl.value) || 0); });
+
+    speedEl.addEventListener('change', function () {
+        var v = parseFloat(speedEl.value) || 1;
+        speed = v;
+        if ((tunnel != null) && tunnel.isConnected() && playing) {
+            seekBase = currentSeconds();
+            startedAt = Date.now();
+            sendControl({ op: 'speed', v: v });
+        }
+    });
+
+    startPlayback(parseFloat(urlargs.seek) || 0);
+})();
+</script>
+</body>
+</html>

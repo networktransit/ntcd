@@ -1,0 +1,10 @@
+.DS_Store
+*.log
+*.tar.gz
+*.enc
+.env
+.env.*
+__pycache__/
+*.pyc
+node_modules/
+backups/
