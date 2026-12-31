@@ -5433,8 +5433,9 @@
     function install() {
         installGotoOverride();
         if (!isFullAdmin()) {
-            // No device details for regular users: they connect from the dashboard.
-            if ((typeof window.xxcurrentView === 'number') && (window.xxcurrentView >= 10) && (window.xxcurrentView < 20) && (typeof window.go === 'function')) {
+            // MeshAgent connections use the native desktop workspace (11).
+            // Keep device administration and other detail panels out of the viewer UI.
+            if ((typeof window.xxcurrentView === 'number') && (window.xxcurrentView >= 10) && (window.xxcurrentView < 20) && window.xxcurrentView !== 11 && (typeof window.go === 'function')) {
                 try { window.go(1); } catch (e) { }
             }
             return;
