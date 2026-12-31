@@ -4533,3 +4533,56 @@ body.nt-operator-view:not(.login) #ntDeviceDashboard .nt-device-platform { color
 body.nt-operator-view:not(.login) #ntDeviceDashboard .nt-device-connect { background: var(--connect-action-bg); color: var(--connect-action); border-color: var(--connect-action); }
 body.nt-operator-view:not(.login) #ntDeviceDashboard .nt-device-empty { color: var(--connect-muted); border-color: var(--connect-line); }
 body.nt-operator-view #ntConnectAppearance:focus-visible { outline: 3px solid #9bb1f2; outline-offset: 2px; }
+
+/* User dialogs use the same appearance as their workspace, including JIT. */
+body.nt-operator-view:not(.login) .modal-content {
+    color: var(--connect-ink) !important;
+    background: var(--connect-surface) !important;
+    border: 1px solid var(--connect-line) !important;
+    box-shadow: 0 16px 45px rgba(20, 28, 42, .22) !important;
+}
+body.nt-operator-view:not(.login) .modal-header,
+body.nt-operator-view:not(.login) #xxAddAgentModal .modal-header,
+body.nt-operator-view:not(.login) .modal-footer {
+    color: var(--connect-ink) !important;
+    background: var(--connect-surface) !important;
+    border-color: var(--connect-line) !important;
+}
+body.nt-operator-view:not(.login) .modal-title,
+body.nt-operator-view:not(.login) .modal-body,
+body.nt-operator-view:not(.login) .modal-body label,
+body.nt-operator-view:not(.login) .modal-body strong,
+body.nt-operator-view:not(.login) .modal-body b { color: var(--connect-ink) !important; }
+body.nt-operator-view:not(.login) .modal-body .nt-access-note,
+body.nt-operator-view:not(.login) .modal-body .nt-ssh-intro,
+body.nt-operator-view:not(.login) .modal-body small { color: var(--connect-muted) !important; }
+body.nt-operator-view:not(.login) .modal-body input:not([type=checkbox]),
+body.nt-operator-view:not(.login) .modal-body select,
+body.nt-operator-view:not(.login) .modal-body textarea {
+    color: var(--connect-ink) !important;
+    background: var(--connect-raised) !important;
+    border: 1px solid var(--connect-line) !important;
+    border-radius: 7px;
+}
+body.nt-operator-view:not(.login) .modal-body select { padding-right: 2.5rem !important; }
+body.nt-operator-view:not(.login) .modal-footer .btn,
+body.nt-operator-view:not(.login) .modal-body .nt-vault-btn {
+    color: var(--connect-ink) !important;
+    background: var(--connect-raised) !important;
+    border: 1px solid var(--connect-line) !important;
+    min-height: 40px;
+}
+body.nt-operator-view:not(.login) .modal-footer .btn-primary {
+    color: var(--connect-action) !important;
+    background: var(--connect-action-bg) !important;
+    border-color: var(--connect-action) !important;
+}
+body.nt-operator-view:not(.login) .modal .btn-close { filter: none !important; opacity: .8; }
+body.nt-operator-view.nt-connect-dark:not(.login) .modal .btn-close { filter: invert(1) !important; }
+body.nt-operator-view:not(.login) .modal :focus-visible { outline: 3px solid #829de8 !important; outline-offset: 2px; }
+@media (max-width: 680px) {
+    body.nt-operator-view:not(.login) .modal-dialog { margin: 12px; max-width: calc(100% - 24px); }
+    body.nt-operator-view:not(.login) .modal-content { max-height: calc(100dvh - 24px); }
+    body.nt-operator-view:not(.login) .modal-body { overflow-y: auto; }
+    body.nt-operator-view:not(.login) #masthead .masthead-left::before { min-width: 122px; font-size: 11px; }
+}
