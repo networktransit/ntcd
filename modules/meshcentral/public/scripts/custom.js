@@ -5433,9 +5433,9 @@
     function install() {
         installGotoOverride();
         if (!isFullAdmin()) {
-            // MeshAgent connections use the native desktop workspace (11).
+            // MeshAgent connections use the native desktop, terminal, and files workspaces.
             // Keep device administration and other detail panels out of the viewer UI.
-            if ((typeof window.xxcurrentView === 'number') && (window.xxcurrentView >= 10) && (window.xxcurrentView < 20) && window.xxcurrentView !== 11 && (typeof window.go === 'function')) {
+            if ((typeof window.xxcurrentView === 'number') && (window.xxcurrentView >= 10) && (window.xxcurrentView < 20) && [11, 12, 13].indexOf(window.xxcurrentView) === -1 && (typeof window.go === 'function')) {
                 try { window.go(1); } catch (e) { }
             }
             return;

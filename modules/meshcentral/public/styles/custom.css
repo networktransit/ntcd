@@ -4750,3 +4750,18 @@ body.nt-operator-view.nt-connect-dark:not(.login) #xdevices #devs[cmenu="devsCon
     background: #3a3735 !important;
     color: var(--connect-ink) !important;
 }
+
+/* Viewer agent session workspaces use Connect surfaces rather than legacy blue. */
+body.nt-operator-view:not(.login) #MainDev,
+body.nt-operator-view:not(.login) #MainDevEvents { display: none !important; }
+body.nt-operator-view:not(.login) #p11,
+body.nt-operator-view:not(.login) #p12,
+body.nt-operator-view:not(.login) #p13,
+body.nt-operator-view:not(.login) #p11title,
+body.nt-operator-view:not(.login) #p12title,
+body.nt-operator-view:not(.login) #deskarea1,
+body.nt-operator-view:not(.login) #deskarea4 {
+    background: var(--connect-surface) !important;
+    color: var(--connect-ink) !important;
+    border-color: var(--connect-line) !important;
+}
