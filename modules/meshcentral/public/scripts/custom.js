@@ -4233,6 +4233,29 @@
         if (!document.body || document.body.classList.contains('login')) return;
         var addBtn = document.getElementById('AddDevicesButton');
         if (addBtn) addBtn.title = 'Add a device or web application';
+        if (isAdminUser() && addBtn && !document.getElementById('ntAgentInstallerButton')) {
+            var agentButton = document.createElement('button');
+            agentButton.type = 'button';
+            agentButton.id = 'ntAgentInstallerButton';
+            agentButton.className = 'btn btn-secondary btn-sm ms-1';
+            agentButton.textContent = 'Agent Devices';
+            agentButton.addEventListener('click', function () {
+                var groups = Object.keys(window.meshes || {}).map(function (id) { return window.meshes[id]; }).filter(function (mesh) { return mesh && mesh.mtype === 2; });
+                if (!groups.length) {
+                    if (typeof window.account_createMesh === 'function') window.account_createMesh();
+                    return;
+                }
+                var options = groups.map(function (mesh) { return '<option value="' + escapeHtml(mesh._id) + '">' + escapeHtml(mesh.name || 'Agent Device Group') + '</option>'; }).join('');
+                window.setModalContent('xxAddAgent', 'Agent Devices', '<p>Select a device group to download its endpoint installer.</p><label class="nt-ssh-field">Device Group<select id="ntAgentInstallGroup" class="form-select">' + options + '</select></label>');
+                window.showModal('xxAddAgentModal', 'idx_dlgOkButton', function () {
+                    var select = document.getElementById('ntAgentInstallGroup');
+                    var id = select && select.value;
+                    if (!id || typeof window.addAgentToMesh !== 'function') return false;
+                    window.setTimeout(function () { window.addAgentToMesh(id); }, 400);
+                });
+            });
+            addBtn.insertAdjacentElement('afterend', agentButton);
+        }
         if (typeof window.showAddDevicesDialog === 'function' && window.showAddDevicesDialog !== ntShowAddDevicesDialog) {
             window.showAddDevicesDialog = ntShowAddDevicesDialog;
         } else if (typeof window.showAddDevicesDialog !== 'function') {
