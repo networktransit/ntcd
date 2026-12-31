@@ -4586,3 +4586,23 @@ body.nt-operator-view:not(.login) .modal :focus-visible { outline: 3px solid #82
     body.nt-operator-view:not(.login) .modal-body { overflow-y: auto; }
     body.nt-operator-view:not(.login) #masthead .masthead-left::before { min-width: 122px; font-size: 11px; }
 }
+
+/* Match the existing list selector to a compact resource-card layout. */
+body.nt-operator-view #ntDeviceDashboard.nt-device-list-view .nt-device-cards { grid-template-columns: minmax(0, 1fr); }
+body.nt-operator-view #ntDeviceDashboard.nt-device-list-view .nt-device-card {
+    min-height: 76px; flex-direction: row; align-items: center; gap: 16px;
+}
+body.nt-operator-view #ntDeviceDashboard.nt-device-list-view .nt-device-card-top { flex: 1 1 auto; min-width: 0; }
+body.nt-operator-view #ntDeviceDashboard.nt-device-list-view .nt-device-card-meta { flex: 0 0 220px; }
+body.nt-operator-view:not(.login) .modal-body input[type=checkbox] {
+    background-color: var(--connect-surface) !important;
+    border-color: var(--connect-muted) !important;
+}
+body.nt-operator-view:not(.login) .modal-body input[type=checkbox]:checked {
+    background-color: #3657b3 !important;
+    border-color: #3657b3 !important;
+}
+@media (max-width: 680px) {
+    body.nt-operator-view #ntDeviceDashboard.nt-device-list-view .nt-device-card { flex-wrap: wrap; }
+    body.nt-operator-view #ntDeviceDashboard.nt-device-list-view .nt-device-card-meta { flex: 1 1 100%; }
+}

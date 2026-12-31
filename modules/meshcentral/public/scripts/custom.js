@@ -3614,7 +3614,14 @@
         });
     }
 
+    function syncDeviceCardLayout() {
+        var root = document.getElementById('ntDeviceDashboard');
+        var view = document.getElementById('viewselect');
+        if (root && view) root.classList.toggle('nt-device-list-view', String(view.value) === '2');
+    }
+
     function refresh() {
+        syncDeviceCardLayout();
         var list = allNodes();
         var visible = filteredNodes(list).filter(function (node) {
             return (deviceGroupTab === 'all') || (deviceGroupKey(node) === deviceGroupTab);
@@ -4234,6 +4241,13 @@
         }
         refresh();
         if (!refreshTimer) refreshTimer = window.setInterval(refresh, 1500);
+        ['devViewButton1', 'devViewButton2', 'devViewButton3', 'devViewButton5'].forEach(function (id) {
+            var button = document.getElementById(id);
+            if (button && !button.__ntCardLayoutListener) {
+                button.__ntCardLayoutListener = true;
+                button.addEventListener('click', function () { window.setTimeout(syncDeviceCardLayout, 0); });
+            }
+        });
         ['SearchInput', 'DevFilterSelect'].forEach(function (id) {
             var control = document.getElementById(id);
             if (control && !control.__ntDeviceFilterListener) {
