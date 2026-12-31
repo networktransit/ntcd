@@ -16,12 +16,17 @@ done
 [[ "$base" =~ ^[0-9a-f]{40}$ ]] || { printf 'A full baseline commit is required.\n' >&2; exit 1; }
 git -C "$repo_dir" merge-base --is-ancestor "$base" HEAD || { printf 'Baseline is not an ancestor.\n' >&2; exit 1; }
 command -v node >/dev/null && command -v git >/dev/null || exit 1
-files=(meshuser.js meshrelay.js webserver.js)
+files=(meshuser.js meshrelay.js webserver.js meshdesktopmultiplex.js)
 tmp_dir=$(mktemp -d)
 trap 'rm -rf "$tmp_dir"' EXIT
 for file in "${files[@]}"; do
     [[ -f "$mesh_dir/$file" && ! -L "$mesh_dir/$file" ]] || { printf 'Missing or symlinked server file: %s\n' "$file" >&2; exit 1; }
-    git -C "$repo_dir" show "$base:modules/meshcentral/$file" > "$tmp_dir/$file.base"
+    if [[ "$file" == meshdesktopmultiplex.js ]]; then
+        cp "$repo_dir/scripts/baselines/meshdesktopmultiplex-1.2.1.js" "$tmp_dir/$file.base"
+        [[ "$(sha256sum "$tmp_dir/$file.base" | cut -d' ' -f1)" == d5ffcf66396c10299b4c35949027c8e7c1627d8ed4b1c4c51cd2415d8ee2ef14 ]] || { printf 'Invalid multiplex baseline.\n' >&2; exit 1; }
+    else
+        git -C "$repo_dir" show "$base:modules/meshcentral/$file" > "$tmp_dir/$file.base"
+    fi
     cp "$mesh_dir/$file" "$tmp_dir/$file.installed"
     if ! git merge-file -p "$tmp_dir/$file.installed" "$tmp_dir/$file.base" "$repo_dir/modules/meshcentral/$file" > "$tmp_dir/$file.merged"; then
         printf 'Conflicting local changes in %s. No files changed.\n' "$file" >&2; exit 1

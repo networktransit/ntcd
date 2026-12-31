@@ -1082,14 +1082,6 @@ module.exports.CreateMeshUser = function (parent, db, ws, req, args, domain, use
                                 if (command.responseid != null) { try { ws.send(JSON.stringify({ action: 'msg', result: 'Access requires an approved grant', tag: command.tag, responseid: command.responseid })); } catch (ex) { } }
                                 break;
                             }
-                            // The desktop multiplexor has a separate session
-                            // lifecycle and cannot yet terminate a gated session
-                            // when its grant is revoked or expires.
-                            if (access.gated === true && url.searchParams.get('p') === '2' &&
-                                ((parent.parent.config.settings.desktopmultiplex === true) || (domain.desktopmultiplex === true))) {
-                                console.error('[NTACCESS] gated agent desktop denied: multiplexor enforcement unavailable');
-                                break;
-                            }
                         } catch (accessError) {
                             console.error('[NTACCESS] agent tunnel check failed: ' + (accessError.message || accessError));
                             break;

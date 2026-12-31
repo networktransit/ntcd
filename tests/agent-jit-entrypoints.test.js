@@ -14,7 +14,7 @@ allow=false;gated=true;throws=false;assert.equal(tunnel('/relay?nodeid=node%2F%2
 allow=true;gated=false;assert.equal(tunnel('/relay?nodeid=node%2F%2Ftarget&p=2'),true);
 assert.equal(tunnel('/relay?p=2'),false); assert.equal(called,0);
 assert.equal(tunnel('/relay?nodeid=node%2F%2Fother&p=2'),false);assert.equal(called,0);
-gated=true;assert.equal(tunnel('/relay?nodeid=node%2F%2Ftarget&p=2',true),false);
+gated=true;assert.equal(tunnel('/relay?nodeid=node%2F%2Ftarget&p=2',true),true);
 throws=true;assert.equal(tunnel('/relay?nodeid=node%2F%2Ftarget&p=2'),false);
 const webSrc=fs.readFileSync('modules/meshcentral/webserver.js','utf8');
 const bs=webSrc.indexOf('                    if (node.agent == null) return;',webSrc.indexOf('function handleUploadFileBatch'));
