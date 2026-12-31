@@ -15,8 +15,9 @@ const window = { multiDesktop:{}, checkedNodeids:{}, connectMultiDesktop(node) {
 }};
 const context = {window, document:{getElementById(id) { return id === 'viewselect' ? view : (id === 'kvmid_a' || id === 'kvmid_b' ? {} : null); }}, isAdminUser:()=>admin, allNodes:()=>nodes};
 vm.createContext(context); vm.runInContext(src.slice(start,end), context); context.installOperatorPreviewGate();
-window.connectMultiDesktop(nodes[0],1); assert.deepEqual(connected,[]); assert.match(alerts.pop(),/server-side access enforcement/);
-window.connectAllKvmFunction(); assert.deepEqual(connected,[]); assert.match(alerts.pop(),/server-side access enforcement/);
-window.multiDesktop[nodes[0]._id]={}; window.connectMultiDesktop(nodes[0],1); assert.deepEqual(connected,['node/x/a']);
+window.connectMultiDesktop(nodes[0],1); assert.deepEqual(connected,[]); checked(); allowed(); assert.deepEqual(connected,['node/x/a']);
+connected=[]; window.connectMultiDesktop(nodes[0],1); checked(); view.value='1'; allowed(); assert.deepEqual(connected,[]);
+view.value='3'; window.connectAllKvmFunction(); assert.deepEqual(checks,['node/x/a','node/x/b']); assert.deepEqual(connected,['node/x/a']); assert.match(alerts[0],/request access/);
+connected=[]; window.multiDesktop[nodes[0]._id]={}; window.connectMultiDesktop(nodes[0],1); assert.deepEqual(connected,['node/x/a']);
 admin=true; window.connectAllKvmFunction(); assert.equal(connected[1],'admin-all');
-console.log('Operator preview safety tests passed.');
+console.log('Operator preview access tests passed.');

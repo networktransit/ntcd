@@ -4267,17 +4267,46 @@
         if (window.__ntPreviewGateInstalled || typeof window.connectMultiDesktop !== 'function' || typeof window.connectAllKvmFunction !== 'function') return;
         var nativeConnect = window.connectMultiDesktop;
         var nativeConnectAll = window.connectAllKvmFunction;
+        var pending = {};
         window.connectMultiDesktop = function (node, type) {
             if (!node || !node._id) return;
             if (isAdminUser() || (window.multiDesktop && window.multiDesktop[node._id])) return nativeConnect.apply(this, arguments);
-            // The stock agent relay does not yet enforce NTCD JIT grants.
-            // A browser check cannot protect a relay from direct access.
-            window.alert('Desktop previews are temporarily unavailable while server-side access enforcement is being completed.');
-            return;
+            if (pending[node._id] || !window.ntAccessGate) return;
+            var id = node._id;
+            pending[id] = true;
+            window.ntAccessGate.gateConnect('node', id, node.name || id, function () {
+                delete pending[id];
+                var view = document.getElementById('viewselect');
+                if (view && (view.value === '3' || view.value === '5') && !(window.multiDesktop && window.multiDesktop[id])) nativeConnect(node, type);
+            }, function () { delete pending[id]; });
         };
         window.connectAllKvmFunction = function () {
             if (isAdminUser()) return nativeConnectAll.apply(this, arguments);
-            window.alert('Desktop previews are temporarily unavailable while server-side access enforcement is being completed.');
+            if (!window.ntAccessGate || typeof window.ntAccessGate.checkAccess !== 'function') return;
+            var selection = window.checkedNodeids || {};
+            var selected = Object.keys(selection);
+            var targets = allNodes().filter(function (node) {
+                var shortid = node._id && node._id.split('/')[2];
+                return node.v === true && (!selected.length || selection[node._id]) && shortid && document.getElementById('kvmid_' + shortid) && !(window.multiDesktop && window.multiDesktop[node._id]);
+            });
+            var skipped = 0;
+            function next() {
+                var view = document.getElementById('viewselect');
+                if (!view || (view.value !== '3' && view.value !== '5')) return;
+                var node = targets.shift();
+                if (!node) {
+                    if (skipped) window.alert(skipped + ' preview(s) require access or could not be checked. Select a preview individually to request access.');
+                    return;
+                }
+                window.ntAccessGate.checkAccess('node', node._id, function (err, result) {
+                    var currentView = document.getElementById('viewselect');
+                    if (!currentView || (currentView.value !== '3' && currentView.value !== '5')) return;
+                    if (!err && result && result.allowed === true && !(window.multiDesktop && window.multiDesktop[node._id])) nativeConnect(node, 1);
+                    else skipped++;
+                    next();
+                });
+            }
+            next();
         };
         var nativeAutoConnect = window.autoConnectDesktops;
         window.autoConnectDesktops = function () {
