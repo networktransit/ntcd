@@ -4684,3 +4684,19 @@ body.nt-operator-view:not(.login) #xdevices .DevSt {
     border-color: var(--connect-line) !important;
 }
 body.nt-operator-view:not(.login) #xdevices table { color: var(--connect-ink); }
+body.nt-operator-view:not(.login) #xdevices th,
+body.nt-operator-view:not(.login) #xdevices tr[name="xxdevice2"] td,
+body.nt-operator-view:not(.login) #xdevices tr[name="xxdevice2"] #devs,
+body.nt-operator-view:not(.login) #xdevices tr[name="xxdevice2"] .style10 {
+    color: var(--connect-ink) !important;
+    background: var(--connect-surface) !important;
+}
+body.nt-operator-view:not(.login) #xdevices th { padding: 9px 6px; border-bottom: 1px solid var(--connect-line); }
+body.nt-operator-view:not(.login) #xdevices tr[name="xxdevice2"] td { padding: 7px 6px; border-bottom: 1px solid var(--connect-line); }
+body.nt-operator-view:not(.login) #xdevices tr[name="xxdevice2"] .g1,
+body.nt-operator-view:not(.login) #xdevices tr[name="xxdevice2"] .g2 { background: transparent !important; }
+body.nt-operator-view:not(.login) #kvmListToolbar { background: transparent !important; color: var(--connect-ink) !important; }
+body.nt-operator-view:not(.login) .modal-body .form-floating > label { background: transparent !important; color: var(--connect-muted) !important; }
+@media (max-width: 680px) {
+    body.nt-operator-view:not(.login) #xdevices table { min-width: 580px; }
+}

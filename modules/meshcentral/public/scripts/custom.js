@@ -4245,12 +4245,32 @@
             ntWebAppsFetchedAt = now;
             fetchWebApps(function () { lastSignature = ''; });
         }
+        var initialView = document.getElementById('viewselect');
+        if (!isAdminUser() && initialView && (initialView.value === '3' || initialView.value === '5')) {
+            var autoPreview = document.getElementById('autoConnectDesktopCheckbox');
+            if (autoPreview) autoPreview.checked = false;
+            if (typeof window.onDeviceViewChange === 'function') window.onDeviceViewChange(1);
+        }
         refresh();
         if (!refreshTimer) refreshTimer = window.setInterval(refresh, 1500);
         ['devViewButton1', 'devViewButton2', 'devViewButton3', 'devViewButton5'].forEach(function (id) {
             var button = document.getElementById(id);
             if (button && !button.__ntCardLayoutListener) {
                 button.__ntCardLayoutListener = true;
+                if (id === 'devViewButton3' || id === 'devViewButton5') {
+                    var blockPreview = function (event) {
+                        if (isAdminUser()) return;
+                        if (event.type === 'keypress' && event.key !== 'Enter') return;
+                        event.preventDefault();
+                        event.stopImmediatePropagation();
+                        if (typeof window.setModalContent === 'function' && typeof window.showModal === 'function') {
+                            window.setModalContent('xxAddAgent', 'Desktop Previews', 'Desktop previews are not yet available in the user workspace. Use Connect on a device card to start a session through the access request flow.');
+                            window.showModal('xxAddAgentModal', 'idx_dlgOkButton');
+                        }
+                    };
+                    button.addEventListener('click', blockPreview, true);
+                    button.addEventListener('keypress', blockPreview, true);
+                }
                 button.addEventListener('click', function () { window.setTimeout(syncDeviceCardLayout, 0); });
             }
         });
@@ -4281,6 +4301,26 @@
         });
         var native = document.getElementById('xdevices');
         if (native && !native.__ntDeviceObserver) {
+            native.addEventListener('mouseup', function (event) {
+                if (isAdminUser() || event.target.closest('input, button, a')) return;
+                var row = event.target.closest('tr[name="xxdevice2"]');
+                if (!row) return;
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                var id = row.id.substring(3);
+                var node = allNodes().filter(function (item) { return item._id === id; })[0];
+                if (node) connectToNode(node, event);
+            }, true);
+            native.addEventListener('keypress', function (event) {
+                if (isAdminUser() || event.key !== 'Enter' || event.target.closest('input, button, a')) return;
+                var row = event.target.closest('tr[name="xxdevice2"]');
+                if (!row) return;
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                var id = row.id.substring(3);
+                var node = allNodes().filter(function (item) { return item._id === id; })[0];
+                if (node) connectToNode(node, event);
+            }, true);
             native.__ntDeviceObserver = new MutationObserver(refresh);
             native.__ntDeviceObserver.observe(native, { childList: true, subtree: true });
         }
