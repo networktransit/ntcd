@@ -4669,3 +4669,18 @@ body.nt-operator-view:not(.login) .modal-body select:not([multiple]):not([size])
     background-size: 16px 16px !important;
     padding-right: 42px !important;
 }
+
+/* The existing list and desktop-preview views remain functional alongside
+   the Connect cards. Keep their surfaces legible in either appearance. */
+body.nt-operator-view:not(.login) #ntDeviceDashboard[hidden] { display: none !important; }
+body.nt-operator-view:not(.login) #xdevices:not(.nt-native-devices-hidden) {
+    background: var(--connect-surface) !important;
+    border-color: var(--connect-line) !important;
+    color: var(--connect-ink) !important;
+    overflow-x: auto;
+}
+body.nt-operator-view:not(.login) #xdevices .DevSt {
+    color: var(--connect-ink) !important;
+    border-color: var(--connect-line) !important;
+}
+body.nt-operator-view:not(.login) #xdevices table { color: var(--connect-ink); }

@@ -3617,7 +3617,12 @@
     function syncDeviceCardLayout() {
         var root = document.getElementById('ntDeviceDashboard');
         var view = document.getElementById('viewselect');
-        if (root && view) root.classList.toggle('nt-device-list-view', String(view.value) === '2');
+        var native = document.getElementById('xdevices');
+        if (!root || !view || !native) return;
+        var operatorNative = !isAdminUser() && String(view.value) !== '1';
+        root.hidden = operatorNative;
+        native.classList.toggle('nt-native-devices-hidden', !operatorNative || String(view.value) === '4');
+        root.classList.toggle('nt-device-list-view', isAdminUser() && String(view.value) === '2');
     }
 
     function refresh() {
@@ -3636,6 +3641,7 @@
         if (signature !== lastSignature || !document.getElementById('ntDeviceDashboard')) {
             lastSignature = signature;
             render(visible);
+            syncDeviceCardLayout();
         }
     }
 
@@ -4248,6 +4254,23 @@
                 button.addEventListener('click', function () { window.setTimeout(syncDeviceCardLayout, 0); });
             }
         });
+        var selectAll = document.getElementById('SelectAllButton');
+        if (selectAll && !selectAll.__ntOperatorSelectionListener) {
+            selectAll.__ntOperatorSelectionListener = true;
+            selectAll.addEventListener('click', function (event) {
+                var view = document.getElementById('viewselect');
+                if (isAdminUser() || !view || String(view.value) !== '1') return;
+                // Native selection operates on native rows. Show those rows first,
+                // then select after MeshCentral's scheduled view update completes.
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                window.onDeviceViewChange(2);
+                syncDeviceCardLayout();
+                window.setTimeout(function () {
+                    if (String(view.value) === '2') window.selectallButtonFunction();
+                }, 250);
+            }, true);
+        }
         ['SearchInput', 'DevFilterSelect'].forEach(function (id) {
             var control = document.getElementById(id);
             if (control && !control.__ntDeviceFilterListener) {
