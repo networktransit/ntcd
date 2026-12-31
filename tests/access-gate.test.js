@@ -5,8 +5,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const src = fs.readFileSync('modules/meshcentral/public/scripts/custom.js', 'utf8');
-const start = src.indexOf('    function gateConnect(kind, ref, name, onAllowed) {');
-const end = src.indexOf('    window.ntAccessGate = { gateConnect: gateConnect };', start);
+const start = src.indexOf('    function checkAccess(kind, ref, callback) {');
+const end = src.indexOf('    window.ntAccessGate = { gateConnect: gateConnect, checkAccess: checkAccess };', start);
 assert(start >= 0 && end > start, 'access gate functions found');
 let elements, calls, alertText, modal, submit, response, transportError, admin, connected;
 function reset() {

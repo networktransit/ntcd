@@ -3623,6 +3623,15 @@
         root.hidden = operatorNative;
         native.classList.toggle('nt-native-devices-hidden', !operatorNative || String(view.value) === '4');
         root.classList.toggle('nt-device-list-view', isAdminUser() && String(view.value) === '2');
+        var notice = document.getElementById('ntPreviewEmpty');
+        if (!notice) {
+            notice = document.createElement('p');
+            notice.id = 'ntPreviewEmpty';
+            notice.setAttribute('role', 'status');
+            notice.textContent = 'No desktop previews are available. Previews require an online device with a compatible agent and desktop access.';
+            native.parentNode.insertBefore(notice, native.nextSibling);
+        }
+        notice.hidden = isAdminUser() || (view.value !== '3' && view.value !== '5') || !!native.querySelector('[id^="xkvmid_"]');
     }
 
     function refresh() {
@@ -4231,6 +4240,61 @@
         }
     }
 
+    function installOperatorPreviewGate() {
+        if (window.__ntPreviewGateInstalled || typeof window.connectMultiDesktop !== 'function' || typeof window.connectAllKvmFunction !== 'function') return;
+        var nativeConnect = window.connectMultiDesktop;
+        var nativeConnectAll = window.connectAllKvmFunction;
+        var pending = {};
+        window.connectMultiDesktop = function (node, type) {
+            if (!node || !node._id) return;
+            if (isAdminUser() || (window.multiDesktop && window.multiDesktop[node._id])) return nativeConnect.apply(this, arguments);
+            if (pending[node._id] || !window.ntAccessGate) return;
+            var id = node._id;
+            pending[id] = true;
+            window.ntAccessGate.gateConnect('node', id, node.name || id, function () {
+                delete pending[id];
+                var view = document.getElementById('viewselect');
+                if (view && (view.value === '3' || view.value === '5') && !(window.multiDesktop && window.multiDesktop[id])) nativeConnect(node, type);
+            }, function () { delete pending[id]; });
+        };
+        window.connectAllKvmFunction = function () {
+            if (isAdminUser()) return nativeConnectAll.apply(this, arguments);
+            if (!window.ntAccessGate || typeof window.ntAccessGate.checkAccess !== 'function') return;
+            var selection = window.checkedNodeids || {};
+            var selected = Object.keys(selection);
+            var targets = allNodes().filter(function (node) {
+                var shortid = node._id && node._id.split('/')[2];
+                return node.v === true && (!selected.length || selection[node._id]) && shortid && document.getElementById('kvmid_' + shortid) && !(window.multiDesktop && window.multiDesktop[node._id]);
+            });
+            var skipped = 0;
+            function next() {
+                var view = document.getElementById('viewselect');
+                if (!view || (view.value !== '3' && view.value !== '5')) return;
+                var node = targets.shift();
+                if (!node) {
+                    if (skipped) window.alert(skipped + ' preview(s) require access or could not be checked. Select a preview individually to request access.');
+                    return;
+                }
+                window.ntAccessGate.checkAccess('node', node._id, function (err, result) {
+                    var currentView = document.getElementById('viewselect');
+                    if (!currentView || (currentView.value !== '3' && currentView.value !== '5')) return;
+                    if (!err && result && result.allowed === true && !(window.multiDesktop && window.multiDesktop[node._id])) nativeConnect(node, 1);
+                    else skipped++;
+                    next();
+                });
+            }
+            next();
+        };
+        var nativeAutoConnect = window.autoConnectDesktops;
+        window.autoConnectDesktops = function () {
+            if (isAdminUser()) return nativeAutoConnect.apply(this, arguments);
+            var control = document.getElementById('autoConnectDesktopCheckbox');
+            if (control) control.checked = false;
+            window.connectAllKvmFunction();
+        };
+        window.__ntPreviewGateInstalled = true;
+    }
+
     function install() {
         var p1 = document.getElementById('p1');
         if (p1) { p1.classList.add('nt-device-enhanced'); }
@@ -4245,32 +4309,15 @@
             ntWebAppsFetchedAt = now;
             fetchWebApps(function () { lastSignature = ''; });
         }
-        var initialView = document.getElementById('viewselect');
-        if (!isAdminUser() && initialView && (initialView.value === '3' || initialView.value === '5')) {
-            var autoPreview = document.getElementById('autoConnectDesktopCheckbox');
-            if (autoPreview) autoPreview.checked = false;
-            if (typeof window.onDeviceViewChange === 'function') window.onDeviceViewChange(1);
-        }
+        installOperatorPreviewGate();
+        var autoPreview = document.getElementById('autoConnectDesktopCheckbox');
+        if (!isAdminUser() && autoPreview) { autoPreview.checked = false; autoPreview.disabled = true; autoPreview.title = 'Use Connect All to check access for each preview.'; }
         refresh();
         if (!refreshTimer) refreshTimer = window.setInterval(refresh, 1500);
         ['devViewButton1', 'devViewButton2', 'devViewButton3', 'devViewButton5'].forEach(function (id) {
             var button = document.getElementById(id);
             if (button && !button.__ntCardLayoutListener) {
                 button.__ntCardLayoutListener = true;
-                if (id === 'devViewButton3' || id === 'devViewButton5') {
-                    var blockPreview = function (event) {
-                        if (isAdminUser()) return;
-                        if (event.type === 'keypress' && event.key !== 'Enter') return;
-                        event.preventDefault();
-                        event.stopImmediatePropagation();
-                        if (typeof window.setModalContent === 'function' && typeof window.showModal === 'function') {
-                            window.setModalContent('xxAddAgent', 'Desktop Previews', 'Desktop previews are not yet available in the user workspace. Use Connect on a device card to start a session through the access request flow.');
-                            window.showModal('xxAddAgentModal', 'idx_dlgOkButton');
-                        }
-                    };
-                    button.addEventListener('click', blockPreview, true);
-                    button.addEventListener('keypress', blockPreview, true);
-                }
                 button.addEventListener('click', function () { window.setTimeout(syncDeviceCardLayout, 0); });
             }
         });
@@ -7126,8 +7173,12 @@
     // =====================================================================
     // Connect gate: called from connectToNode / openWebApp before connecting
     // =====================================================================
-    function gateConnect(kind, ref, name, onAllowed) {
-        api('GET', '?check=1&kind=' + encodeURIComponent(kind) + '&ref=' + encodeURIComponent(ref), null, function (err, res) {
+    function checkAccess(kind, ref, callback) {
+        api('GET', '?check=1&kind=' + encodeURIComponent(kind) + '&ref=' + encodeURIComponent(ref), null, callback);
+    }
+    function gateConnect(kind, ref, name, onAllowed, onChecked) {
+        checkAccess(kind, ref, function (err, res) {
+            if (typeof onChecked === 'function') onChecked();
             if (err || !res) { window.alert('Access check failed: ' + (err || 'unknown error')); return; }
             if (res.allowed === true) { onAllowed(); return; }
             if (!res.gated) { window.alert(res.message || 'You do not have access to this target.'); return; }
@@ -7227,7 +7278,7 @@
             });
         });
     }
-    window.ntAccessGate = { gateConnect: gateConnect };
+    window.ntAccessGate = { gateConnect: gateConnect, checkAccess: checkAccess };
 
     // =====================================================================
     // Rendering
