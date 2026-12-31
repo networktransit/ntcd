@@ -4331,6 +4331,28 @@
         window.__ntPreviewGateInstalled = true;
     }
 
+    function installOperatorSessionGate() {
+        ['connectbutton1', 'connectbutton1r', 'connectbutton1v', 'connectbutton1h',
+         'connectbutton2', 'connectbutton2s', 'p13Connect', 'p13Connects'].forEach(function (id) {
+            var button = document.getElementById(id);
+            if (!button || button.__ntSessionGateBound) return;
+            button.__ntSessionGateBound = true;
+            button.addEventListener('click', function (event) {
+                if (isAdminUser() || button.__ntSessionGateOnce) return;
+                event.preventDefault(); event.stopImmediatePropagation();
+                var node = window.currentNode;
+                if (!node || !node._id || !window.ntAccessGate) {
+                    window.alert('Unable to check access. Return to My Devices and try again.'); return;
+                }
+                window.ntAccessGate.gateConnect('node', node._id, node.name || node._id, function () {
+                    if (window.currentNode !== node || !button.isConnected) return;
+                    button.__ntSessionGateOnce = true;
+                    try { button.click(); } finally { button.__ntSessionGateOnce = false; }
+                });
+            }, true);
+        });
+    }
+
     function install() {
         var p1 = document.getElementById('p1');
         if (p1) { p1.classList.add('nt-device-enhanced'); }
@@ -4346,6 +4368,7 @@
             fetchWebApps(function () { lastSignature = ''; });
         }
         installOperatorPreviewGate();
+        installOperatorSessionGate();
         var autoPreview = document.getElementById('autoConnectDesktopCheckbox');
         if (!isAdminUser() && autoPreview) { autoPreview.checked = false; autoPreview.disabled = true; autoPreview.title = 'Use Connect All to check access for each preview.'; }
         refresh();
