@@ -4710,3 +4710,32 @@ body.nt-operator-view:not(.login) .modal-body .form-floating > label { backgroun
         gap: 4px;
     }
 }
+
+/* Keep the viewer account workspace aligned with the active Connect theme. */
+body.nt-operator-view:not(.login) #p2,
+body.nt-operator-view:not(.login) #p2title h1,
+body.nt-operator-view:not(.login) #p2info {
+    color: var(--connect-ink) !important;
+}
+body.nt-operator-view:not(.login) #p2AccountSecurity,
+body.nt-operator-view:not(.login) #p2AccountActions {
+    color: var(--connect-ink) !important;
+    background: var(--connect-surface) !important;
+    border: 1px solid var(--connect-line) !important;
+    box-shadow: none !important;
+    padding: 16px;
+    margin: 12px 0;
+}
+body.nt-operator-view:not(.login) #p2 a {
+    color: var(--connect-link, #315ab0) !important;
+}
+body.nt-operator-view.nt-connect-dark:not(.login) #p2 a {
+    color: #b9caff !important;
+}
+@media (max-width: 680px) {
+    body.nt-operator-view:not(.login) #p2info {
+        height: auto !important;
+        max-height: none !important;
+        overflow: visible !important;
+    }
+}
