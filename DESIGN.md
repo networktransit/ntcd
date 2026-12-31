@@ -69,6 +69,8 @@ Present assigned devices and web applications as functional resource cards, with
 
 A connection action must use the real application path and report meaningful loading and failure states. A session screen must identify the resource and connection state and provide the existing disconnect action. Do not portray a preview, an initiated connection, or a disconnected session as an active connection.
 
+Desktop previews must check access for each target before connecting; bulk connect must report skipped targets, and disconnect must stop the previews. Bulk uploads must distinguish commands queued to agents from confirmed delivery and report targets that could not be queued. On mobile, the account workspace must provide an obvious return to My Devices and use the selected appearance throughout.
+
 ### Just-In-Time access
 
 Keep the existing server-backed access gate for both device and web-application connections. An allowed request continues to the actual connection; a denied, non-gated request shows the server's denial; a gated request presents the policy and request form.
