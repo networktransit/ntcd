@@ -4739,3 +4739,10 @@ body.nt-operator-view.nt-connect-dark:not(.login) #p2 a {
         overflow: visible !important;
     }
 }
+
+body.nt-operator-view:not(.login) #ntAccountBackToDevices {
+    display: inline-flex; align-items: center; min-height: 40px; margin: 0 0 12px; padding: 8px 12px;
+    color: var(--connect-ink); background: var(--connect-surface); border: 1px solid var(--connect-line);
+    border-radius: 7px; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+body.nt-operator-view:not(.login) #ntAccountBackToDevices:focus-visible { outline: 3px solid #648de0; outline-offset: 2px; }

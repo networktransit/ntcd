@@ -660,6 +660,19 @@
             var item = document.getElementById(id);
             if (item) item.style.display = 'none';
         });
+        var accountTitle = document.getElementById('p2title');
+        if (accountTitle && !document.getElementById('ntAccountBackToDevices')) {
+            var back = document.createElement('button');
+            back.id = 'ntAccountBackToDevices';
+            back.type = 'button';
+            back.textContent = 'Back to My Devices';
+            back.addEventListener('click', function () {
+                var devices = document.getElementById('LeftMenuMyDevices');
+                if (devices) devices.click();
+                else if (typeof window.go === 'function') window.go(1);
+            });
+            accountTitle.insertBefore(back, accountTitle.firstChild);
+        }
         if (document.getElementById('LeftMenuMyDevices') && document.body.classList.contains('nt-nav-loading')) document.body.classList.remove('nt-nav-loading');
         var urlView = new URLSearchParams(window.location.search).get('viewmode');
         if (urlView && Number(urlView) > 1 && Number(urlView) < 10 && Number(urlView) !== 2 && typeof window.go === 'function') window.go(1);
