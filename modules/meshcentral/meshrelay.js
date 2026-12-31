@@ -384,6 +384,43 @@ function CreateMeshRelayEx(parent, ws, req, domain, user, cookie) {
                     // Check that both sides have websocket connections, this should never happen.
                     if ((obj.ws == null) || (relayinfo.peer1.ws == null)) { relayinfo.peer1.close(); obj.close(); return null; }
 
+                    // Agent sessions have a target node on one of the paired
+                    // relay requests. Recheck the live policy before joining
+                    // sockets and register gated sessions for expiry/revocation.
+                    const peerQuery = (relayinfo.peer1.req && relayinfo.peer1.req.query) || {};
+                    const relayNodeId = req.query.nodeid || peerQuery.nodeid || obj.nodeid || relayinfo.peer1.nodeid;
+                    const relayUserId = (obj.user && obj.user._id) || obj.ruserid || (relayinfo.peer1.user && relayinfo.peer1.user._id) || relayinfo.peer1.ruserid;
+                    const agentProtocols = ['1', '2', '5', '6', '8', '9'];
+                    const isAgentProtocol = agentProtocols.includes(String(req.query.p)) || agentProtocols.includes(String(peerQuery.p));
+                    if ((req.query.nodeid && peerQuery.nodeid && req.query.nodeid !== peerQuery.nodeid) ||
+                        (isAgentProtocol && (typeof relayNodeId !== 'string' || !relayNodeId.startsWith('node/')))) {
+                        relayinfo.peer1.close(); obj.close(); return null;
+                    }
+                    if (typeof relayNodeId === 'string' && relayNodeId.startsWith('node/')) {
+                        try {
+                            const relayUser = parent.users && parent.users[relayUserId];
+                            const ntAccess = require('./ntaccess.js');
+                            const access = ntAccess.checkAccess(parent.parent.datapath, {
+                                user: relayUser, userGroups: parent.userGroups, targetKind: 'node',
+                                targetRef: relayNodeId, targetName: relayNodeId,
+                                ip: req.clientIp || req.ip || '', audit: true
+                            });
+                            if (!access || access.allowed !== true) { relayinfo.peer1.close(); obj.close(); return null; }
+                            if (access.gated === true) {
+                                if (!access.grant || !access.grant.id) { relayinfo.peer1.close(); obj.close(); return null; }
+                                relayinfo.ntAccessSessionToken = ntAccess.registerSession({
+                                    userId: relayUserId, userName: relayUser.name || '', targetKind: 'node',
+                                    targetRef: relayNodeId, targetName: relayNodeId, grantId: access.grant.id,
+                                    close: function () { try { relayinfo.peer1.ws.close(); } catch (e) { } try { obj.ws.close(); } catch (e) { } }
+                                });
+                                if (!relayinfo.ntAccessSessionToken) { relayinfo.peer1.close(); obj.close(); return null; }
+                            }
+                        } catch (accessError) {
+                            console.error('[NTACCESS] agent relay check failed: ' + (accessError.message || accessError));
+                            relayinfo.peer1.close(); obj.close(); return null;
+                        }
+                    }
+
                     // Connect to peer
                     obj.peer = relayinfo.peer1;
                     obj.peer.peer = obj;
@@ -793,6 +830,10 @@ function CreateMeshRelayEx(parent, ws, req, domain, user, cookie) {
         if (obj.id != null) {
             var relayinfo = parent.wsrelays[obj.id];
             if (relayinfo != null) {
+                if (relayinfo.ntAccessSessionToken) {
+                    try { require('./ntaccess.js').unregisterSession(relayinfo.ntAccessSessionToken); } catch (e) { }
+                    delete relayinfo.ntAccessSessionToken;
+                }
                 if (relayinfo.state == 2) {
                     var peer = (relayinfo.peer1 == obj) ? relayinfo.peer2 : relayinfo.peer1;
 

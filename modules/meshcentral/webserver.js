@@ -7227,6 +7227,18 @@ module.exports.CreateWebServer = function (parent, db, args, certificates, doneF
             for (var i in cmd.nodeids) {
                 obj.GetNodeWithRights(cmd.domain, cmd.user, cmd.nodeids[i], function (node, rights, visible) {
                     if ((node == null) || ((rights & 8) == 0) || (visible == false)) return; // We don't have remote control rights to this device
+                    if (node.agent == null) return;
+                    try {
+                        const access = require('./ntaccess.js').checkAccess(parent.datapath, {
+                            user: cmd.user, userGroups: obj.userGroups, targetKind: 'node',
+                            targetRef: node._id, targetName: node.name || node._id,
+                            ip: req.clientIp || req.ip || '', audit: true
+                        });
+                        if (!access || access.allowed !== true) return;
+                    } catch (accessError) {
+                        console.error('[NTACCESS] batch upload check failed: ' + (accessError.message || accessError));
+                        return;
+                    }
                     var agentPath = (((node.agent.id > 0) && (node.agent.id < 5)) || (node.agent.id == 34)) ? cmd.windowsPath : cmd.linuxPath;
                     if (agentPath == null) return;
 

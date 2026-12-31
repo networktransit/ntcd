@@ -1066,7 +1066,34 @@ module.exports.CreateMeshUser = function (parent, db, ws, req, args, domain, use
                         var url = null;
                         try { url = new URL(command.value, 'http://localhost'); } catch (ex) { }
                         if (url == null) break; // Bad URL
-                        if (url.searchParams.get('nodeid') && (url.searchParams.get('nodeid') != command.nodeid)) break; // Bad NodeID in URL query string
+                        // A target is mandatory: otherwise the paired relay
+                        // cannot bind its grant check to the routed agent.
+                        if (url.searchParams.get('nodeid') !== command.nodeid) break;
+
+                        // NTCD JIT is a server-side decision. The browser check is
+                        // only a way to present the request workflow to the user.
+                        try {
+                            const access = require('./ntaccess.js').checkAccess(parent.parent.datapath, {
+                                user: user, userGroups: parent.userGroups, targetKind: 'node',
+                                targetRef: command.nodeid, targetName: command.nodeid,
+                                ip: req.clientIp || req.ip || '', audit: true
+                            });
+                            if (!access || access.allowed !== true) {
+                                if (command.responseid != null) { try { ws.send(JSON.stringify({ action: 'msg', result: 'Access requires an approved grant', tag: command.tag, responseid: command.responseid })); } catch (ex) { } }
+                                break;
+                            }
+                            // The desktop multiplexor has a separate session
+                            // lifecycle and cannot yet terminate a gated session
+                            // when its grant is revoked or expires.
+                            if (access.gated === true && url.searchParams.get('p') === '2' &&
+                                ((parent.parent.config.settings.desktopmultiplex === true) || (domain.desktopmultiplex === true))) {
+                                console.error('[NTACCESS] gated agent desktop denied: multiplexor enforcement unavailable');
+                                break;
+                            }
+                        } catch (accessError) {
+                            console.error('[NTACCESS] agent tunnel check failed: ' + (accessError.message || accessError));
+                            break;
+                        }
 
                         // Check rights
                         if (url.searchParams.get('p') == '1') { requiredNonRights = MESHRIGHT_NOTERMINAL; }
