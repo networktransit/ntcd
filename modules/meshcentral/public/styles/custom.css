@@ -4452,3 +4452,84 @@ body:not(.login) #ntDeviceDashboard .nt-device-status.is-agentless-off { color: 
         font-size: 10px;
     }
 }
+
+/* Connect operator workspace. Other roles retain their existing styling while
+   their workspaces are migrated; permissions and navigation are unchanged. */
+body.nt-operator-view:not(.login) {
+    --connect-bg: #f6f8fc;
+    --connect-surface: #fff;
+    --connect-raised: #f4f7fc;
+    --connect-ink: #26344c;
+    --connect-muted: #52657d;
+    --connect-line: #dce4ef;
+    --connect-action: #3657b3;
+    --connect-action-bg: #eef2ff;
+    color: var(--connect-ink) !important;
+    background: var(--connect-bg) !important;
+}
+body.nt-operator-view.nt-connect-dark:not(.login) {
+    --connect-bg: #242322;
+    --connect-surface: #302e2c;
+    --connect-raised: #393633;
+    --connect-ink: #f4f0eb;
+    --connect-muted: #d0c7bd;
+    --connect-line: #625b54;
+    --connect-action: #d3c1ff;
+    --connect-action-bg: #493f52;
+}
+#ntConnectAppearance { display: none; }
+body.nt-operator-view #ntConnectAppearance {
+    display: inline-flex;
+    align-items: center;
+    min-height: 38px;
+    padding: 0 13px;
+    margin-right: 8px;
+    border: 1px solid var(--connect-line);
+    border-radius: 8px;
+    color: var(--connect-ink);
+    background: var(--connect-raised);
+    font-weight: 650;
+    cursor: pointer;
+}
+body.nt-operator-view:not(.login) #container,
+body.nt-operator-view:not(.login) #column_l { background: var(--connect-bg) !important; color: var(--connect-ink) !important; }
+body.nt-operator-view:not(.login) #masthead,
+body.nt-operator-view:not(.login) #page_leftbar,
+body.nt-operator-view:not(.login) #topbar,
+body.nt-operator-view:not(.login) #footer {
+    background: var(--connect-surface) !important;
+    color: var(--connect-ink) !important;
+    border-color: var(--connect-line) !important;
+    box-shadow: none !important;
+}
+body.nt-operator-view:not(.login) #masthead .masthead-left::before,
+body.nt-operator-view:not(.login) #userDropdownName,
+body.nt-operator-view:not(.login) #userDropdownButton i,
+body.nt-operator-view:not(.login) .notification-icon i,
+body.nt-operator-view:not(.login) #ntFooterCopyright,
+body.nt-operator-view:not(.login) #ntFooterClock { color: var(--connect-ink) !important; text-shadow: none !important; }
+body.nt-operator-view:not(.login) #userDropdownButton { background: var(--connect-raised); border-color: var(--connect-line); }
+body.nt-operator-view:not(.login) #userDropdownMenuContainer,
+body.nt-operator-view:not(.login) .userDropdownSubmenu { background: var(--connect-surface) !important; border-color: var(--connect-line) !important; color: var(--connect-ink) !important; }
+body.nt-operator-view:not(.login) .userDropdownMenuItem { color: var(--connect-ink) !important; }
+body.nt-operator-view:not(.login) .userDropdownMenuItem:hover { background: var(--connect-raised) !important; }
+body.nt-operator-view:not(.login) #page_leftbar .nav-link { color: var(--connect-muted) !important; }
+body.nt-operator-view:not(.login) #page_leftbar .nav-link.nt-active { color: var(--connect-action) !important; background: var(--connect-action-bg) !important; border-color: var(--connect-line) !important; }
+body.nt-operator-view:not(.login) #p1title,
+body.nt-operator-view:not(.login) #p1title h1,
+body.nt-operator-view:not(.login) #ntDeviceDashboard h2 { color: var(--connect-ink) !important; border-color: var(--connect-line) !important; }
+body.nt-operator-view:not(.login) #devListToolbarSpan { background: var(--connect-surface) !important; border-color: var(--connect-line) !important; box-shadow: none !important; color: var(--connect-ink) !important; }
+body.nt-operator-view:not(.login) #devListToolbarSpan input:not([type=checkbox]),
+body.nt-operator-view:not(.login) #devListToolbarSpan select,
+body.nt-operator-view:not(.login) #devListToolbarSpan button {
+    color: var(--connect-ink) !important; background: var(--connect-raised) !important; border: 1px solid var(--connect-line) !important; border-radius: 7px;
+}
+body.nt-operator-view:not(.login) #devListToolbarSpan select { padding-right: 2.5rem !important; }
+body.nt-operator-view:not(.login) #ntDeviceDashboard .nt-device-grid-heading > span { color: var(--connect-muted); }
+body.nt-operator-view:not(.login) #ntDeviceDashboard .nt-device-card { background: var(--connect-surface); border-color: var(--connect-line); color: var(--connect-ink); }
+body.nt-operator-view:not(.login) #ntDeviceDashboard .nt-device-icon { background: var(--connect-action-bg); color: var(--connect-action); }
+body.nt-operator-view:not(.login) #ntDeviceDashboard .nt-device-address,
+body.nt-operator-view:not(.login) #ntDeviceDashboard .nt-device-platform { color: var(--connect-muted); }
+body.nt-operator-view:not(.login) #ntDeviceDashboard .nt-device-connect { background: var(--connect-action-bg); color: var(--connect-action); border-color: var(--connect-action); }
+body.nt-operator-view:not(.login) #ntDeviceDashboard .nt-device-empty { color: var(--connect-muted); border-color: var(--connect-line); }
+body.nt-operator-view #ntConnectAppearance:focus-visible { outline: 3px solid #9bb1f2; outline-offset: 2px; }

@@ -8775,3 +8775,37 @@
     else install();
     window.setInterval(install, 250);
 }());
+
+/* Connect appearance: shared preference; operator theme is rolled out first. */
+(function installConnectAppearance() {
+    'use strict';
+    if (!document.body || document.body.classList.contains('login')) return;
+    var key = 'connect-ui-appearance';
+    var dark = false;
+    try { dark = localStorage.getItem(key) === 'dark'; } catch (ignore) { }
+    function apply() {
+        document.body.classList.toggle('nt-connect-dark', dark);
+        var button = document.getElementById('ntConnectAppearance');
+        if (!button) return;
+        button.textContent = dark ? 'Light' : 'Dark';
+        button.setAttribute('aria-label', dark ? 'Switch to light appearance' : 'Switch to dark appearance');
+        button.setAttribute('aria-pressed', dark ? 'true' : 'false');
+    }
+    function mount() {
+        var header = document.querySelector('#masthead .masthead-right');
+        if (!header || document.getElementById('ntConnectAppearance')) return;
+        var button = document.createElement('button');
+        button.id = 'ntConnectAppearance';
+        button.type = 'button';
+        button.addEventListener('click', function () {
+            dark = !dark;
+            try { localStorage.setItem(key, dark ? 'dark' : 'light'); } catch (ignore) { }
+            apply();
+        });
+        header.insertBefore(button, header.firstChild);
+        apply();
+    }
+    apply();
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount);
+    else mount();
+}());
