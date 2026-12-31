@@ -4746,3 +4746,7 @@ body.nt-operator-view:not(.login) #ntAccountBackToDevices {
     border-radius: 7px; font-size: 14px; font-weight: 600; cursor: pointer;
 }
 body.nt-operator-view:not(.login) #ntAccountBackToDevices:focus-visible { outline: 3px solid #648de0; outline-offset: 2px; }
+body.nt-operator-view.nt-connect-dark:not(.login) #xdevices #devs[cmenu="devsContentMenu"] {
+    background: #3a3735 !important;
+    color: var(--connect-ink) !important;
+}
