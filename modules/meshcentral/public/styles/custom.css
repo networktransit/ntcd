@@ -4652,3 +4652,20 @@ body.nt-operator-view:not(.login) .modal-footer button { font-size: 14px; line-h
     body.nt-operator-view:not(.login) #p1title h1,
     body.nt-operator-view:not(.login) #p1title .fs-4 { font-size: 21px !important; }
 }
+
+/* Toolbar and modal surface rules use background shorthands with high
+   specificity, so restore the select indicator after those declarations. */
+body.nt-operator-view:not(.login) {
+    --connect-select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%2342546b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+body.nt-operator-view.nt-connect-dark:not(.login) {
+    --connect-select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23d0c7bd' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+body.nt-operator-view:not(.login) #devListToolbarSpan select:not([multiple]):not([size]),
+body.nt-operator-view:not(.login) .modal-body select:not([multiple]):not([size]) {
+    background-image: var(--connect-select-arrow) !important;
+    background-repeat: no-repeat !important;
+    background-position: right 12px center !important;
+    background-size: 16px 16px !important;
+    padding-right: 42px !important;
+}
