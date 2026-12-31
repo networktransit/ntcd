@@ -5,11 +5,13 @@ set -euo pipefail
 repo_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 mesh_dir="${NTCD_MESH_DIR:-/opt/meshcentral/node_modules/meshcentral}"
 mode=install
-usage() { printf 'Usage: %s [--check] [--mesh-dir PATH]\n' "$0"; }
+baseline_commit=38b9e7d4fffff4ea823013b28f5fb07dddba1206
+usage() { printf 'Usage: %s [--check] [--mesh-dir PATH] [--base COMMIT]\n' "$0"; }
 while (($#)); do
     case "$1" in
         --check) mode=check; shift ;;
         --mesh-dir) [[ $# -ge 2 ]] || { usage >&2; exit 2; }; mesh_dir=$2; shift 2 ;;
+        --base) [[ $# -ge 2 ]] || { usage >&2; exit 2; }; baseline_commit=$2; shift 2 ;;
         -h|--help) usage; exit 0 ;;
         *) usage >&2; exit 2 ;;
     esac
@@ -33,12 +35,15 @@ done
 tmp_dir=$(mktemp -d)
 cleanup() { rm -rf "$tmp_dir"; }
 trap cleanup EXIT
-baseline_commit=38b9e7d4fffff4ea823013b28f5fb07dddba1206
+[[ "$baseline_commit" =~ ^[0-9a-f]{40}$ ]] || fail 'The baseline must be a full commit hash.'
+git -C "$repo_dir" merge-base --is-ancestor "$baseline_commit" HEAD || fail 'The baseline must be an ancestor of this checkout.'
 prepare_file() {
     local rel=$1 expected=$2 name=$3 actual
     git -C "$repo_dir" show "$baseline_commit:modules/meshcentral/$rel" > "$tmp_dir/$name.base" || fail "Cannot read the baseline for $rel."
     actual=$(sha256sum "$tmp_dir/$name.base")
-    [[ ${actual%% *} == "$expected" ]] || fail "Unexpected baseline for $rel."
+    if [[ "$baseline_commit" == 38b9e7d4fffff4ea823013b28f5fb07dddba1206 ]]; then
+        [[ ${actual%% *} == "$expected" ]] || fail "Unexpected baseline for $rel."
+    fi
     cp "$mesh_dir/$rel" "$tmp_dir/$name.installed"
     if ! git merge-file -p "$tmp_dir/$name.installed" "$tmp_dir/$name.base" "$repo_dir/modules/meshcentral/$rel" > "$tmp_dir/$name.merged"; then
         fail "Local changes conflict with the redesign in $rel. No files changed."

@@ -4437,3 +4437,18 @@ body:not(.login) #ntDeviceDashboard .nt-device-status.is-agentless-off { color: 
     body:not(.login) #ntDeviceDashboard .nt-device-card,
     body:not(.login) #ntDeviceDashboard .nt-device-connect { transition: none; }
 }
+
+/* Operators have a single workspace; the account menu remains in the header. */
+@media (max-width: 680px) {
+    body.nt-operator-view:not(.nt-auditor) #container {
+        grid-template-columns: 0 minmax(0, 1fr) !important;
+    }
+    body.nt-operator-view:not(.nt-auditor) #page_leftbar { display: none !important; }
+    body.nt-operator-view:not(.nt-auditor) #column_l { min-width: 0; }
+    body.nt-operator-view:not(.nt-auditor) #footer {
+        flex-wrap: wrap;
+        gap: 2px 12px;
+        padding: 5px 12px !important;
+        font-size: 10px;
+    }
+}

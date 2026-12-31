@@ -28,3 +28,5 @@ The installer saves the existing JavaScript and CSS and any previous Connect log
 To restore manually, copy the saved `public/scripts/custom.js` and `public/styles/custom.css` from the printed backup directory back to their respective locations beneath the MeshCentral directory, preserving ownership and permissions. Restore `public/images/connect-logo.svg` too if present in the backup; if the backup contains `logo-was-absent`, remove the installed logo. Reload the browser and check the service. Take care not to overwrite later changes when restoring.
 
 The installer and unit tests do not establish browser layout correctness, feature parity, or end-to-end behavior. Test administrator, viewer, and auditor roles and desktop/mobile layouts before any release.
+
+For a subsequent update, pass `--base` with the full commit hash of the previously installed branch version to both the check and install commands. Use the commit recorded for that installation; an incorrect base can misidentify local changes. The base must be an ancestor of the new checkout.
