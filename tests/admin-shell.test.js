@@ -29,6 +29,6 @@ assert.equal(ids.ntAdminBreadcrumb.querySelector('strong').textContent, 'All Dev
 active = { getAttribute: () => 'My Files' };
 timer();
 assert.equal(ids.ntAdminBreadcrumb.querySelector('strong').textContent, 'My Files');
-assert.equal(nav.children.length, 2, 'decoration must be idempotent');
+assert.deepEqual(nav.children.map(child => child.textContent), ['Workspace', 'Activity', 'Access Management', 'System'], 'decoration must be idempotent');
 assert.match(css, /\.nav-link\)\[hidden\]|\.lbbutton\)\[hidden\]|\.nav-link,\.lbbutton\)\[hidden\]/);
 console.log('Admin shell tests passed.');

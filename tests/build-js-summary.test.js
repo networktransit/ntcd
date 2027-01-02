@@ -132,7 +132,7 @@ test('Summary range pill uses the concise selected range instead of a contradict
 
         const peakPanels = await page.evaluate(() => Array.from(document.querySelectorAll('#ntSummaryDashboard .nt-summary-panel')).filter(panel => {
             const h3 = panel.querySelector('h3');
-            return h3 && h3.textContent.indexOf('Peak Connection Times') === 0;
+            return h3 && ['Busiest Days', 'Busiest Hours'].includes(h3.textContent);
         }).map(panel => ({
             title: panel.querySelector('h3').textContent,
             wide: panel.classList.contains('nt-summary-panel-wide'),
@@ -142,9 +142,9 @@ test('Summary range pill uses the concise selected range instead of a contradict
             hourTitles: Array.from(panel.querySelectorAll('.nt-summary-hour')).filter(el => !!el.getAttribute('title')).length
         })));
         assert.deepEqual(peakPanels.map(panel => ({ title: panel.title, wide: panel.wide })), [
-            { title: 'Peak Connection Times (per day)', wide: true },
-            { title: 'Peak Connection Times', wide: true }
-        ], 'both Peak Connection Times panels span the full summary width');
+            { title: 'Busiest Days', wide: true },
+            { title: 'Busiest Hours', wide: true }
+        ], 'the daily and hourly panels span the full summary width');
         assert.equal(peakPanels[0].dayBars, 31, '31 day bars preserved');
         assert.equal(peakPanels[0].dayTitles, 31, '31 day bar titles preserved');
         assert.equal(peakPanels[1].hourBars, 24, '24 hour bars preserved');

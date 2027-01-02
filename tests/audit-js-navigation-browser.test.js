@@ -9,9 +9,9 @@ const js = fs.readFileSync(path.join(__dirname, '../modules/meshcentral/public/s
 const chrome = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 
 const expectedOrder = [
-    'LeftMenuMyDevices', 'LeftMenuMyEvents', 'LeftMenuRecordedEvents', 'LeftMenuMyFiles',
-    'LeftMenuSessionPolicy', 'LeftMenuLiveSessions', 'LeftMenuVault', 'LeftMenuAccess',
-    'LeftMenuMyUsers', 'LeftMenuSettings', 'LeftMenuMyAccount', 'LeftMenuMyServer'
+    'LeftMenuMyDevices', 'LeftMenuMyFiles', 'LeftMenuLiveSessions', 'LeftMenuRecordedEvents',
+    'LeftMenuMyEvents', 'LeftMenuMyUsers', 'LeftMenuAccess', 'LeftMenuSessionPolicy',
+    'LeftMenuVault', 'LeftMenuSettings', 'LeftMenuMyServer', 'LeftMenuMyAccount'
 ];
 const expectedLabels = {
     LeftMenuMyDevices: 'All Devices',
@@ -22,7 +22,7 @@ const expectedLabels = {
     LeftMenuMyFiles: 'My Files',
     LeftMenuVault: 'Credential Vault',
     LeftMenuAccess: 'Access Control',
-    LeftMenuMyUsers: 'Users Account',
+    LeftMenuMyUsers: 'Users',
     LeftMenuSettings: 'Settings',
     LeftMenuMyAccount: 'Account',
     LeftMenuMyServer: 'My Server'
@@ -126,7 +126,7 @@ test('sidebar renders text spans in the approved order with aria-current, Primar
         }
         await navigate(53, 'LeftMenuMyEvents', 'Summary');
         await navigate(52, 'LeftMenuRecordedEvents', 'Session Audit');
-        await navigate(4, 'LeftMenuMyUsers', 'Users Account');
+        await navigate(4, 'LeftMenuMyUsers', 'Users');
         await navigate(2, 'LeftMenuMyAccount', 'Account');
 
         // A custom overlay workspace takes over the active item and title.

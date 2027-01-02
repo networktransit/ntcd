@@ -108,7 +108,7 @@ async function openPage(browser, options) {
     return { page, errors };
 }
 
-test('full admin title span is updated while the eyebrow, actions and Users Account title are preserved', async () => {
+test('full admin titles are updated while the source eyebrow and actions remain available', async () => {
     const browser = await chromium.launch(fs.existsSync(chrome) ? { executablePath: chrome, headless: true } : { headless: true });
     try {
         const { page, errors } = await openPage(browser, { siteadmin: 0xFFFFFFFF, titleHtml: newTitleMarkup });
@@ -137,7 +137,7 @@ test('full admin title span is updated while the eyebrow, actions and Users Acco
         assert.equal(state.eyebrow, 'YOUR COMMAND CENTER', 'eyebrow is not overwritten');
         assert.equal(state.addDevices, '+ Add Devices', 'Add Devices button is preserved');
         assert.equal(state.addGroup, '+ Add Group', 'Add Group button is preserved');
-        assert.equal(state.p4Title, 'Users Account', 'native Users Account title is not overwritten');
+        assert.equal(state.p4Title, 'Users', 'the native Users title matches its sidebar entry');
         assert.equal(state.docTitle, 'All Devices — Connect');
         assert.deepEqual(state.h1, { tag: 'H1', text: 'All Devices', className: 'visually-hidden' });
         assert.equal(state.topbar.hidden, true, 'empty topbar is hidden');

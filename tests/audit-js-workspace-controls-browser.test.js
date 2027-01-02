@@ -97,6 +97,7 @@ async function openWorkspace(browser) {
     await page.route('http://fixture.invalid/**', route => {
         const url = new URL(route.request().url());
         const pathname = url.pathname;
+        if (pathname === '/') return route.fulfill({ contentType: 'text/html', body: workspaceMarkup });
         let body = {};
         if (pathname.endsWith('/ntwebapps.ashx')) body = { apps: [] };
         else if (pathname.endsWith('/ntdevstatus.ashx')) body = {};
@@ -106,7 +107,7 @@ async function openWorkspace(browser) {
         else if (pathname.endsWith('/ntsettings.ashx')) body = settings;
         return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
     });
-    await page.setContent(workspaceMarkup);
+    await page.goto('http://fixture.invalid/');
     await page.evaluate(() => {
         window.userinfo = { siteadmin: 0xFFFFFFFF, _id: 'user//admin', name: 'admin' };
         window.features = 0x08000000;
@@ -249,6 +250,11 @@ test('custom panels expose tab semantics, close labels, corrected copy and forma
         await page.locator('#ntVaultPanel [data-nt-vault="tab"][data-tab="history"]').click();
         await page.waitForFunction(() => document.querySelector('#ntVaultPanel [data-nt-vault="tab"][data-tab="history"]').getAttribute('aria-selected') === 'true');
         assert.equal(await page.locator('#ntVaultPanel [role="tabpanel"]').getAttribute('aria-labelledby'), 'ntVaultTab-history');
+        assert.equal(new URL(page.url()).hash, '#connect-credential-vault');
+        await page.goBack();
+        await page.locator('#ntVaultPanel').waitFor({ state: 'hidden' });
+        await page.goForward();
+        await page.locator('#ntVaultPanel').waitFor({ state: 'visible' });
         await page.locator('#ntVaultPanel .nt-vault-close').click();
 
         // Access Control
@@ -259,7 +265,7 @@ test('custom panels expose tab semantics, close labels, corrected copy and forma
         assert.equal(accessTabs.tabs[0].selected, 'true');
         assert.equal(accessTabs.tabs[0].controls, 'ntAccTabPanel');
         assert.equal(await page.locator('#ntAccessPanel .nt-vault-close').getAttribute('aria-label'), 'Close access control');
-        assert.equal(await page.locator('#ntAccessPanel [role="tabpanel"]').getAttribute('aria-labelledby'), 'ntAccTab-mine');
+        assert.equal(await page.locator('#ntAccessPanel [role="tabpanel"]').getAttribute('aria-labelledby'), 'ntAccTab-approvals');
 
         await page.locator('#ntAccessPanel [data-nt-access="tab"][data-tab="approvals"]').click();
         await page.waitForFunction(() => document.querySelector('#ntAccessPanel [data-nt-access="tab"][data-tab="approvals"]').getAttribute('aria-selected') === 'true');

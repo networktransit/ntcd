@@ -223,19 +223,21 @@ const SIDEBAR_FIXTURE = `<!doctype html><html lang="en"><head><meta charset="utf
 <div id="container" style="display:grid">
   <div id="masthead"><div class="masthead-right"><button id="ntConnectAppearance" type="button" aria-pressed="false">Dark</button></div></div>
   <div id="page_leftbar"><div id="ntAdminBrand"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E" alt="Connect"></div><nav class="nav flex-column">
-    <div id="LeftMenuMyServer" class="nav-link">My Server</div>
     <div id="ntAdminNavWorkspace" class="nt-admin-nav-label">Workspace</div>
     <a id="LeftMenuMyDevices" class="nav-link"><span class="nt-nav-text">All Devices</span></a>
-    <a id="LeftMenuMyEvents" class="nav-link"><span class="nt-nav-text">Summary</span></a>
-    <a id="LeftMenuRecordedEvents" class="nav-link"><span class="nt-nav-text">Session Audit</span></a>
     <a id="LeftMenuMyFiles" class="nav-link"><span class="nt-nav-text">My Files</span></a>
-    <div id="ntAdminNavManage" class="nt-admin-nav-label">Administration</div>
-    <a id="LeftMenuSessionPolicy" class="nav-link"><span class="nt-nav-text">Session Policy</span></a>
+    <div id="ntAdminNavActivity" class="nt-admin-nav-label">Activity</div>
     <a id="LeftMenuLiveSessions" class="nav-link"><span class="nt-nav-text">Live Sessions</span></a>
-    <a id="LeftMenuVault" class="nav-link"><span class="nt-nav-text">Credential Vault</span></a>
+    <a id="LeftMenuRecordedEvents" class="nav-link"><span class="nt-nav-text">Session Audit</span></a>
+    <a id="LeftMenuMyEvents" class="nav-link"><span class="nt-nav-text">Summary</span></a>
+    <div id="ntAdminNavManage" class="nt-admin-nav-label">Access Management</div>
+    <a id="LeftMenuMyUsers" class="nav-link"><span class="nt-nav-text">Users</span></a>
     <a id="LeftMenuAccess" class="nav-link"><span class="nt-nav-text">Access Control</span></a>
-    <a id="LeftMenuMyUsers" class="nav-link"><span class="nt-nav-text">Users Account</span></a>
+    <a id="LeftMenuSessionPolicy" class="nav-link"><span class="nt-nav-text">Session Policy</span></a>
+    <a id="LeftMenuVault" class="nav-link"><span class="nt-nav-text">Credential Vault</span></a>
+    <div id="ntAdminNavSystem" class="nt-admin-nav-label">System</div>
     <a id="LeftMenuSettings" class="nav-link"><span class="nt-nav-text">Settings</span></a>
+    <div id="LeftMenuMyServer" class="nav-link">My Server</div>
     <a id="LeftMenuMyAccount" class="nav-link"><span class="nt-nav-text">Account</span></a>
   </nav></div>
   <div id="topbar"></div>
@@ -929,19 +931,13 @@ test('device and web-app cards keep all actions in one row with Connect icon-onl
     }
 });
 
-test('sidebar order matches the Administration grouping on desktop and the mobile drawer', async () => {
+test('sidebar CSS preserves the new DOM-based grouping on desktop and the mobile drawer', async () => {
     const expectedOrder = [
-        'ntAdminNavWorkspace', 'LeftMenuMyDevices', 'LeftMenuMyEvents', 'LeftMenuRecordedEvents',
-        'LeftMenuMyFiles', 'ntAdminNavManage', 'LeftMenuSessionPolicy', 'LeftMenuLiveSessions',
-        'LeftMenuVault', 'LeftMenuAccess', 'LeftMenuMyUsers', 'LeftMenuSettings',
-        'LeftMenuMyAccount', 'LeftMenuMyServer'
+        'ntAdminNavWorkspace', 'LeftMenuMyDevices', 'LeftMenuMyFiles', 'ntAdminNavActivity',
+        'LeftMenuLiveSessions', 'LeftMenuRecordedEvents', 'LeftMenuMyEvents', 'ntAdminNavManage',
+        'LeftMenuMyUsers', 'LeftMenuAccess', 'LeftMenuSessionPolicy', 'LeftMenuVault', 'ntAdminNavSystem',
+        'LeftMenuSettings', 'LeftMenuMyServer', 'LeftMenuMyAccount'
     ];
-    const expectedOrders = {
-        ntAdminNavWorkspace: '0', LeftMenuMyDevices: '1', LeftMenuMyEvents: '2', LeftMenuRecordedEvents: '3',
-        LeftMenuMyFiles: '4', ntAdminNavManage: '5', LeftMenuSessionPolicy: '6', LeftMenuLiveSessions: '7',
-        LeftMenuVault: '8', LeftMenuAccess: '9', LeftMenuMyUsers: '10', LeftMenuSettings: '11',
-        LeftMenuMyAccount: '12', LeftMenuMyServer: '13'
-    };
     const browser = await launch();
     try {
         for (const width of [1270, 390]) {
@@ -952,7 +948,6 @@ test('sidebar order matches the Administration grouping on desktop and the mobil
                     const rail = document.getElementById('page_leftbar');
                     const children = [...rail.querySelectorAll('nav > *')];
                     return {
-                        orders: Object.fromEntries(children.map(el => [el.id, getComputedStyle(el).order])),
                         visual: children
                             .map((el, index) => ({ id: el.id, order: Number(getComputedStyle(el).order), index }))
                             .sort((a, b) => a.order - b.order || a.index - b.index)
@@ -964,16 +959,13 @@ test('sidebar order matches the Administration grouping on desktop and the mobil
                         railVisibility: getComputedStyle(rail).visibility
                     };
                 });
-                for (const [id, order] of Object.entries(expectedOrders)) {
-                    assert.equal(state.orders[id], order, `${width}px ${id} order`);
-                }
                 assert.deepEqual(state.visual, expectedOrder, `${width}px visual sidebar order`);
-                assert.deepEqual(state.labels.map(label => label.text), ['Workspace', 'Administration'], `${width}px sidebar labels`);
+                assert.deepEqual(state.labels.map(label => label.text), ['Workspace', 'Activity', 'Access Management', 'System'], `${width}px sidebar labels`);
                 for (const label of state.labels) {
                     assert.notEqual(label.display, 'none', `${width}px ${label.id} label visible`);
                     assert.ok(label.fontSize >= 12, `${width}px ${label.id} label readable`);
                 }
-                assert.equal(state.manageMarginTop, '20px', `${width}px Administration group margin-top`);
+                assert.equal(state.manageMarginTop, '12px', `${width}px Access Management group margin-top`);
                 if (width <= 850) assert.equal(state.railVisibility, 'visible', 'mobile drawer is visible when open');
             } finally {
                 await page.close();

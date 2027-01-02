@@ -144,6 +144,13 @@ test('Select All, individual native checkboxes and bulk deselection update visib
             assert.equal(card.outlineWidth, '3px', 'no inline outline is applied while unselected');
         }
 
+        const cardCheckbox = page.getByRole('checkbox', { name: 'Select Alpha Host' });
+        await cardCheckbox.check();
+        assert.deepEqual(await page.evaluate(() => Object.keys(window.checkedNodeids)), ['node/a']);
+        assert.equal(await page.locator('.DeviceCheckbox[value="devid_node/a"]').isChecked(), true);
+        await cardCheckbox.uncheck();
+        assert.deepEqual(await page.evaluate(() => Object.keys(window.checkedNodeids)), []);
+
         await page.locator('#SelectAllButton').click();
         await page.waitForFunction(() => Array.from(document.querySelectorAll('#ntDeviceCards .nt-device-card[data-nt-card-kind="device"]')).every(card => card.classList.contains('is-selected')), null, { timeout: 3000 });
         const afterSelectAll = await page.evaluate(() => ({

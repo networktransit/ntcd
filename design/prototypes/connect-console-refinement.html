@@ -29,9 +29,20 @@
   a { color:var(--accent); text-underline-offset:3px }
   button,input,select,textarea { font:inherit; color:inherit }
   button,summary,select { cursor:pointer }
+  select {
+    appearance:none;
+    max-width:100%;
+    padding-inline-end:34px;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%2352657d' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat:no-repeat;
+    background-position:right 10px center;
+    background-size:16px;
+  }
+  html[data-theme="dark"] select { background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23d0c7bd' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") }
   input[type=checkbox] { accent-color:var(--accent); width:17px; height:17px; margin:0; flex:none }
   button:disabled { cursor:default; color:var(--muted); opacity:.65 }
-  button, .btn, input:not([type=checkbox]), select, textarea { min-height:36px; border:1px solid var(--control); border-radius:7px; background:var(--surface); padding:7px 11px }
+  button, .btn, input:not([type=checkbox]), select, textarea { min-height:36px; border:1px solid var(--control); border-radius:7px; background-color:var(--surface); padding-block:7px; padding-inline-start:11px }
+  button, .btn, input:not([type=checkbox]), textarea { padding-inline-end:11px }
   button,.btn { display:inline-flex; align-items:center; justify-content:center; gap:7px; font-size:13px; font-weight:650; text-decoration:none; color:var(--ink) }
   button:hover:not(:disabled),.btn:hover { background:var(--subtle); border-color:var(--accent) }
   .primary,.primary:hover:not(:disabled) { background:var(--accent); border-color:var(--accent); color:var(--on-accent) }
@@ -355,7 +366,7 @@
         <div class="device-bottom">
           <span title="${icons[item.state]}">${badge(item.state, item.state === 'Offline' || item.state === 'Available' ? 'neutral' : '')}</span>
           <div class="actions"><button class="icon-button" data-assign="${item.id}" aria-label="Assign access groups for ${item.name}">${icon('users')}</button>
-          <button class="connect" type="button" data-connect="${item.id}" aria-label="Connect to ${item.name}">${icon('connect')}Connect</button></div>
+          <button class="connect" type="button" data-connect="${item.id}" aria-label="Connect to ${item.name}" ${item.state === 'Offline' ? 'disabled' : ''}>${icon('connect')}Connect</button></div>
         </div>
       </article>`;
     }).join('') : empty('No resources match. Try another search or change the filters.');
