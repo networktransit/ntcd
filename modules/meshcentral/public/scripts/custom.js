@@ -3716,6 +3716,7 @@
         var panel = document.getElementById('p1');
         var native = document.getElementById('xdevices');
         if (!panel || !native || panel.offsetParent === null) return;
+        var operatorView = isOperatorWorkspace();
         function cardStatus(node) {
             if (typeof stateInfo === 'function') return stateInfo(node) || { label: 'Offline', key: 'offline' };
             return { label: 'Online', key: 'online' };
@@ -3743,7 +3744,7 @@
         title.className = 'nt-device-grid-heading';
         title.innerHTML = isAdminUser()
             ? '<h2>Your Resources</h2><span>Devices and web applications available to this account</span>'
-            : '<h2>My Devices</h2><span>Devices available to this account</span>';
+            : (operatorView ? '<span>Devices and web applications available to you</span>' : '<h2>My Devices</h2><span>Devices available to this account</span>');
         // Keep the native toolbar between the resources heading and tabs.
         var toolbar = document.getElementById('devListToolbarSpan');
         var oldHeading = document.getElementById('ntAdminResourcesHeading');
@@ -3824,7 +3825,7 @@
             name.textContent = escapeText(node.name || node.rname || 'Unnamed device');
             var address = document.createElement('small');
             address.className = 'nt-device-address';
-            address.textContent = (isAdminUser() ? '' : 'IP / Host: ') + escapeText(displayAddress(node));
+            address.textContent = (isAdminUser() || operatorView ? '' : 'IP / Host: ') + escapeText(displayAddress(node));
             nameWrap.appendChild(name);
             if (node && (node.critical === true || node.critical === 1 || node.critical === 'true')) {
                 var critBadge = document.createElement('span');
@@ -3867,7 +3868,7 @@
             platform.className = 'nt-device-platform is-' + os.key;
             platform.appendChild(makeIcon(os.icon, os.style));
             platform.appendChild(document.createTextNode(' ' + os.label));
-            if (isAdminUser()) {
+            if (isAdminUser() || operatorView) {
                 address.appendChild(document.createTextNode(' · '));
                 address.appendChild(platform);
             } else {
@@ -3905,7 +3906,7 @@
                 connectBtn.title = 'Connect to ' + (node.name || 'device');
                 connectBtn.setAttribute('aria-label', connectBtn.title);
                 connectBtn.appendChild(makeIcon('fa-arrow-right-to-bracket', 'fa-solid'));
-                if (isAdminUser()) connectBtn.appendChild(document.createTextNode('Connect'));
+                if (isAdminUser() || operatorView) connectBtn.appendChild(document.createTextNode('Connect'));
                 connectBtn.addEventListener('click', function (event) {
                     event.preventDefault();
                     event.stopPropagation();
@@ -3924,7 +3925,7 @@
                 offlineBtn.title = 'Connect unavailable: device is ' + status.label.toLowerCase();
                 offlineBtn.setAttribute('aria-label', 'Connect to ' + (node.name || 'device') + ' unavailable: ' + status.label);
                 offlineBtn.appendChild(makeIcon('fa-ban', 'fa-solid'));
-                if (isAdminUser()) offlineBtn.appendChild(document.createTextNode('Connect'));
+                if (isAdminUser() || operatorView) offlineBtn.appendChild(document.createTextNode('Connect'));
                 meta.appendChild(offlineBtn);
             }
 
@@ -3949,7 +3950,7 @@
         });
         var showWebApps = (deviceGroupTab === 'all') || (deviceGroupTab === 'webapp');
         var visibleWebApps = showWebApps ? filteredWebApps(ntWebApps) : [];
-        if (showWebApps) renderWebAppCards(grid, visibleWebApps);
+        if (showWebApps) renderWebAppCards(grid, visibleWebApps, operatorView);
         if (!list.length && !visibleWebApps.length) {
             var empty = document.createElement('div');
             empty.className = 'nt-device-empty';
@@ -4003,17 +4004,26 @@
                 if (action && action.parentNode !== items) items.appendChild(action);
             });
         }
-        var search = document.getElementById('SearchInput');
+        prioritizeDeviceSearch('SearchInput', 'SearchInputClearButton', 'DevFilterSelect');
+    }
+
+    function prioritizeDeviceSearch(searchId, clearId, filterId) {
+        var search = document.getElementById(searchId);
         if (!search || !search.parentNode) return;
         var controls = search.parentNode;
-        var clear = document.getElementById('SearchInputClearButton');
-        var filter = document.getElementById('DevFilterSelect');
+        var clear = document.getElementById(clearId);
+        var filter = filterId && document.getElementById(filterId);
         if (search.placeholder !== 'Search devices') search.placeholder = 'Search devices';
         if (search !== controls.firstElementChild) {
             [search, clear, filter].reverse().forEach(function (control) {
                 if (control && control.parentNode === controls) controls.insertBefore(control, controls.firstChild);
             });
         }
+    }
+
+    function isOperatorWorkspace() {
+        var user = window.userinfo;
+        return !!(user && typeof user === 'object' && !Array.isArray(user) && (user.siteadmin == null || Number(user.siteadmin) === 0));
     }
 
     // Visible selection state mirrors the native checkedNodeids selection model.
@@ -4100,7 +4110,7 @@
         hookNativeFunction('noteBulkSelection', 'ntCardSelection', onNativeCardSelectionUpdate);
     }
 
-    function renderWebAppCards(grid, apps) {
+    function renderWebAppCards(grid, apps, operatorView) {
         apps.forEach(function (app) {
             var card = document.createElement('div');
             card.className = 'nt-device-card nt-webapp-card';
@@ -4139,7 +4149,7 @@
             platform.className = 'nt-device-platform is-ssh';
             platform.appendChild(makeIcon('fa-globe', 'fa-solid'));
             platform.appendChild(document.createTextNode(' Web application'));
-            if (isFullAdminUser()) {
+            if (isFullAdminUser() || operatorView) {
                 address.appendChild(document.createTextNode(' · '));
                 address.appendChild(platform);
             } else {
@@ -4167,7 +4177,7 @@
             connect.title = 'Connect to ' + (app.name || 'web application');
             connect.setAttribute('aria-label', connect.title);
             connect.appendChild(makeIcon('fa-arrow-right-to-bracket', 'fa-solid'));
-            if (isFullAdminUser()) connect.appendChild(document.createTextNode('Connect'));
+            if (isFullAdminUser() || operatorView) connect.appendChild(document.createTextNode('Connect'));
             connect.addEventListener('click', function (event) { event.preventDefault(); event.stopPropagation(); openWebApp(app); });
             meta.appendChild(connect);
             card.appendChild(meta);
@@ -5131,6 +5141,17 @@
         var view = viewEl ? String(viewEl.value) : '1';
         var needsKvm = !cardActive && ((view === '3') || (view === '5'));
         var needsMap = !cardActive && (view === '4');
+        var deviceToolbar = document.getElementById('devListToolbar');
+        if (deviceToolbar) {
+            var operatorToolbarHidden = isOperatorWorkspace() && (needsKvm || needsMap);
+            if (operatorToolbarHidden && !deviceToolbar.hasAttribute('data-nt-operator-toolbar-inert')) {
+                deviceToolbar.setAttribute('data-nt-operator-toolbar-inert', '');
+                setNativeToolbarInert(deviceToolbar, true);
+            } else if (!operatorToolbarHidden && deviceToolbar.hasAttribute('data-nt-operator-toolbar-inert')) {
+                deviceToolbar.removeAttribute('data-nt-operator-toolbar-inert');
+                setNativeToolbarInert(deviceToolbar, false);
+            }
+        }
         setNativeToolbarInert(document.getElementById('kvmListToolbar'), !needsKvm);
         setNativeToolbarInert(document.getElementById('devMapToolbar'), !needsMap);
         var collapseAll = document.getElementById('CollapseAllButton');
@@ -5167,8 +5188,13 @@
                 return [g.id, g.name || '', (g.nodes || []).join(','), (g.users || []).length, (g.apps || []).length].join(':');
             }).join('|') : '');
         }
-        var signature = nodeSignature(list) + '::' + filterState() + '::' + deviceGroupTab + '::' + ntWebApps.map(function (a) { return a.id + a.name + a.url + (a.groups ? a.groups.join(',') : ''); }).join('|') + '::' + (window.ntServerStatsAt || 0) + groupsSig;
+        var operatorView = isOperatorWorkspace();
+        var signature = nodeSignature(list) + '::' + filterState() + '::' + operatorView + '::' + deviceGroupTab + '::' + ntWebApps.map(function (a) { return a.id + a.name + a.url + (a.groups ? a.groups.join(',') : ''); }).join('|') + '::' + (window.ntServerStatsAt || 0) + groupsSig;
         if (isAdminUser()) refineAdminDeviceToolbar(document.getElementById('p1'), document.getElementById('devListToolbarSpan'));
+        else if (operatorView) {
+            prioritizeDeviceSearch('SearchInput', 'SearchInputClearButton', 'DevFilterSelect');
+            prioritizeDeviceSearch('KvmSearchInput', 'KvmSearchInputClearButton');
+        }
         if (signature !== lastSignature || !document.getElementById('ntDeviceDashboard')) {
             lastSignature = signature;
             render(visible);

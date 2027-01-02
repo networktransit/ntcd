@@ -30,7 +30,7 @@ const markup = `<!doctype html><html><head><base href="http://fixture.invalid/">
                 <input id="SearchInput" type="text" placeholder="Filter">
                 <select id="DevFilterSelect"><option value="0">All</option></select>
             </div>
-            <div id="kvmListToolbar"></div>
+            <div id="kvmListToolbar"><button type="button">Connect All</button><input id="KvmSearchInput" type="text" placeholder="Filter"></div>
             <div id="devMapToolbar"></div>
             <div>
                 <select id="viewselect"><option value="1" selected>Columns</option><option value="2">List</option><option value="3">Desktops</option><option value="5">Desktops</option></select>
@@ -194,6 +194,8 @@ test('operator offline cards have no primary action and Connect does not fire', 
     const browser = await chromium.launch(fs.existsSync(chrome) ? { executablePath: chrome, headless: true } : { headless: true });
     try {
         const { page, errors } = await openDashboard(browser, 0);
+        assert.equal(await page.locator('#devListToolbar > :first-child').getAttribute('id'), 'SearchInput');
+        assert.equal(await page.locator('#kvmListToolbar > :first-child').getAttribute('id'), 'KvmSearchInput');
         const cards = await page.evaluate(cardInfo);
         const byId = Object.fromEntries(cards.map(card => [card.id, card]));
         assert.equal(byId['node/online'].topTag, 'BUTTON');
@@ -205,7 +207,7 @@ test('operator offline cards have no primary action and Connect does not fire', 
         assert.equal(byId['node/offline'].details, false, 'operators keep no admin details action');
         assert.equal(byId['node/offline'].groups, false, 'operators keep no admin assign action');
         for (const card of cards) {
-            assert.equal(card.connect.text, '', `${card.id} operator Connect is icon-only`);
+            assert.equal(card.connect.text, 'Connect', `${card.id} shows a visible Connect label`);
             const last = card.metaChildren[card.metaChildren.length - 1];
             assert.equal(last.action, 'connect', `${card.id} operator Connect is the last meta action`);
             assert.equal(card.metaChildren.filter(child => child.action === 'connect').length, 1);
@@ -221,6 +223,12 @@ test('operator offline cards have no primary action and Connect does not fire', 
         assert.deepEqual(await page.evaluate(() => window.__calls), [], 'offline card click does not connect');
         await page.locator('[data-nt-card-id="node/online"] [data-nt-card-action="connect"]').click();
         assert.deepEqual(await page.evaluate(() => window.__calls), ['connect:node/online']);
+        await page.locator('#viewselect').selectOption('3');
+        assert.equal(await page.locator('#devListToolbar').evaluate(el => el.inert), true);
+        assert.equal(await page.locator('#kvmListToolbar').evaluate(el => el.inert), false);
+        await page.locator('#viewselect').selectOption('1');
+        assert.equal(await page.locator('#devListToolbar').evaluate(el => el.inert), false);
+        assert.equal(await page.locator('#kvmListToolbar').evaluate(el => el.inert), true);
         assert.deepEqual(errors, []);
         await page.close();
     } finally {
