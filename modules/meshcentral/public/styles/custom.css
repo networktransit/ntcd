@@ -4886,6 +4886,53 @@ body.nt-operator-view:not(.login) #xdevices tr[name="xxdevice2"] td { padding: 7
 body.nt-operator-view:not(.login) #xdevices tr[name="xxdevice2"] .g1,
 body.nt-operator-view:not(.login) #xdevices tr[name="xxdevice2"] .g2 { background: transparent !important; }
 body.nt-operator-view:not(.login) #kvmListToolbar { background: transparent !important; color: var(--connect-ink) !important; }
+body.nt-operator-view:not(.login) #p1title .nt-all-devices-eyebrow {
+    display: none;
+}
+body.nt-operator-view:not(.login) #ntDeviceDashboard .nt-device-grid-heading {
+    margin-block: 14px 10px;
+}
+body.nt-operator-view:not(.login) #ntDeviceDashboard .nt-device-address {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+body.nt-operator-view:not(.login) #ntDeviceDashboard .nt-device-card-meta {
+    justify-content: flex-end;
+}
+body.nt-operator-view:not(.login) #ntDeviceDashboard .nt-device-status:first-child {
+    margin-inline-end: auto;
+}
+body.nt-operator-view:not(.login) #ntDeviceDashboard .nt-device-connect-icon {
+    justify-content: center;
+    width: auto;
+    min-width: 44px;
+    padding-inline: 10px;
+    gap: 6px;
+    white-space: nowrap;
+}
+body.nt-operator-view:not(.login) #ntDeviceDashboard .nt-device-connect-unavailable {
+    color: var(--connect-muted);
+    background: var(--connect-surface);
+    border-color: var(--connect-line);
+}
+body.nt-operator-view:not(.login) #devListToolbarSpan :is(#devListToolbar, #kvmListToolbar, #KvmDesktopButtons) {
+    flex-wrap: wrap;
+    gap: 6px;
+}
+body.nt-operator-view:not(.login) #KvmDesktopButtons {
+    display: inline-flex;
+    align-items: center;
+}
+body.nt-operator-view:not(.login) #KvmDesktopButtons .form-check {
+    display: inline-flex;
+    align-items: center;
+    margin-block: 0;
+}
+body.nt-operator-view:not(.login) #xdevices [id^="xkvmid_"] canvas {
+    max-width: 100%;
+    height: auto;
+    vertical-align: top;
+}
 body.nt-operator-view:not(.login) #ntPreviewEmpty:not([hidden]) {
     padding: 18px; margin: 12px 0; border: 1px dashed var(--connect-line);
     border-radius: 8px; background: var(--connect-surface); color: var(--connect-muted);
@@ -4905,6 +4952,14 @@ body.nt-operator-view:not(.login) #p2,
 body.nt-operator-view:not(.login) #p2title h1,
 body.nt-operator-view:not(.login) #p2info {
     color: var(--connect-ink) !important;
+}
+body.nt-operator-view:not(.login) #p2title h1 {
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.25;
+}
+body.nt-operator-view:not(.login) #p2title {
+    border-color: var(--connect-line);
 }
 body.nt-operator-view:not(.login) #p2AccountSecurity,
 body.nt-operator-view:not(.login) #p2AccountActions {
@@ -12836,7 +12891,7 @@ body.nt-full-admin.nt-connect-dark.nt-admin-dark-preview:not(.login) #p4toolbarA
 }
 
 /* 5. Account page (#p2) card layout and Change image control. */
-body.nt-full-admin:not(.nt-operator-view):not(.login) #p2 #p2AccountImageFrame {
+body:is(.nt-full-admin:not(.nt-operator-view), .nt-operator-view):not(.login) #p2 #p2AccountImageFrame {
     float: none !important;
     position: static !important;
     display: flex !important;
@@ -12856,12 +12911,12 @@ body.nt-full-admin:not(.nt-operator-view):not(.login) #p2 #p2AccountImageFrame {
     text-align: left !important;
     box-sizing: border-box !important;
 }
-body.nt-full-admin.nt-connect-dark.nt-admin-dark-preview:not(.login) #p2 #p2AccountImageFrame {
+body:is(.nt-full-admin.nt-admin-dark-preview, .nt-operator-view).nt-connect-dark:not(.login) #p2 #p2AccountImageFrame {
     color: var(--connect-ink) !important;
     background: var(--connect-surface) !important;
     border-color: var(--connect-line) !important;
 }
-body.nt-full-admin:not(.nt-operator-view):not(.login) #p2 #p2AccountImage {
+body:is(.nt-full-admin:not(.nt-operator-view), .nt-operator-view):not(.login) #p2 #p2AccountImage {
     width: 64px !important;
     height: 64px !important;
     min-width: 64px !important;
@@ -12883,7 +12938,7 @@ body.nt-full-admin:not(.nt-operator-view):not(.login) #p2 #p2AccountImageFrame:h
     background-size: 36px 36px !important;
     border-radius: 16px !important;
 }
-body.nt-full-admin:not(.nt-operator-view):not(.login) #p2 #p2AccountImageFrame a {
+body:is(.nt-full-admin:not(.nt-operator-view), .nt-operator-view):not(.login) #p2 #p2AccountImageFrame a {
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
@@ -12900,7 +12955,7 @@ body.nt-full-admin:not(.nt-operator-view):not(.login) #p2 #p2AccountImageFrame a
     text-decoration: none !important;
     white-space: nowrap;
 }
-body.nt-full-admin.nt-connect-dark.nt-admin-dark-preview:not(.login) #p2 #p2AccountImageFrame a {
+body:is(.nt-full-admin.nt-admin-dark-preview, .nt-operator-view).nt-connect-dark:not(.login) #p2 #p2AccountImageFrame a {
     color: var(--connect-action) !important;
     background: var(--connect-raised) !important;
     border-color: #8e8277 !important;
