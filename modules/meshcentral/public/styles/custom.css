@@ -4715,6 +4715,19 @@ body.nt-operator-view:not(.login) #devListToolbarSpan button {
     color: var(--connect-ink) !important; background: var(--connect-raised) !important; border: 1px solid var(--connect-line) !important; border-radius: 7px;
 }
 body.nt-operator-view:not(.login) #devListToolbarSpan select { padding-right: 2.5rem !important; }
+body:not(.login):is(.nt-operator-view, .nt-full-admin) #devListToolbarSort > #sortselect {
+    margin-inline-start: 8px;
+}
+body.nt-operator-view.nt-connect-dark:not(.login) #devListToolbarSpan input::placeholder,
+body.nt-operator-view.nt-connect-dark:not(.login) #xxAddAgentModal .nt-access-editor :is(input, textarea)::placeholder {
+    color: var(--connect-muted) !important;
+    opacity: 1;
+}
+body.nt-operator-view.nt-connect-dark:not(.login) #p1title #devListToolbarViewIcons .viewSelectorSel {
+    color: var(--connect-action);
+    background-color: var(--connect-action-bg) !important;
+    border-radius: 6px;
+}
 body.nt-operator-view:not(.login) #ntDeviceDashboard .nt-device-grid-heading > span { color: var(--connect-muted); }
 body.nt-operator-view:not(.login) #ntDeviceDashboard .nt-device-card { background: var(--connect-surface); border-color: var(--connect-line); color: var(--connect-ink); }
 body.nt-operator-view:not(.login) #ntDeviceDashboard .nt-device-icon { background: var(--connect-action-bg); color: var(--connect-action); }
@@ -4746,6 +4759,28 @@ body.nt-operator-view:not(.login) .modal-body b { color: var(--connect-ink) !imp
 body.nt-operator-view:not(.login) .modal-body .nt-access-note,
 body.nt-operator-view:not(.login) .modal-body .nt-ssh-intro,
 body.nt-operator-view:not(.login) .modal-body small { color: var(--connect-muted) !important; }
+body.nt-operator-view:not(.login) #xxAddAgentModal .nt-access-editor .nt-access-target {
+    color: var(--connect-ink);
+}
+body.nt-operator-view:not(.login) #xxAddAgentModal .nt-access-editor .nt-access-badge {
+    color: var(--connect-action);
+    background: var(--connect-action-bg);
+    border-color: var(--connect-line);
+}
+body.nt-operator-view:not(.login) #xxAddAgentModal .nt-access-editor .nt-access-reason {
+    color: var(--connect-ink);
+    background: var(--connect-raised);
+    border-color: var(--connect-line);
+}
+body.nt-operator-view:not(.login) #xxAddAgentModal .nt-access-editor #ntAccReqStatus.is-error {
+    color: #9c2638;
+}
+body.nt-operator-view.nt-connect-dark:not(.login) #xxAddAgentModal .nt-access-editor #ntAccReqStatus.is-error {
+    color: #ffb5bd;
+}
+body.nt-operator-view.nt-connect-dark:not(.login) :is(#devListToolbarSpan, #xxAddAgentModal .nt-access-editor) select {
+    color-scheme: dark;
+}
 body.nt-operator-view:not(.login) .modal-body input:not([type=checkbox]),
 body.nt-operator-view:not(.login) .modal-body select,
 body.nt-operator-view:not(.login) .modal-body textarea {
@@ -5559,9 +5594,11 @@ body.nt-full-admin.nt-connect-dark.nt-admin-dark-preview:not(.login) #ntDeviceDa
 body.nt-full-admin.nt-connect-dark.nt-admin-dark-preview:not(.login) #ntDeviceDashboard .nt-device-platform.is-ssh { color: #e1d5ff; }
 body.nt-full-admin.nt-connect-dark.nt-admin-dark-preview:not(.login) #ntDeviceDashboard .nt-device-connect { color: #b5f0dc; background: #35534b; border-color: #8ccbb6; }
 body.nt-full-admin.nt-connect-dark.nt-admin-dark-preview:not(.login) #ntDeviceDashboard .nt-device-connect:is(:hover, :focus-visible) { color: #e3fff5; background: #426a5c; border-color: #b5f0dc; box-shadow: none; }
-body.nt-full-admin.nt-connect-dark.nt-admin-dark-preview:not(.login) #ntDeviceDashboard :is(.nt-device-status.is-online, .nt-device-status.is-agentless-on) { color: #a7e7cb; box-shadow: none; }
-body.nt-full-admin.nt-connect-dark.nt-admin-dark-preview:not(.login) #ntDeviceDashboard .nt-device-status.is-offline { color: #ffb5bd; box-shadow: none; }
-body.nt-full-admin.nt-connect-dark.nt-admin-dark-preview:not(.login) #ntDeviceDashboard :is(.nt-device-status.is-warning, .nt-device-status.is-agentless-off) { color: #ffdb9b; box-shadow: none; }
+body.nt-connect-dark:not(.login):is(.nt-operator-view, .nt-full-admin.nt-admin-dark-preview) #ntDeviceDashboard :is(.nt-device-status.is-online, .nt-device-status.is-agentless-on) { color: #a7e7cb; box-shadow: none; }
+body.nt-connect-dark:not(.login):is(.nt-operator-view, .nt-full-admin.nt-admin-dark-preview) #ntDeviceDashboard .nt-device-status.is-offline { color: #ffb5bd; box-shadow: none; }
+body.nt-connect-dark:not(.login):is(.nt-operator-view, .nt-full-admin.nt-admin-dark-preview) #ntDeviceDashboard :is(.nt-device-status.is-warning, .nt-device-status.is-agentless-off) { color: #ffdb9b; box-shadow: none; }
+body.nt-operator-view.nt-connect-dark:not(.login) #ntDeviceDashboard .nt-device-status.is-ssh { color: var(--connect-action); box-shadow: none; }
+body.nt-operator-view.nt-connect-dark:not(.login) #ntDeviceDashboard .nt-device-status.is-agentless { color: var(--connect-muted); box-shadow: none; }
 body.nt-full-admin.nt-connect-dark.nt-admin-dark-preview:not(.login) #ntDeviceDashboard .nt-device-empty { color: var(--connect-muted); background: var(--connect-surface); border-color: var(--connect-line); }
 body.nt-full-admin.nt-connect-dark.nt-admin-dark-preview:not(.login) #ntDeviceDashboard .nt-device-tab { color: var(--connect-muted); background: var(--connect-raised); border-color: var(--connect-line); }
 body.nt-full-admin.nt-connect-dark.nt-admin-dark-preview:not(.login) #ntDeviceDashboard .nt-device-tab:is(:hover, .is-active) { color: var(--connect-action); background: var(--connect-action-bg); border-color: #b8a4d1; }
