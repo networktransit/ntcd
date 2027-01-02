@@ -115,8 +115,8 @@ test('hidden legacy toolbar controls are removed from the Tab order in card view
             assert.equal(state.visible[id].inert, false, `${id} not inert`);
         }
 
-        // Real Tab sequence from Select All through the visible toolbar.
-        await page.locator('#SelectAllButton').focus();
+        // Real Tab sequence from search through the visible toolbar.
+        await page.locator('#SearchInput').focus();
         const sequence = [await page.evaluate(() => document.activeElement.id)];
         for (let i = 0; i < 12; i++) {
             await page.keyboard.press('Tab');

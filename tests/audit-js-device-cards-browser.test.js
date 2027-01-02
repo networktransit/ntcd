@@ -125,21 +125,21 @@ test('admin device cards show availability, disable offline Connect, keep detail
         assert.match(statusRequests[0], /ids=node%2Fagentless-ok%2Cnode%2Fagentless-down/);
 
         assert.equal(byId['node/online'].connect.disabled, false);
-        assert.equal(byId['node/online'].connect.text, '', 'Connect button is icon-only');
+        assert.equal(byId['node/online'].connect.text, 'Connect', 'administrator cards label the primary action');
         assert.equal(byId['node/online'].connect.iconClasses.some(c => c.includes('fa-arrow-right-to-bracket')), true);
         assert.equal(byId['node/online'].connect.ariaLabel, 'Connect to Online Host');
         assert.equal(byId['node/online'].connect.title, 'Connect to Online Host');
         assert.equal(byId['node/ssh'].connect.disabled, false);
-        assert.equal(byId['node/ssh'].connect.text, '');
+        assert.equal(byId['node/ssh'].connect.text, 'Connect');
         assert.equal(byId['node/agentless-ok'].connect.disabled, false);
-        assert.equal(byId['node/agentless-ok'].connect.text, '');
+        assert.equal(byId['node/agentless-ok'].connect.text, 'Connect');
         assert.equal(byId['node/offline'].connect.disabled, true, 'offline Connect is disabled');
-        assert.equal(byId['node/offline'].connect.text, '', 'offline Connect is icon-only');
+        assert.equal(byId['node/offline'].connect.text, 'Connect', 'offline Connect keeps the visible label');
         assert.equal(byId['node/offline'].connect.iconClasses.some(c => c.includes('fa-ban')), true);
         assert.equal(byId['node/offline'].connect.ariaLabel, 'Connect to Offline Host unavailable: Offline');
         assert.equal(byId['node/offline'].connect.title, 'Connect unavailable: device is offline');
         assert.equal(byId['node/agentless-down'].connect.disabled, true, 'unreachable Connect is disabled');
-        assert.equal(byId['node/agentless-down'].connect.text, '', 'unreachable Connect is icon-only');
+        assert.equal(byId['node/agentless-down'].connect.text, 'Connect', 'unreachable Connect keeps the visible label');
         assert.equal(byId['node/agentless-down'].connect.iconClasses.some(c => c.includes('fa-ban')), true);
         assert.equal(byId['node/agentless-down'].connect.ariaLabel, 'Connect to Agentless Down unavailable: Unreachable');
 

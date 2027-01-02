@@ -143,7 +143,7 @@ test('hidden page load resolves delayed userinfo, removes the loading gate and d
         assert.equal(visible.settingsCount, 1);
         assert.equal(visible.devicesCount, 1);
         assert.equal(visible.loading, false);
-        assert.deepEqual(visible.labels, ['Workspace', 'Administration']);
+        assert.deepEqual(visible.labels, ['Workspace', 'Activity', 'Access Management', 'System']);
         assert.deepEqual(errors, []);
         await page.close();
     } finally {
@@ -195,7 +195,7 @@ test('admin shell breadcrumb and admin-only labels are removed on demotion and r
         }));
         assert.equal(promoted.crumbs, 1, 'breadcrumb is restored once on promotion');
         assert.equal(promoted.crumbParent, 'masthead');
-        assert.deepEqual(promoted.labels, ['Workspace', 'Administration']);
+        assert.deepEqual(promoted.labels, ['Workspace', 'Activity', 'Access Management', 'System']);
         assert.deepEqual(errors, []);
         await page.close();
     } finally {
@@ -225,7 +225,7 @@ test('normal visible page load still resolves role and finishes navigation insta
         assert.equal(state.hidden, false);
         assert.equal(state.settingsCount, 1);
         assert.equal(state.liveCount, 1);
-        assert.deepEqual(state.labels, ['Workspace', 'Administration']);
+        assert.deepEqual(state.labels, ['Workspace', 'Activity', 'Access Management', 'System']);
         assert.equal(state.loading, false);
 
         // Repeated visible interval ticks stay idempotent (no duplicate entries).

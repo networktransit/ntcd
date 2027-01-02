@@ -1820,6 +1820,50 @@
                 if (!active || active === document.body || !window.ntNavPanelVisible(active)) { if (target) focusPanel(target); else focusNative(); }
             }, 0);
         }
+        var workspaceRoutes = {
+            ntSessionPolicyPanel: ['session-policy', 'LeftMenuSessionPolicy'],
+            ntLiveSessionsPanel: ['live-sessions', 'LeftMenuLiveSessions'],
+            ntVaultPanel: ['credential-vault', 'LeftMenuVault'],
+            ntAccessPanel: ['access-control', 'LeftMenuAccess'],
+            ntSettingsPanel: ['settings', 'LeftMenuSettings']
+        };
+        var restoringWorkspace = false;
+        function canRouteWorkspaces() {
+            return !!(window.history && window.location && window.userinfo && Number(window.userinfo.siteadmin) === 0xFFFFFFFF);
+        }
+        function workspaceFromLocation() {
+            return Object.keys(workspaceRoutes).find(function (id) {
+                return window.location.hash === '#connect-' + workspaceRoutes[id][0];
+            });
+        }
+        function saveWorkspace(panel) {
+            if (restoringWorkspace || !canRouteWorkspaces()) return;
+            var route = panel && workspaceRoutes[panel.id];
+            try {
+                if (route && window.location.hash !== '#connect-' + route[0]) {
+                    window.history.pushState(null, '', '#connect-' + route[0]);
+                } else if (!route && workspaceFromLocation()) {
+                    window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+                }
+            } catch (ignoreHistory) { }
+        }
+        if (window.addEventListener) window.addEventListener('popstate', function () {
+            if (!canRouteWorkspaces()) return;
+            var id = workspaceFromLocation();
+            var current = visiblePanel();
+            restoringWorkspace = true;
+            try {
+                if (id) {
+                    var item = document.getElementById(workspaceRoutes[id][1]);
+                    if (item && registrations[id] && (!current || current.id !== id)) item.click();
+                } else if (current && registrations[current.id]) {
+                    registrations[current.id].hide();
+                    if (typeof window.ntClearActiveNav === 'function') window.ntClearActiveNav();
+                }
+            } finally {
+                restoringWorkspace = false;
+            }
+        });
         document.addEventListener('close', scheduleHandoff, true);
         document.addEventListener('hidden.bs.modal', scheduleHandoff, true);
         if (window.MutationObserver && document.documentElement) {
@@ -1856,6 +1900,7 @@
             shown: function (panel) {
                 switching = false; acquire();
                 if (!panel) return;
+                saveWorkspace(panel);
                 if (modalOwnsFocus()) pending = { panel: panel, revision: window.ntNavigationRevision };
                 else { pending = null; focusPanel(panel); }
             },
@@ -1881,6 +1926,7 @@
             },
             hidden: function () {
                 if (!switching && !visiblePanel()) {
+                    saveWorkspace(null);
                     if (modalOwnsFocus()) pending = { panel: null, revision: window.ntNavigationRevision };
                     else if (pending && pending.panel) pending = null;
                     release();
@@ -1969,6 +2015,8 @@
             else if (active === 'LeftMenuMyEvents') {
                 var workspaceView = Number(window.xxcurrentView);
                 workspaceName = workspaceView === 3 ? 'Events' : (workspaceView === 60 ? 'Report' : 'Summary');
+            } else if (active === 'LeftMenuMyUsers' && window.userinfo && Number(window.userinfo.siteadmin) === 0xFFFFFFFF) {
+                workspaceName = 'Users';
             } else {
                 workspaceName = navigationLabels[active] || '';
             }
@@ -2003,6 +2051,9 @@
     var nativeNavOrder = ['LeftMenuMyDevices', 'LeftMenuMyEvents', 'LeftMenuRecordedEvents', 'LeftMenuMyFiles',
         'LeftMenuSessionPolicy', 'LeftMenuLiveSessions', 'LeftMenuVault', 'LeftMenuAccess', 'LeftMenuMyUsers',
         'LeftMenuSettings', 'LeftMenuMyAccount', 'LeftMenuMyServer'];
+    var adminNavOrder = ['LeftMenuMyDevices', 'LeftMenuMyFiles', 'LeftMenuLiveSessions', 'LeftMenuRecordedEvents',
+        'LeftMenuMyEvents', 'LeftMenuMyUsers', 'LeftMenuAccess', 'LeftMenuSessionPolicy', 'LeftMenuVault',
+        'LeftMenuSettings', 'LeftMenuMyServer', 'LeftMenuMyAccount'];
 
     function setNativeNavLabel(control, label) {
         if (!control) return;
@@ -2026,9 +2077,9 @@
 
     // Keep the DOM order aligned with the visible order without dropping
     // items that are hidden by MeshCentral's permission/feature gates.
-    function reorderNativeNavigation() {
+    function reorderNativeNavigation(adminView) {
         var groups = [];
-        nativeNavOrder.forEach(function (id) {
+        (adminView ? adminNavOrder : nativeNavOrder).forEach(function (id) {
             var el = document.getElementById(id);
             if (!el || !el.parentNode) return;
             var group = null;
@@ -2094,14 +2145,33 @@
         Object.keys(navigationLabels).forEach(function (id) {
             var control = document.getElementById(id);
             if (!control) return;
-            var label = (id === 'LeftMenuMyDevices') ? devicesLabel : navigationLabels[id];
+            var label = (id === 'LeftMenuMyDevices') ? devicesLabel : (id === 'LeftMenuMyUsers' && adminView ? 'Users' : navigationLabels[id]);
             setNativeNavLabel(control, label);
             if (control.getAttribute('data-nt-nav-bound') !== '1') {
                 control.setAttribute('data-nt-nav-bound', '1');
                 control.addEventListener('click', function () { window.setTimeout(syncActiveNavigation, 0); }, false);
             }
         });
-        reorderNativeNavigation();
+        reorderNativeNavigation(adminView);
+        if (adminView) {
+            var newUser = document.getElementById('UserNewAccountButton');
+            if (newUser && newUser.value !== 'New user') newUser.value = 'New user';
+            var userToolbar = document.getElementById('p4toolbarActions');
+            var userSearch = document.getElementById('UserSearchInput');
+            if (userToolbar && userSearch && newUser) {
+                var searchWrap = userSearch.parentNode;
+                var group = newUser.parentNode;
+                if (searchWrap.parentNode === group && group.firstElementChild !== searchWrap) {
+                    group.insertBefore(searchWrap, group.firstChild);
+                    group.insertBefore(newUser, searchWrap.nextSibling);
+                }
+                if (userSearch.placeholder !== 'Search users') userSearch.placeholder = 'Search users';
+                if (userSearch.getAttribute('aria-label') !== 'Search users') userSearch.setAttribute('aria-label', 'Search users');
+            }
+        }
+        var usersTitle = document.querySelector('#p4title > :first-child');
+        var usersLabel = adminView ? 'Users' : 'Users Account';
+        if (usersTitle && usersTitle.textContent !== usersLabel) usersTitle.textContent = usersLabel;
         var rail = document.getElementById('page_leftbar');
         if (rail) {
             var primaryNav = rail.querySelector ? rail.querySelector('nav') : null;
@@ -2763,6 +2833,8 @@
         var protocol = (workspace.querySelector('[data-audit-protocol]') || {}).value || 'all';
         query = query.toLowerCase().trim();
         var visible = 0, total = 0;
+        var picker = workspace.querySelector('[data-audit-picker]');
+        if (picker) picker.options.length = 0;
         Array.prototype.forEach.call(workspace.querySelectorAll('[data-audit-entry]'), function (item) {
             total++;
             var matchesQuery = !query || item.getAttribute('data-audit-search-text').indexOf(query) >= 0;
@@ -2771,7 +2843,30 @@
             if (show) visible++;
             item.hidden = !show;
             if (item.style) item.style.display = show ? '' : 'none';
+            if (show && picker) {
+                var option = document.createElement('option');
+                var copy = item.querySelector('.nt-audit-recording-copy');
+                option.textContent = Array.prototype.map.call(copy.children, function (part) {
+                    return part.textContent.trim();
+                }).filter(Boolean).join(' · ');
+                option.value = String(total - 1);
+                picker.appendChild(option);
+            }
         });
+        if (picker) {
+            var selected = workspace.querySelectorAll('[data-audit-entry]');
+            var selectedIndex = Array.prototype.findIndex.call(selected, function (item) { return item.classList.contains('is-selected') && !item.hidden; });
+            if (selectedIndex < 0 && visible) {
+                var prompt = document.createElement('option');
+                prompt.textContent = 'Choose a recording';
+                prompt.value = '';
+                prompt.disabled = true;
+                picker.insertBefore(prompt, picker.firstChild);
+            }
+            picker.value = selectedIndex < 0 ? '' : String(selectedIndex);
+            picker.disabled = !visible;
+            picker.parentNode.hidden = !visible;
+        }
         var noResults = workspace.querySelector('[data-audit-no-results]');
         if (noResults) {
             var empty = (total > 0) && (visible === 0);
@@ -2837,17 +2932,24 @@
         var countHtml = webAuditState.ready
             ? ('<strong>' + total + '</strong> ' + (total === 1 ? 'session' : 'sessions'))
             : 'Loading sessions…';
-        workspace.innerHTML = '<header class="nt-audit-toolbar"><div><span class="nt-audit-eyebrow">AUDIT EVIDENCE</span><h2>Recorded sessions</h2><p>Replay privileged access and investigate who connected, where they connected and what occurred.</p></div>' +
+        workspace.innerHTML = '<header class="nt-audit-toolbar"><div><h2>Recorded sessions</h2><p>Find a recorded session and review its evidence.</p></div>' +
             '<div class="nt-audit-filters"><label><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input data-audit-search type="search" aria-label="Search sessions by user or device" placeholder="Search user or device"></label>' +
             '<select data-audit-protocol aria-label="Filter by protocol"><option value="all">All protocols</option><option value="Desktop">Desktop</option><option value="SSH">SSH</option><option value="Web">Web</option></select>' +
             '<button type="button" data-audit-refresh title="Refresh recordings" aria-label="Refresh recordings"><i class="fa-solid fa-rotate" aria-hidden="true"></i></button></div></header>' +
-            '<div class="nt-audit-summary"><span data-audit-count>' + countHtml + '</span><span><i class="fa-solid fa-shield-halved"></i> Native access controls retained</span><span><i class="fa-solid fa-user-shield"></i> Permission-scoped access</span></div>' +
+            '<div class="nt-audit-summary"><span data-audit-count>' + countHtml + '</span></div>' +
+            '<label class="nt-audit-picker" hidden>Recording<select data-audit-picker aria-label="Recording"></select></label>' +
             '<div class="nt-audit-layout"><aside class="nt-audit-list" aria-label="Recorded sessions">' + auditListHtml(recordings, webSessions) +
             '<div class="nt-audit-empty nt-audit-no-results" data-audit-no-results role="status" aria-live="polite" style="display:none"><h3>No sessions match your search</h3><p>Try a different search term or protocol filter.</p></div></aside>' +
             '<section class="nt-audit-detail" aria-live="polite"></section></div>';
         if (searchValue) { var si = workspace.querySelector('[data-audit-search]'); if (si) si.value = searchValue; }
         if (protocolValue) { var pi = workspace.querySelector('[data-audit-protocol]'); if (pi) pi.value = protocolValue; }
         bindAuditList(workspace, recordings);
+        var picker = workspace.querySelector('[data-audit-picker]');
+        if (picker) picker.addEventListener('change', function () {
+            if (picker.value === '') return;
+            var selected = workspace.querySelectorAll('[data-audit-entry]')[Number(picker.value)];
+            if (selected && !selected.hidden) selected.click();
+        });
         workspace.querySelector('[data-audit-search]').addEventListener('input', function () { filterAuditList(workspace); });
         workspace.querySelector('[data-audit-protocol]').addEventListener('change', function () { filterAuditList(workspace); });
         workspace.querySelector('[data-audit-refresh]').addEventListener('click', function () {
@@ -3534,7 +3636,7 @@
         return '<div class="nt-server-stat-bar' + tone + '"><span style="width:' + width.toFixed(1) + '%"></span></div>';
     }
 
-    function renderServerStatistics(panel) {
+    function renderServerStatistics(panel, afterResources) {
         var existing = document.getElementById('ntServerStatsSummary');
         if (!isAdminUser()) {
             if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
@@ -3600,13 +3702,14 @@
             if (!intro) {
                 intro = document.createElement('p');
                 intro.id = 'ntAdminDevicesIntro';
-                intro.textContent = 'Monitor your environment and connect to the resources you manage.';
+                intro.textContent = 'Find and connect to your devices and web applications.';
             }
             if (header.nextSibling !== intro) panel.insertBefore(intro, header.nextSibling);
-            if (intro.nextSibling !== section) panel.insertBefore(section, intro.nextSibling);
+            if (!afterResources && intro.nextSibling !== section) panel.insertBefore(section, intro.nextSibling);
         } else if (section.parentNode !== panel) {
-            panel.insertBefore(section, panel.firstChild);
+            if (!afterResources) panel.insertBefore(section, panel.firstChild);
         }
+        if (afterResources) afterResources.appendChild(section);
     }
 
     function render(list) {
@@ -3636,8 +3739,6 @@
             : null;
         root.textContent = '';
 
-        renderServerStatistics(panel);
-
         var title = document.createElement('div');
         title.className = 'nt-device-grid-heading';
         title.innerHTML = isAdminUser()
@@ -3661,16 +3762,19 @@
             all.forEach(function (n) { var k = deviceGroupKey(n); if (counts[k] != null) counts[k]++; });
             var tabs = document.createElement('div');
             tabs.className = 'nt-device-tabs';
-            [['all', 'All devices'], ['ssh', 'SSH'], ['windows', 'Windows'], ['linux', 'Linux'], ['webapp', 'Web Application']].forEach(function (t) {
+            [['all', 'All resources'], ['ssh', 'SSH'], ['windows', 'Windows'], ['linux', 'Linux'], ['webapp', 'Web Application']].forEach(function (t) {
                 var tab = document.createElement('button');
                 tab.type = 'button';
                 tab.className = 'nt-device-tab' + (deviceGroupTab === t[0] ? ' is-active' : '');
+                tab.setAttribute('data-nt-resource-type', t[0]);
                 tab.textContent = t[1] + ' (' + counts[t[0]] + ')';
                 tab.setAttribute('aria-pressed', deviceGroupTab === t[0] ? 'true' : 'false');
                 tab.addEventListener('click', function () {
                     deviceGroupTab = t[0];
                     lastSignature = '';
                     refresh();
+                    var currentTab = root.querySelector('[data-nt-resource-type="' + t[0] + '"]');
+                    if (currentTab) currentTab.focus({ preventScroll: true });
                 });
                 tabs.appendChild(tab);
             });
@@ -3720,7 +3824,7 @@
             name.textContent = escapeText(node.name || node.rname || 'Unnamed device');
             var address = document.createElement('small');
             address.className = 'nt-device-address';
-            address.textContent = 'IP / Host: ' + escapeText(displayAddress(node));
+            address.textContent = (isAdminUser() ? '' : 'IP / Host: ') + escapeText(displayAddress(node));
             nameWrap.appendChild(name);
             if (node && (node.critical === true || node.critical === 1 || node.critical === 'true')) {
                 var critBadge = document.createElement('span');
@@ -3732,7 +3836,30 @@
             }
             nameWrap.appendChild(address);
             top.appendChild(nameWrap);
-            card.appendChild(top);
+            if (isAdminUser() && node._id && typeof window.p1devcheck === 'function') {
+                var identity = document.createElement('div');
+                identity.className = 'nt-device-card-identity';
+                identity.appendChild(top);
+                var selection = document.createElement('input');
+                selection.type = 'checkbox';
+                selection.className = 'nt-device-card-selector';
+                selection.value = 'devid_' + node._id;
+                selection.checked = cardIsSelected(node._id);
+                selection.setAttribute('aria-label', 'Select ' + (node.name || node.rname || 'device'));
+                selection.setAttribute('data-nt-card-action', 'select');
+                selection.addEventListener('click', function (event) { event.stopPropagation(); });
+                selection.addEventListener('change', function (event) {
+                    window.p1devcheck(event);
+                    Array.prototype.forEach.call(document.querySelectorAll('#xdevices .DeviceCheckbox'), function (box) {
+                        if (box.value === selection.value) box.checked = cardIsSelected(node._id);
+                    });
+                    syncDeviceCardSelection();
+                });
+                identity.appendChild(selection);
+                card.appendChild(identity);
+            } else {
+                card.appendChild(top);
+            }
 
             var meta = document.createElement('div');
             meta.className = 'nt-device-card-meta';
@@ -3740,7 +3867,12 @@
             platform.className = 'nt-device-platform is-' + os.key;
             platform.appendChild(makeIcon(os.icon, os.style));
             platform.appendChild(document.createTextNode(' ' + os.label));
-            meta.appendChild(platform);
+            if (isAdminUser()) {
+                address.appendChild(document.createTextNode(' · '));
+                address.appendChild(platform);
+            } else {
+                meta.appendChild(platform);
+            }
 
             var statusPill = document.createElement('span');
             statusPill.className = 'nt-device-status is-' + status.key;
@@ -3764,8 +3896,7 @@
                 meta.appendChild(editBtn);
             }
 
-            // NTCD single-click connect: an icon-only button is always the last
-            // meta child so Connect is rightmost and most prominent on the card.
+            // Keep Connect last so it is the rightmost action on the card.
             if (connectable && !unavailable) {
                 var connectBtn = document.createElement('button');
                 connectBtn.type = 'button';
@@ -3774,6 +3905,7 @@
                 connectBtn.title = 'Connect to ' + (node.name || 'device');
                 connectBtn.setAttribute('aria-label', connectBtn.title);
                 connectBtn.appendChild(makeIcon('fa-arrow-right-to-bracket', 'fa-solid'));
+                if (isAdminUser()) connectBtn.appendChild(document.createTextNode('Connect'));
                 connectBtn.addEventListener('click', function (event) {
                     event.preventDefault();
                     event.stopPropagation();
@@ -3792,6 +3924,7 @@
                 offlineBtn.title = 'Connect unavailable: device is ' + status.label.toLowerCase();
                 offlineBtn.setAttribute('aria-label', 'Connect to ' + (node.name || 'device') + ' unavailable: ' + status.label);
                 offlineBtn.appendChild(makeIcon('fa-ban', 'fa-solid'));
+                if (isAdminUser()) offlineBtn.appendChild(document.createTextNode('Connect'));
                 meta.appendChild(offlineBtn);
             }
 
@@ -3827,6 +3960,8 @@
             grid.appendChild(empty);
         }
         root.appendChild(grid);
+        renderServerStatistics(panel, isAdminUser() ? root : null);
+        if (isAdminUser()) refineAdminDeviceToolbar(panel, toolbar);
         if (isAdminUser()) renderGroupsSection(root);
         native.classList.add('nt-native-devices-hidden');
         syncDeviceCardSelection();
@@ -3843,6 +3978,41 @@
                 }
                 break;
             }
+        }
+    }
+
+    function refineAdminDeviceToolbar(panel, toolbar) {
+        var header = document.getElementById('p1title');
+        if (!toolbar || toolbar.parentNode !== panel || !header || header.parentNode !== panel || !header.querySelector) return;
+        var view = header.querySelector('#devListToolbarViewIcons');
+        if (view) toolbar.appendChild(view);
+        var add = document.getElementById('AddDevicesButton');
+        var agent = document.getElementById('ntAgentInstallerButton');
+        var enforce = document.getElementById('ntEnforceCmdButton');
+        if (add && (agent || enforce)) {
+            var management = document.getElementById('ntDeviceManagement');
+            if (!management) {
+                management = document.createElement('details');
+                management.id = 'ntDeviceManagement';
+                management.className = 'nt-refinement-dropdown';
+                management.innerHTML = '<summary class="nt-summary-btn">Device management</summary><div class="nt-refinement-dropdown-items"></div>';
+                add.insertAdjacentElement('afterend', management);
+            }
+            var items = management.querySelector('.nt-refinement-dropdown-items');
+            [agent, enforce].forEach(function (action) {
+                if (action && action.parentNode !== items) items.appendChild(action);
+            });
+        }
+        var search = document.getElementById('SearchInput');
+        if (!search || !search.parentNode) return;
+        var controls = search.parentNode;
+        var clear = document.getElementById('SearchInputClearButton');
+        var filter = document.getElementById('DevFilterSelect');
+        if (search.placeholder !== 'Search devices') search.placeholder = 'Search devices';
+        if (search !== controls.firstElementChild) {
+            [search, clear, filter].reverse().forEach(function (control) {
+                if (control && control.parentNode === controls) controls.insertBefore(control, controls.firstChild);
+            });
         }
     }
 
@@ -3881,7 +4051,10 @@
     function syncDeviceCardSelection() {
         var cards = (typeof document.querySelectorAll === 'function') ? document.querySelectorAll('#ntDeviceCards .nt-device-card[data-nt-card-kind="device"]') : [];
         for (var i = 0; i < cards.length; i++) {
-            applyCardSelection(cards[i], cardIsSelected(cards[i].getAttribute('data-nt-card-id')));
+            var selected = cardIsSelected(cards[i].getAttribute('data-nt-card-id'));
+            applyCardSelection(cards[i], selected);
+            var checkbox = cards[i].querySelector && cards[i].querySelector('.nt-device-card-selector');
+            if (checkbox && checkbox.checked !== selected) checkbox.checked = selected;
         }
     }
 
@@ -3966,7 +4139,12 @@
             platform.className = 'nt-device-platform is-ssh';
             platform.appendChild(makeIcon('fa-globe', 'fa-solid'));
             platform.appendChild(document.createTextNode(' Web application'));
-            meta.appendChild(platform);
+            if (isFullAdminUser()) {
+                address.appendChild(document.createTextNode(' · '));
+                address.appendChild(platform);
+            } else {
+                meta.appendChild(platform);
+            }
             if (isFullAdminUser()) {
                 var appGroupBtn = document.createElement('button');
                 appGroupBtn.type = 'button';
@@ -3989,6 +4167,7 @@
             connect.title = 'Connect to ' + (app.name || 'web application');
             connect.setAttribute('aria-label', connect.title);
             connect.appendChild(makeIcon('fa-arrow-right-to-bracket', 'fa-solid'));
+            if (isFullAdminUser()) connect.appendChild(document.createTextNode('Connect'));
             connect.addEventListener('click', function (event) { event.preventDefault(); event.stopPropagation(); openWebApp(app); });
             meta.appendChild(connect);
             card.appendChild(meta);
@@ -4066,10 +4245,10 @@
         var panel = document.createElement('section');
         panel.id = 'ntGroupsSection';
         panel.className = 'nt-groups-section';
-        var html = '<div class="nt-group-separator-heading"><div><span class="nt-summary-eyebrow">ACCESS CONTROL</span><h2>Access groups</h2><p>Access Groups and the devices assigned to each group.</p></div>' +
+        var html = '<div class="nt-group-separator-heading"><div><h2>Access Groups</h2><p>Review resource assignments and manage group membership.</p></div>' +
             '<div class="nt-groups-controls"><label class="nt-groups-search"><i class="fa-solid fa-magnifying-glass"></i><input id="ntGroupsSearch" type="search" aria-label="Search access groups" placeholder="Search groups or devices..." value="' + escapeHtml(ntGroupsViewSearch) + '"></label>' +
             '<button type="button" class="nt-summary-btn" id="ntGroupsRefresh"><i class="fa-solid fa-rotate"></i> Refresh</button>' +
-            '<button type="button" class="nt-summary-btn is-primary" id="ntGroupsManageGroups"><i class="fa-solid fa-users-gear"></i> Manage Groups</button></div></div>';
+            '<button type="button" class="nt-summary-btn is-primary" id="ntGroupsManageGroups"><i class="fa-solid fa-users-gear" aria-hidden="true"></i> Manage access groups</button></div></div>';
 
         if (ntGroupsViewError && (!ntGroupsView || ntGroupsView.length === 0)) {
             html += '<div class="nt-group-empty-state is-error"><i class="fa-solid fa-triangle-exclamation"></i><strong>Unable to load groups</strong><p>' + escapeHtml(ntGroupsViewError) + '</p><button type="button" class="nt-summary-btn is-primary" id="ntGroupsRetry">Try again</button></div>';
@@ -4086,7 +4265,7 @@
             return;
         }
         if (ntGroupsView.length === 0) {
-            html += '<div class="nt-group-empty-state"><i class="fa-solid fa-users"></i><strong>No access groups yet</strong><p>Create an Access Group using + Add Group or the Manage Groups button.</p><button type="button" class="nt-summary-btn is-primary" id="ntGroupsManageEmpty">Open Group Manager</button></div>';
+            html += '<div class="nt-group-empty-state"><i class="fa-solid fa-users"></i><strong>No access groups yet</strong><p>Use Manage access groups to create the first group.</p></div>';
             panel.innerHTML = html;
             root.appendChild(panel);
             bindGroupsSection(panel);
@@ -4222,8 +4401,6 @@
         if (retryBtn) retryBtn.addEventListener('click', function () { loadGroupsView(true); });
         var manageBtn = panel.querySelector('#ntGroupsManageGroups');
         if (manageBtn) manageBtn.addEventListener('click', function () { if (window.ntAccessGroups && typeof window.ntAccessGroups.openGroupManager === 'function') window.ntAccessGroups.openGroupManager(); });
-        var manageEmpty = panel.querySelector('#ntGroupsManageEmpty');
-        if (manageEmpty) manageEmpty.addEventListener('click', function () { if (window.ntAccessGroups && typeof window.ntAccessGroups.openGroupManager === 'function') window.ntAccessGroups.openGroupManager(); });
         Array.prototype.forEach.call(panel.querySelectorAll('[data-nt-group-toggle]'), function (btn) {
             btn.addEventListener('click', function (event) {
                 event.preventDefault();
@@ -4487,10 +4664,11 @@
         panel.id = 'ntSummaryDashboard';
         panel.className = 'nt-summary-dashboard';
         var html = '<div class="nt-summary-head"><div><span class="nt-summary-eyebrow">CONNECT ANALYTICS</span><h2>Access Summary</h2><p>Understand access patterns, session activity and peak connection times.</p></div>' +
-            '<div class="nt-summary-actions">' +
+            '<details class="nt-refinement-dropdown nt-summary-actions"><summary class="nt-summary-btn">Export</summary>' +
+            '<div class="nt-refinement-dropdown-items">' +
             '<button type="button" class="nt-summary-btn" id="ntSummaryDownloadCsv"><i class="fa-solid fa-file-lines" aria-hidden="true"></i> Download CSV</button>' +
-            '<button type="button" class="nt-summary-btn is-primary" id="ntSummaryDownloadHtml"><i class="fa-solid fa-file-code" aria-hidden="true"></i> Download HTML Report</button>' +
-            '</div></div>' +
+            '<button type="button" class="nt-summary-btn" id="ntSummaryDownloadHtml"><i class="fa-solid fa-file-code" aria-hidden="true"></i> Download HTML report</button>' +
+            '</div></details></div>' +
             '<div class="nt-summary-controls"><select class="nt-summary-range-select" id="ntSummaryRange" aria-label="Summary time range">' +
             [[30, 'Last 30 days'], [7, 'Last 7 days'], [0, 'All time'], ['custom', 'Custom range']].map(function (r) {
                 var active = (r[0] === 'custom') ? ntSummaryCustomDraftOpen : (!ntSummaryCustomDraftOpen && !ntSummaryCustom && ntSummaryDays === r[0]);
@@ -4541,7 +4719,7 @@
         var dayLabels = daily.map(function (d) { return d.date; });
         // Session and Account activity
         var summaryPillTitle = summaryRangeTitle();
-        html += '<section class="nt-summary-panel nt-summary-panel-wide"><div class="nt-summary-panel-head"><div><h3>Sessions and Account Activity</h3><p>Sessions started and successful account logins per day</p></div><span class="nt-summary-panel-pill"' + (summaryPillTitle ? (' title="' + escapeHtml(summaryPillTitle) + '"') : '') + '>' + escapeHtml(summaryRangeLabel()) + '</span></div>';
+        html += '<section class="nt-summary-panel nt-summary-overview-chart"><div class="nt-summary-panel-head"><div><h3>Sessions and Account Activity</h3><p>Sessions started and successful account logins per day</p></div><span class="nt-summary-panel-pill"' + (summaryPillTitle ? (' title="' + escapeHtml(summaryPillTitle) + '"') : '') + '>' + escapeHtml(summaryRangeLabel()) + '</span></div>';
         if (!daily.length) html += '<div class="nt-summary-empty">No activity in this time range.</div>';
         else html += summaryLineChartMarkup([
             { name: 'Sessions', color: '#718bec', values: daily.map(function (d) { return d.sessions || 0; }), unit: 'sessions' },
@@ -4568,7 +4746,7 @@
         // Peak Connection Times per day
         var maxDay = 1;
         daily.forEach(function (d) { if ((d.sessions || 0) > maxDay) maxDay = d.sessions || 0; });
-        html += '<section class="nt-summary-panel nt-summary-panel-wide"><div class="nt-summary-panel-head"><div><h3>Peak Connection Times (per day)</h3><p>Total connections on each day</p></div></div>';
+        html += '<section class="nt-summary-panel nt-summary-panel-wide"><div class="nt-summary-panel-head"><div><h3>Busiest Days</h3><p>Total connections on each day</p></div></div>';
         if (!daily.length) html += '<div class="nt-summary-empty">No daily activity.</div>';
         else {
             html += '<div class="nt-summary-days">';
@@ -4621,7 +4799,7 @@
         var maxHour = 1;
         hourly.forEach(function (h) { if ((h.sessions || 0) > maxHour) maxHour = h.sessions || 0; });
         var topHours = ntSummary.topHours || [];
-        html += '<section class="nt-summary-panel nt-summary-panel-wide"><div class="nt-summary-panel-head"><div><h3>Peak Connection Times</h3><p>Sessions by hour of day</p></div></div>';
+        html += '<section class="nt-summary-panel nt-summary-panel-wide"><div class="nt-summary-panel-head"><div><h3>Busiest Hours</h3><p>Sessions by hour of day</p></div></div>';
         if (!t.sessions) html += '<div class="nt-summary-empty">No connection time data.</div>';
         else {
             html += '<div class="nt-summary-hours">';
@@ -4884,6 +5062,13 @@
         var preview = String(view.value) === '3' || String(view.value) === '5';
         var nativeView = isAdminUser() ? preview : String(view.value) !== '1';
         if (root.hidden !== nativeView) root.hidden = nativeView;
+        var stats = document.getElementById('ntServerStatsSummary');
+        if (stats && isAdminUser()) {
+            var statsParent = nativeView ? root.parentNode : root;
+            if (statsParent && stats.parentNode !== statsParent) {
+                statsParent.insertBefore(stats, nativeView ? native.nextSibling : root.querySelector('#ntGroupsSection'));
+            }
+        }
         var resourcesHeading = document.getElementById('ntAdminResourcesHeading');
         if (resourcesHeading && resourcesHeading.hidden !== nativeView) resourcesHeading.hidden = nativeView;
         var nativeHidden = !nativeView || String(view.value) === '4';
@@ -4983,6 +5168,7 @@
             }).join('|') : '');
         }
         var signature = nodeSignature(list) + '::' + filterState() + '::' + deviceGroupTab + '::' + ntWebApps.map(function (a) { return a.id + a.name + a.url + (a.groups ? a.groups.join(',') : ''); }).join('|') + '::' + (window.ntServerStatsAt || 0) + groupsSig;
+        if (isAdminUser()) refineAdminDeviceToolbar(document.getElementById('p1'), document.getElementById('devListToolbarSpan'));
         if (signature !== lastSignature || !document.getElementById('ntDeviceDashboard')) {
             lastSignature = signature;
             render(visible);
@@ -5268,7 +5454,7 @@
     function webAppGroupChecklistHtml(name, selectedIds) {
         selectedIds = Array.isArray(selectedIds) ? selectedIds : [];
         if (ntWebAppGroups.length === 0) {
-            return '<div class="nt-access-empty-note">No access groups yet. Create one first using <b>+ Add Group</b> on All Devices.</div>';
+                 return '<div class="nt-access-empty-note">No access groups yet. Use <b>Manage access groups</b> on All Devices to create one.</div>';
         }
         var html = '<div class="nt-access-check-list">';
         ntWebAppGroups.forEach(function (g) {
@@ -6376,7 +6562,7 @@
                     '<span class="nt-policy-group-copy"><strong>' + escapeText(g.name || g.id) + '</strong><small>' + deviceCount + ' device' + (deviceCount === 1 ? '' : 's') + ' \u00b7 ' + userCount + ' user' + (userCount === 1 ? '' : 's') + '</small></span>' +
                     '<span class="nt-policy-group-state' + (entry ? ' is-custom' : '') + '">' + (entry ? ('Custom' + ((entry.priority != null) ? (' \u00b7 P' + entry.priority) : '')) : 'Global') + '</span></button>';
             });
-            if (groups.length === 0) html += '<div class="nt-policy-empty">No access groups yet. Create one using + Add Group on All Devices.</div>';
+             if (groups.length === 0) html += '<div class="nt-policy-empty">No access groups yet. Use Manage access groups on All Devices to create one.</div>';
             html += '</div>';
             return html;
         }
@@ -6628,7 +6814,7 @@
             panel.id = PANEL_ID;
             panel.className = 'nt-session-policy-panel';
             panel.style.display = 'none';
-            panel.innerHTML = '<header class="nt-policy-head"><div><span class="nt-policy-eyebrow">ACCESS CONTROL</span><h2>Session Policy</h2><p>NTCD session policy: idle timeout, warning banner, blocked keys, restricted apps and clipboard.</p></div>' +
+            panel.innerHTML = '<header class="nt-policy-head"><div><h2>Session Policy</h2><p>Configure controls during a session. Temporary access approvals are managed in Access Control.</p></div>' +
                 '<button type="button" class="nt-vault-btn nt-vault-close" data-nt-policy-close title="Close" aria-label="Close session policy">×</button></header>' +
                 '<div class="nt-policy-layout"><aside class="nt-policy-list" data-nt-policy-list></aside><section class="nt-policy-editor" id="ntSessionPolicyForm" role="tabpanel" aria-labelledby="ntPolicyTab-global" data-nt-policy-form></section></div>';
             document.body.appendChild(panel);
@@ -7152,7 +7338,7 @@
             var selected = groups.filter(function (g) { return (g.users || []).indexOf(target._id) >= 0; }).map(function (g) { return g.id; });
             var html = '<p class="nt-ssh-intro">Choose the access groups for <b>' + escapeHtml(target.name || target._id) + '</b>. Membership grants access to the devices assigned to those groups and web applications shared with them.</p>';
             if (groups.length === 0) {
-                html += '<div class="nt-access-empty-note">No access groups exist yet. Create one first using <b>+ Add Group</b> on All Devices.</div>';
+                html += '<div class="nt-access-empty-note">No access groups yet. Use <b>Manage access groups</b> on All Devices to create one.</div>';
                 window.setModalContent('xxAddAgent', 'Access Groups', html);
                 window.showModal('xxAddAgentModal', 'idx_dlgOkButton', null);
                 return;
@@ -7524,7 +7710,7 @@
             if (errorMessage) html += '<div class="nt-access-error">' + escapeHtml(errorMessage) + '</div>';
             if ((status && (status < 200 || status >= 300)) || status === 0) html += '<div class="nt-access-error">Unable to load access groups from the server.</div>';
             if (groups.length === 0) {
-                html += '<div class="nt-access-empty-note">No access groups exist yet. Create one first using <b>+ Add Group</b> on All Devices, then assign this device.</div>';
+                html += '<div class="nt-access-empty-note">No access groups yet. Use <b>Manage access groups</b> on All Devices to create one, then assign this device.</div>';
                 window.setModalContent('xxAddAgent', 'Assign Groups', html);
                 window.showModal('xxAddAgentModal', 'idx_dlgOkButton', null);
                 return;
@@ -7582,7 +7768,7 @@
         btn.id = 'ntAddGroupButton';
         btn.className = 'btn btn-secondary btn-sm ms-2';
         btn.title = 'Create and manage access groups for devices and web applications';
-        btn.textContent = '+ Add Group';
+        btn.textContent = 'Manage access groups';
         btn.addEventListener('click', function () { openGroupManager(); });
         addBtn.parentNode.insertBefore(btn, addBtn.nextSibling);
     }
@@ -7808,7 +7994,7 @@
         section.className = 'nt-access-group-section';
         var html = '<label class="nt-access-section-label">Access Groups</label>';
         if (!Array.isArray(groups) || groups.length === 0) {
-            html += '<div class="nt-access-empty-note">No access groups exist yet. Create a group first using <b>+ Add Group</b> on All Devices, then create the account and assign it here.</div>';
+            html += '<div class="nt-access-empty-note">No access groups yet. Use <b>Manage access groups</b> on All Devices to create one, then assign the account.</div>';
         } else {
             html += '<div class="nt-access-group-help">Every new account must belong to at least one access group. The account will only see devices and web applications shared with its groups.</div>';
             html += '<div class="nt-access-check-list">';
@@ -9143,7 +9329,7 @@
     'use strict';
     var PANEL_ID = 'ntAccessPanel';
     var NAV_ID = 'LeftMenuAccess';
-    var state = { open: false, data: null, error: '', tab: 'mine', notice: '', noticeType: '', loading: false, pending: false, refreshAfterMutation: false, poll: null, busy: {} };
+    var state = { open: false, data: null, error: '', tab: null, notice: '', noticeType: '', loading: false, pending: false, refreshAfterMutation: false, poll: null, busy: {} };
 
     function isFullAdmin() {
         return (window.userinfo != null) && (window.userinfo.siteadmin != null) && (Number(window.userinfo.siteadmin) === 0xFFFFFFFF);
@@ -9395,6 +9581,7 @@
         if (state.error) { body.innerHTML = '<div class="nt-vault-empty nt-vault-error"><i class="fa-solid fa-triangle-exclamation"></i> ' + esc(state.error) + '</div>'; return; }
         if (!state.data) { body.innerHTML = '<div class="nt-vault-empty"><i class="fa-solid fa-spinner fa-spin"></i> Loading access control...</div>'; return; }
         var d = state.data, admin = d.me && d.me.isAdmin;
+        if (state.tab === null) state.tab = admin ? 'approvals' : 'mine';
         if (!admin && state.tab !== 'mine') state.tab = 'mine';
         var pendingCount = (d.pending || []).length, activeGrants = (d.grants || []).filter(function (g) { return g.active; }).length;
         var unreviewed = (d.reviews || []).length;
@@ -9410,10 +9597,11 @@
             if (d.policies.global && d.policies.global.enabled) policyCount++;
             policyCount += (d.policies.rows || []).filter(function (p) { return p.enabled; }).length;
         }
-        var tabs = tabBtn('mine', 'My Access', myActive);
+        var tabs = '';
         if (admin) {
-            tabs += tabBtn('approvals', 'Approvals', pendingCount) + tabBtn('grants', 'Active Grants', activeGrants) + tabBtn('reviews', 'Break-glass Reviews', unreviewed) + tabBtn('policies', 'JIT Policies', policyCount);
+            tabs = tabBtn('approvals', 'Approvals', pendingCount) + tabBtn('grants', 'Active Grants', activeGrants) + tabBtn('reviews', 'Break-glass Reviews', unreviewed) + tabBtn('policies', 'JIT Policies', policyCount);
         }
+        tabs += tabBtn('mine', 'My Access', myActive);
         var html = '<div class="nt-vault-tabs" role="tablist" aria-label="Access control sections">' + tabs + (state.notice ? ('<span class="nt-vault-notice ' + esc(state.noticeType) + '">' + esc(state.notice) + '</span>') : '') + '</div>';
         var tabContent = '';
         if (state.tab === 'mine') tabContent = renderMine(d);
@@ -10972,7 +11160,7 @@
             if (stale && stale.parentNode) stale.parentNode.removeChild(stale);
         });
         if (!isFullAdmin) {
-            ['ntAdminBrand', 'ntAdminNavWorkspace', 'ntAdminNavManage', 'ntAdminBreadcrumb'].forEach(function (id) {
+            ['ntAdminBrand', 'ntAdminNavWorkspace', 'ntAdminNavActivity', 'ntAdminNavManage', 'ntAdminNavSystem', 'ntAdminBreadcrumb'].forEach(function (id) {
                 var staleAdminNode = document.getElementById(id);
                 if (staleAdminNode && staleAdminNode.parentNode) staleAdminNode.parentNode.removeChild(staleAdminNode);
             });
@@ -11041,7 +11229,9 @@
             if (index === -1) nav.appendChild(label);
         }
         placeAdminNavLabel('Workspace', 'LeftMenuMyDevices', null);
-        placeAdminNavLabel('Administration', 'LeftMenuSessionPolicy', 'LeftMenuMyFiles', 'Manage');
+        placeAdminNavLabel('Activity', 'LeftMenuLiveSessions', 'LeftMenuMyFiles');
+        placeAdminNavLabel('Access Management', 'LeftMenuMyUsers', 'LeftMenuMyEvents', 'Manage');
+        placeAdminNavLabel('System', 'LeftMenuSettings', 'LeftMenuVault');
         var crumb = document.getElementById('ntAdminBreadcrumb');
         if (!crumb) {
             crumb = document.createElement('nav');

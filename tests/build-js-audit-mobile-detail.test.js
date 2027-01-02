@@ -107,9 +107,10 @@ test('selecting a recording at 390px scrolls the detail heading into view withou
         await page.waitForTimeout(300);
         assert.equal(await page.evaluate(() => window.scrollCalls.length), 0, 'refresh does not scroll the detail');
 
-        const target = page.locator('[data-audit-entry]').nth(1);
-        const targetFile = await target.getAttribute('data-audit-recording');
-        await target.click();
+        const picker = page.getByRole('combobox', { name: 'Recording', exact: true });
+        const otherValue = await picker.evaluate(select => [...select.options].find(option => !option.disabled && option.value !== select.value).value);
+        await picker.focus();
+        await picker.selectOption(otherValue);
         await page.waitForFunction(() => window.scrollCalls.length > 0, null, { timeout: 3000 });
         const calls = await page.evaluate(() => window.scrollCalls.slice());
         assert.equal(calls.length, 1, 'one detail reveal scroll per selection');
@@ -122,7 +123,7 @@ test('selecting a recording at 390px scrolls the detail heading into view withou
             const rect = heading.getBoundingClientRect();
             return rect.top >= 0 && rect.top < window.innerHeight;
         }, null, { timeout: 3000 });
-        const after = await page.evaluate(file => {
+        const after = await page.evaluate(() => {
             const heading = document.querySelector('.nt-audit-detail .nt-audit-detail-head h3');
             const rect = heading.getBoundingClientRect();
             const active = document.activeElement;
@@ -132,14 +133,13 @@ test('selecting a recording at 390px scrolls the detail heading into view withou
                 viewportHeight: window.innerHeight,
                 scrollY: window.scrollY,
                 activeTag: active ? active.tagName : null,
-                activeFile: active ? active.getAttribute('data-audit-recording') : null,
-                selectedFile: file
+                activePicker: active ? active.hasAttribute('data-audit-picker') : false
             };
-        }, targetFile);
+        });
         assert.ok(after.headingTop >= 0 && after.headingTop < after.viewportHeight, 'detail heading is in the viewport after selection');
         assert.ok(after.scrollY > 0, 'page scrolled to reveal the detail');
-        assert.equal(after.activeTag, 'BUTTON', 'scroll does not steal focus from the selected recording');
-        assert.equal(after.activeFile, after.selectedFile, 'focus stays on the clicked recording');
+        assert.equal(after.activeTag, 'SELECT', 'scroll does not steal focus from the recording picker');
+        assert.equal(after.activePicker, true, 'focus stays on the recording picker');
         assert.match(after.headingText, /^Device \d+$/);
         assert.deepEqual(errors, []);
         await page.close();
@@ -152,7 +152,9 @@ test('reduced motion uses auto scrolling and desktop does not scroll the detail'
     const browser = await chromium.launch(fs.existsSync(chrome) ? { executablePath: chrome, headless: true } : { headless: true });
     try {
         const reduced = await openAudit(browser, { width: 390, height: 480, reducedMotion: true });
-        await reduced.page.locator('[data-audit-entry]').nth(1).click();
+        const picker = reduced.page.getByRole('combobox', { name: 'Recording', exact: true });
+        const otherValue = await picker.evaluate(select => [...select.options].find(option => !option.disabled && option.value !== select.value).value);
+        await picker.selectOption(otherValue);
         await reduced.page.waitForFunction(() => window.scrollCalls.length > 0, null, { timeout: 3000 });
         const reducedCalls = await reduced.page.evaluate(() => window.scrollCalls.slice());
         assert.equal(reducedCalls.length, 1);

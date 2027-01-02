@@ -6501,20 +6501,8 @@ body.nt-full-admin:not(.login) #ntAdminBrand small { color: #8999ad; font-size: 
 body.nt-full-admin:not(.login) #page_leftbar > div[style="height:24px"] { display: none; }
 body.nt-full-admin:not(.login) #page_leftbar nav { display: flex; flex-direction: column; gap: 4px; padding: 0; }
 body.nt-full-admin:not(.login) #page_leftbar .nt-admin-nav-label { color: #64758c; font-size: 9px; font-weight: 750; letter-spacing: 1.2px; text-transform: uppercase; margin: 0 10px 5px; }
-body.nt-full-admin:not(.login) #ntAdminNavWorkspace { order: 0; }
-body.nt-full-admin:not(.login) #LeftMenuMyDevices { order: 1; }
-body.nt-full-admin:not(.login) #LeftMenuMyEvents { order: 2; }
-body.nt-full-admin:not(.login) #LeftMenuRecordedEvents { order: 3; }
-body.nt-full-admin:not(.login) #LeftMenuMyFiles { order: 4; }
-body.nt-full-admin:not(.login) #ntAdminNavManage { order: 5; margin-top: 20px !important; }
-body.nt-full-admin:not(.login) #LeftMenuSessionPolicy { order: 6; }
-body.nt-full-admin:not(.login) #LeftMenuLiveSessions { order: 7; }
-body.nt-full-admin:not(.login) #LeftMenuVault { order: 8; }
-body.nt-full-admin:not(.login) #LeftMenuAccess { order: 9; }
-body.nt-full-admin:not(.login) #LeftMenuMyUsers { order: 10; }
-body.nt-full-admin:not(.login) #LeftMenuSettings { order: 11; }
-body.nt-full-admin:not(.login) #LeftMenuMyAccount { order: 12; }
-body.nt-full-admin:not(.login) #LeftMenuMyServer { order: 13; }
+body.nt-full-admin:not(.login) #page_leftbar .nt-admin-nav-label:not(#ntAdminNavWorkspace) { margin-top: 12px !important; }
+body.nt-full-admin #container:has(#userDropdownMenu [data-action="account"]) #LeftMenuMyAccount { display: none !important; }
 body.nt-full-admin:not(.login) #page_leftbar .nav-link { display: flex; align-items: center; justify-content: flex-start; gap: 11px; width: 100%; min-height: 40px; padding: 0 10px !important; text-align: left; border: 0 !important; border-radius: 8px !important; font-size: 12px; font-weight: 600; }
 body.nt-full-admin:not(.login) #page_leftbar .nav-link::after { content: attr(aria-label); font-size: 12px; white-space: nowrap; }
 body.nt-full-admin:not(.login) #page_leftbar .nav-link i { width: 18px; text-align: center; font-size: 15px !important; }
@@ -13342,4 +13330,180 @@ body.nt-full-admin:not(.login) #ntAdminBrand img {
     width: 138px !important;
     max-width: 138px !important;
     height: auto !important;
+}
+
+/* Connect administrator refinement. Keep native actions in the DOM so their
+   permission gates and handlers continue to own visibility and behavior. */
+body.nt-full-admin:not(.login) #p1:has(#ntDeviceDashboard:not([hidden]) #ntGroupsManageGroups) #ntAddGroupButton,
+body.nt-full-admin:not(.login) #p1 .nt-all-devices-eyebrow {
+    display: none !important;
+}
+body.nt-full-admin:not(.login) #ntAdminResourcesHeading {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    margin: 0;
+}
+body.nt-full-admin:not(.login) #devListToolbarSpan #devListToolbarViewIcons {
+    flex-wrap: wrap;
+    min-width: 0;
+}
+body.nt-full-admin:not(.login) #ntDeviceDashboard #ntServerStatsSummary {
+    margin-block: 23px 16px;
+}
+body.nt-full-admin:not(.login) #ntDeviceDashboard .nt-server-stats-grid {
+    gap: 1px;
+    background: var(--connect-line, #e2e9f3);
+    padding: 1px;
+    border-radius: 11px;
+}
+body.nt-full-admin:not(.login) #ntDeviceDashboard .nt-server-stat-card {
+    min-height: 0;
+    padding: 11px 13px;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+}
+body.nt-full-admin:not(.login) #ntDeviceDashboard .nt-server-stat-value {
+    font-size: 17px;
+}
+body.nt-full-admin:not(.nt-operator-view):not(.login) #p1 #ntDeviceDashboard .nt-device-card-meta > .nt-device-connect-icon:not(.nt-device-edit):not(#p1title #AddDevicesButton) {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    gap: 6px !important;
+    width: auto !important;
+    min-width: 0 !important;
+    padding-inline: 8px !important;
+    white-space: nowrap;
+}
+body.nt-full-admin:not(.login) #ntDeviceDashboard .nt-device-card-identity {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    min-width: 0;
+}
+body.nt-full-admin:not(.nt-operator-view):not(.login) #ntDeviceDashboard .nt-device-card-meta {
+    justify-content: flex-end !important;
+}
+body.nt-full-admin:not(.login) #ntDeviceDashboard .nt-device-card-meta > .nt-device-status:first-child {
+    margin-inline-end: auto;
+}
+body.nt-full-admin:not(.login) #ntDeviceDashboard .nt-device-address .nt-device-platform {
+    display: inline;
+    font-size: inherit;
+}
+body:not(.nt-full-admin) #ntDeviceManagement {
+    display: none !important;
+}
+body.nt-full-admin:not(.login) #ntDeviceDashboard .nt-device-card-selector {
+    flex: 0 0 auto;
+    width: 18px;
+    height: 18px;
+    margin: 7px 0 0;
+    accent-color: var(--connect-action, #3657b3);
+}
+@media (max-width: 850px), (pointer: coarse) {
+    body.nt-full-admin:not(.nt-operator-view):not(.login) #p1 #ntDeviceDashboard .nt-device-card-meta > .nt-device-connect-icon:not(.nt-device-edit):not(#p1title #AddDevicesButton) {
+        min-width: 44px !important;
+    }
+}
+.nt-refinement-dropdown {
+    position: relative;
+    max-width: 100%;
+}
+.nt-refinement-dropdown > summary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    max-width: 100%;
+    list-style: none;
+    cursor: pointer;
+}
+.nt-refinement-dropdown > summary::-webkit-details-marker {
+    display: none;
+}
+.nt-refinement-dropdown > summary::after {
+    content: "";
+    width: 7px;
+    height: 7px;
+    flex: 0 0 auto;
+    margin: -3px 2px 0 1px;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    transform: rotate(45deg);
+}
+.nt-refinement-dropdown-items {
+    position: absolute;
+    inset: calc(100% + 5px) 0 auto auto;
+    z-index: 4;
+    display: grid;
+    gap: 4px;
+    min-width: max-content;
+    padding: 5px;
+    border: 1px solid var(--connect-line, #a8b6c8);
+    border-radius: 8px;
+    background: var(--connect-surface, #fff);
+    box-shadow: 0 5px 14px rgba(36, 50, 74, .16);
+}
+body.nt-full-admin:not(.login):not(.nt-admin-dark-preview) .nt-refinement-dropdown-items {
+    background: #fff;
+    border-color: #a8b6c8;
+}
+body.nt-full-admin:not(.login) #ntDeviceManagement .nt-refinement-dropdown-items button {
+    margin: 0 !important;
+    text-align: left;
+}
+body.nt-full-admin:not(.login) #p4toolbarActions:has(.mobileActionDropdown) .mobileActionDropdown {
+    display: inline-flex !important;
+}
+body.nt-full-admin:not(.login) #p4toolbarActions:has(.mobileActionDropdown) .desktopAction {
+    display: none !important;
+}
+body.nt-full-admin:not(.login) #p4toolbarActions > div:first-child {
+    flex-wrap: wrap;
+}
+body.nt-full-admin:not(.login) :is(#p1, #ntSummaryDashboard, #ntSessionAuditWorkspace) select:not([multiple]):not([size]) {
+    box-sizing: border-box;
+    background-repeat: no-repeat !important;
+    background-position: right 10px center !important;
+    background-size: 14px 14px !important;
+    padding-inline-end: 34px !important;
+}
+body.nt-full-admin:not(.login) #userDropdownMenu .userDropdownUISettings {
+    min-width: 0;
+    gap: 8px;
+}
+body.nt-full-admin:not(.login) #userDropdownMenu .userDropdownUISettings .submenu-arrow {
+    position: static;
+    inset: auto;
+    flex: 0 0 auto;
+    margin-inline: auto 0;
+}
+.nt-audit-picker {
+    display: none;
+}
+@media (max-width: 700px) {
+    body.nt-full-admin:not(.login) .nt-audit-picker:not([hidden]) {
+        display: grid;
+        gap: 5px;
+        margin-block: 10px;
+        font-weight: 650;
+    }
+    body.nt-full-admin:not(.login) .nt-audit-picker select {
+        width: 100%;
+        min-height: 44px;
+    }
+    body.nt-full-admin:not(.login) #ntSessionAuditWorkspace:has(.nt-audit-picker:not([hidden])) .nt-audit-list {
+        display: none !important;
+    }
+}
+@media (min-width: 1050px) {
+    body.nt-full-admin:not(.login) #ntSummaryDashboard .nt-summary-grid {
+        grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+    }
 }

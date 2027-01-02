@@ -18,31 +18,16 @@ const variants = [
 
 const expectedSidebarOrder = [
     'ntAdminNavWorkspace',
-    'LeftMenuMyDevices', 'LeftMenuMyEvents', 'LeftMenuRecordedEvents', 'LeftMenuMyFiles',
+    'LeftMenuMyDevices', 'LeftMenuMyFiles',
+    'ntAdminNavActivity',
+    'LeftMenuLiveSessions', 'LeftMenuRecordedEvents', 'LeftMenuMyEvents',
     'ntAdminNavManage',
-    'LeftMenuSessionPolicy', 'LeftMenuLiveSessions',
-    'LeftMenuVault', 'LeftMenuAccess', 'LeftMenuMyUsers', 'LeftMenuSettings',
-    'LeftMenuMyAccount', 'LeftMenuMyServer'
+    'LeftMenuMyUsers', 'LeftMenuAccess', 'LeftMenuSessionPolicy', 'LeftMenuVault',
+    'ntAdminNavSystem',
+    'LeftMenuSettings', 'LeftMenuMyServer', 'LeftMenuMyAccount'
 ];
 
-const expectedOrders = {
-    ntAdminNavWorkspace: '0',
-    LeftMenuMyDevices: '1',
-    LeftMenuMyEvents: '2',
-    LeftMenuRecordedEvents: '3',
-    LeftMenuMyFiles: '4',
-    ntAdminNavManage: '5',
-    LeftMenuSessionPolicy: '6',
-    LeftMenuLiveSessions: '7',
-    LeftMenuVault: '8',
-    LeftMenuAccess: '9',
-    LeftMenuMyUsers: '10',
-    LeftMenuSettings: '11',
-    LeftMenuMyAccount: '12',
-    LeftMenuMyServer: '13'
-};
-
-test('sidebar DOM order matches visual CSS order with Workspace and Administration labels at desktop and 390px', async () => {
+test('sidebar DOM order matches the visible groups at desktop and 390px', async () => {
     const browser = await chromium.launch(fs.existsSync(chrome) ? { executablePath: chrome, headless: true } : { headless: true });
     try {
         for (const variant of variants) {
@@ -87,7 +72,6 @@ test('sidebar DOM order matches visual CSS order with Workspace and Administrati
                                 .map((el, index) => ({ id: el.id, order: Number(getComputedStyle(el).order), index }))
                                 .sort((a, b) => a.order - b.order || a.index - b.index)
                                 .map(item => item.id),
-                            orders: Object.fromEntries(children.map(el => [el.id, getComputedStyle(el).order])),
                             labels: labelElements.map(el => el.textContent),
                             labelVisible: labelElements.every(el => getComputedStyle(el).display !== 'none'),
                             labelState: labelElements.map(el => {
@@ -108,15 +92,10 @@ test('sidebar DOM order matches visual CSS order with Workspace and Administrati
                     assert.deepEqual(first.ids, expectedSidebarOrder, `${variant.name} ${width}px DOM order equals visual order`);
                     assert.deepEqual(first.visual, expectedSidebarOrder, `${variant.name} ${width}px computed CSS order`);
                     assert.equal(first.ids.length, new Set(first.ids).size, `${variant.name} ${width}px no duplicate sidebar entries`);
-                    assert.deepEqual(first.labels, ['Workspace', 'Administration'], `${variant.name} ${width}px section labels`);
+                    assert.deepEqual(first.labels, ['Workspace', 'Activity', 'Access Management', 'System'], `${variant.name} ${width}px section labels`);
                     assert.equal(first.labelVisible, true, `${variant.name} ${width}px section labels visible`);
                     assert.deepEqual(first.linkIds, expectedSidebarOrder.filter(id => !id.startsWith('ntAdminNav')), `${variant.name} ${width}px 12 nav links preserved`);
-                    assert.equal(first.usersLabel, 'Users Account', `${variant.name} ${width}px sidebar Users Account label`);
-                    for (const [id, order] of Object.entries(expectedOrders)) {
-                        assert.equal(first.orders[id], order, `${variant.name} ${width}px ${id} computed order`);
-                    }
-                    assert.equal(first.orders.ntAdminNavWorkspace, '0', `${variant.name} ${width}px Workspace order`);
-                    assert.equal(first.orders.ntAdminNavManage, '5', `${variant.name} ${width}px Administration order`);
+                    assert.equal(first.usersLabel, 'Users', `${variant.name} ${width}px sidebar Users label`);
 
                     if (width <= 850) {
                         await page.waitForSelector('#ntAdminMenuButton', { state: 'visible', timeout: 3000 });
@@ -125,7 +104,7 @@ test('sidebar DOM order matches visual CSS order with Workspace and Administrati
                         assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('page_leftbar')).visibility), 'visible', `${variant.name} 390px drawer opens`);
                     }
                     const visible = await readSidebar();
-                    assert.equal(visible.labelState.length, 2, `${variant.name} ${width}px two labels rendered`);
+                    assert.equal(visible.labelState.length, 4, `${variant.name} ${width}px four labels rendered`);
                     for (const label of visible.labelState) {
                         assert.notEqual(label.display, 'none', `${variant.name} ${width}px ${label.id} is not display none`);
                         assert.equal(label.visibility, 'visible', `${variant.name} ${width}px ${label.id} visibility`);
