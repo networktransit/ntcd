@@ -2,7 +2,7 @@
 
 This document defines the target UI for Connect by Network Transit, the interface for NTCD. It applies to both the administrator console and the separate user workspace. The [administrator prototype](design/prototypes/connect-app-prototype.html) and [user prototype](design/prototypes/connect-user-prototype.html) illustrate the intended direction; their example data and simulated actions are not application behavior.
 
-**Status:** This is a design specification, not a statement that the redesign is complete. The production interface still contains the existing NTCD styles and workflows. Implement and verify each workspace against the running application before treating it as complete. The visual references are included in this repository for handoff.
+**Status:** This document defines the Connect design target and records the UI/UX currently implemented on the disposable staging host (`https://10.20.30.164/`). Staging carries the Connect administrator redesign; it is not yet a production release. The detailed issue register, latest build batches and remaining gaps are tracked in [`docs/UI-UX-FIX-PLAN.md`](docs/UI-UX-FIX-PLAN.md); the pre-fix Impeccable critique snapshot is in `.impeccable/critique/2027-01-01T18-13-10Z__10-20-30-164.md`. Historical audit records later in this file describe earlier states and are superseded by **Current Implemented Design (Staging)** and the fix plan.
 
 ## Purpose and principles
 
@@ -16,12 +16,7 @@ Connect should help an operator understand what is available, choose an action, 
 
 ## Brand and visual language
 
-Use the supplied Connect mark with the wordmark on two lines:
-
-> Connect<br>
-> by Network Transit
-
-Maintain the logo's proportions and provide sufficient space around it. The product name is **Connect**. Use Title Case for section titles and card headings; use sentence case for explanatory text and controls unless a control is a proper name. Prefer concise, functional labels over decorative copy.
+Use the supplied `modules/meshcentral/public/images/connect-wordmark-logo-resized.svg` on the login page and in the application branding. The artwork reads **Connect Secure Access**. Maintain its proportions and provide sufficient space around it; do not duplicate its text beside the image. The product name is **Connect**. Use Title Case for section titles and card headings; use sentence case for explanatory text and controls unless a control is a proper name. Prefer concise, functional labels over decorative copy.
 
 The design uses a cool, near-white page background; white surfaces; dark slate text; and blue, teal, violet, amber, and red accents. Color communicates category or state, not status alone. Use soft borders, modest shadows, and a limited number of elevations to distinguish navigation, content, and dialogs. Buttons must remain visibly distinct from their surrounding cards. Avoid low-contrast pastel text and busy backgrounds behind data.
 
@@ -99,6 +94,66 @@ For each workspace and dialog:
 
 Keep this document aligned with implemented behavior and update it when product decisions change. Record implementation gaps separately from the intended design; do not mark a workspace complete solely because its prototype looks finished.
 
+## Current Implemented Design (Staging)
+
+Last live verification: **2 January 2027**, staging `https://10.20.30.164/`, authenticated administrator `adib`, light default. This section records the design decisions currently implemented in `modules/meshcentral/public/scripts/custom.js`, `modules/meshcentral/public/styles/custom.css` and the four `modules/meshcentral/views/default*.handlebars` templates. It is not a release sign-off for every role or workflow.
+
+### Brand and appearance
+
+- The latest user-supplied `design/prototypes/connect-wordmark-logo-resize-new.svg` is copied byte-for-byte to `modules/meshcentral/public/images/connect-wordmark-logo-resized.svg`. The earlier `connect-wordmark-logo-resize.svg` remains preserved. The sidebar wordmark is 138px wide (52px tall at its 1600:600 ratio), left-aligned at the 24px navigation inset with 14px bottom clearance; the login wordmark remains 240×90. No text is duplicated beside the wordmark.
+- Light is the default appearance: page canvas `#f6f8fc`, white surfaces, ink `#26344c`, primary action `#3657b3`, muted text `#52657d`, border `#e2e9f3`.
+- Administrators have a visible **Dark / Light** pill (`#ntConnectAppearance`) in the masthead. The choice persists under `localStorage["connect-ui-appearance"]`. Full-admin dark preview requires both `body.nt-connect-dark` and `body.nt-admin-dark-preview`, and uses the warm graphite palette (`#242322` page, `#302e2c` surface, `#393633` raised, `#f4f0eb` ink, `#d0c7bd` muted, `#625b54` line, `#d3c1ff` action, `#493f52` action background). Operator view keeps its own `nt-connect-dark` behavior without the admin preview class. Login follows the browser dark preference only as an optional system-preference appearance; light remains the default.
+- The login page is part of the Connect system: white 360px panel (354px at 390px), persistent labels (“Username or email”, “Password”, “Authenticator code”), 44px controls, 3px `#3657b3` focus rings, `lang="en"`, and pinch zoom enabled.
+
+### Shell and navigation
+
+- 220px white sidebar; 65px white masthead with breadcrumb `Connect / <Workspace>`, optional topbar clock (class `nt-top-clock`, hidden below 1100px), appearance control, notification bell and user menu.
+- The authenticated footer is removed. The date/time clock has moved to the masthead; `#footer` is hidden. The login page retains its own legal links.
+- Sidebar destinations are grouped into two labelled sections, in DOM and visual order:
+  - **Workspace:** All Devices, Summary, Session Audit, My Files
+  - **Administration:** Session Policy, Live Sessions, Credential Vault, Access Control, Users Account, Settings, Account, My Server
+- The three extra real destinations beyond the prototype (My Files, Account, My Server) are preserved rather than hidden. Section labels are real DOM text, followed by real `.nt-nav-text` labels inside each link (no CSS-generated-only menu text). Each active link has `aria-current="page"`.
+- At ≤850px the sidebar becomes the Connect mobile drawer (`#ntAdminMenuButton`, Escape closes, focus returns appropriately). All five overlay panels use `left:0/right:0` and full viewport width; desktop overlays start at x=220.
+
+### Typography and control system
+
+- System sans stack: `-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`. No webfont is loaded.
+- Page titles: 25px / 700 / 1.2 desktop, 24px mobile, across All Devices, Summary, Session Policy, Session Audit, Access Control, Settings, Credential Vault, Live Sessions, Users Account and native Account/Files/Server titles.
+- Section scale: 20px / 700 for Server Statistics and Access groups; 18px / 700 for Your Resources; 16px / 700 for Summary panels; 14px / 700 for group/card titles.
+- Functional metadata floor: 12px. Summary table headers, breadcrumbs, nav labels, stat labels, audit dates, vault metadata and group counts are at least 12px.
+- Tabs (custom and native submenus): 12px / 700, padding `8px 14px`, minimum height 36px desktop / 44px touch, radius 6px, active `#eef2ff` / `#253f88`.
+- Buttons: 36px desktop / 44px touch, radius 6px, padding `7px 12px`, 13px / 600; primary `#3657b3`, secondary white with `#a8b6c8` border, danger white with `#d9a0a5` border and `#a12637` ink, connect pale teal `#eaf9f4` with `#167d6e` ink. Icon-only controls are 36×36 / 44×44.
+- Panels: radius 11px, padding 19px for Summary panels and 20px for the Session Policy editor; overlay heads use `20px 26px 14px`. Content padding is `27px 30px 50px` desktop and `14px 16px 24px` mobile.
+
+### Workspace implementations
+
+- **All Devices:** 4 stat cards; 3-column device grid at desktop, 2 at 701–1099px, 1 at ≤700px; visible availability pill (`Online`, `Ready`, `Offline`, etc.); Connect is icon-only and the rightmost action; the admin-only Assign access groups button sits immediately to its left; all card controls stay inside card bounds. Access groups render as light accordion cards with search, Refresh, Manage Groups, counts, Manage Devices and Delete. The page header uses the “YOUR COMMAND CENTER” eyebrow and 25px title, with actions aligned right and a 10px clearance above the underline.
+- **Summary:** real server-backed data with four KPI cards, responsive SVG charts, text/tabular alternatives under “View chart data”, and ten analytics panels. The Summary/Events/Report tabs were moved out of the full-width `#topbar` into a compact segmented group at the top of `#column_l` (class `nt-summary-subtabs`); the empty 38px topbar is collapsed.
+- **Session Audit:** custom replay controls use the Connect button/select treatment (36/44px, no native grey/outset or navy fills), aligned below tabs with `8px` gaps; the time label is nowrap on desktop and moves to its own full row at ≤700px. Tabs expose `role=tab`/`aria-selected`; unavailable recordings show an honest unavailable state; search has a no-results state and filtered count; raw ANSI is stripped from transcripts.
+- **Live Sessions:** header actions are a horizontal row with the “ACTIVE n” counter beside the close button.
+- **My Files:** uses Connect Font Awesome icons (`.nt-file-icon`) instead of MeshCentral `.fileIcon*` images; toolbar, path row and sort select are aligned and light/dark styled.
+- **Access Control, Settings, Credential Vault, Live Sessions:** overlay panels share the 25px page-title scale, 11px radii, 36/44px controls and light/dark tokens. Tabs expose selected state; close buttons have accessible names.
+- **Native pages:** Users Account, Account, My Files and My Server are intentionally kept functional and restyled into the Connect light system. Users Account’s title is “Users Account” (not “My Users”).
+- **Dialogs:** shared `#xxAddAgentModal` dialogs have accessible names, initial focus, inert backgrounds, focus restoration on Escape/Cancel/X/OK, and light/dark form styling. Access Groups/Assign Groups rows are light with dark readable ink.
+
+### Accessibility and runtime invariants
+
+- Skip link is the first focusable element; `#column_l` is `role="main"`; masthead is banner, footer is contentinfo; `#page_leftbar nav` has `aria-label="Primary"`; a visually hidden `h1#ntPageHeading` names the active workspace and `document.title` is `<Workspace> — Connect`.
+- All custom panels and native submenu tabs expose selected state/roles. Native view controls are keyboard operable on Enter and Space. Modals contain and restore focus. All native and custom controls have accessible names in audited views.
+- The two-factor backup-code reminder notification has been removed. The “Manage backup codes” link in Account and the login MFA field remain.
+- Server-backed permissions, JIT gates, preview selection guards, and the narrow `meshuser.js` `getDeviceDetails` request correlation are unchanged in intent; client visibility is not treated as authorization.
+- Staging serves a minified production build generated by `npm run build:assets` (`scripts/build-connect-assets.js`) with Brotli compression enabled through MeshCentral `settings.compression = true`. The editable source remains unminified.
+
+### Known open items
+
+All five approved build batches have been implemented on staging as of 2 January 2027 (local and candidate suites: **471 passed, 0 failed, 0 skipped**). The full issue register, evidence and residual register are in [`docs/UI-UX-FIX-PLAN.md`](docs/UI-UX-FIX-PLAN.md). Remaining limitations are:
+
+- The latest user-supplied wordmark (`connect-wordmark-logo-resize-new.svg`, 718,995 bytes) is used unmodified by requirement; Brotli compression is enabled.
+- Static caching remains `Cache-Control: public, max-age=0`; the minified production build is generated by `npm run build:assets`.
+- The legacy CSS still contains many literal colors outside the new semantic light-admin token block; a full legacy token migration remains future maintenance work.
+- Real operator/auditor authenticated accounts were not available for live sign-in tests; their behavior is covered by automated fixtures.
+- Real production has not been changed; only staging `10.20.30.164` carries this UI.
+
 ## Developer Handoff and Implementation Plan
 
 This section is the detailed handoff for continuing the redesign. It describes the intended result and the evidence available at the time of writing; it is not a declaration of feature parity. When in doubt, inspect the current NTCD application, its source and the actual permissions before implementing. Do not remove an existing capability simply because it is absent from a prototype.
@@ -109,9 +164,11 @@ The interactive visual references are now included in this repository:
 
 - [Administrator prototype](design/prototypes/connect-app-prototype.html)
 - [User prototype](design/prototypes/connect-user-prototype.html)
-- [Prototype logo](design/prototypes/connect-logo.svg); the application logo is `modules/meshcentral/public/images/connect-logo.svg`.
+- [Prototype logo](design/prototypes/connect-logo.svg); the resized application wordmark is `modules/meshcentral/public/images/connect-wordmark-logo-resized.svg`, copied from the latest supplied `design/prototypes/connect-wordmark-logo-resize-new.svg` (the earlier `connect-wordmark-logo-resize.svg` remains preserved). The earlier wordmark and standalone mark remain at `modules/meshcentral/public/images/connect-wordmark-logo.svg` and `modules/meshcentral/public/images/connect-logo.svg`.
 
 Open the HTML files locally in a browser. They are visual and interaction studies with sample content, not the authoritative implementation of security or live data. The user's preferred direction is the **first dashboard design**, with its original flat world map refined into realistic, very fine pixels. Later explorations of a large three-dimensional globe and dense decorative traffic strands are not the requested final direction. The reference images supplied during design exploration inspired visual depth and traffic flow, but must not override the subsequent explicit request to return to the first design.
+
+The administrator prototype is the approved **layout and visual target**, not merely a palette reference: match its branded left sidebar, grouped navigation, workspace header, page hierarchy, card proportions and light / warm-dark presentation. Preserve real controls and server-backed behavior even where the prototype simplifies them, and do not substitute its illustrative metrics or simulated actions for application data.
 
 The working application is built on NTCD/MeshCentral and is not a standalone Go frontend. Preserve compatibility with the existing deployment and backend even if other product components use Go. Relevant starting points:
 
@@ -206,6 +263,8 @@ Previous work used disposable staging VM 118 at `10.20.30.164` with administrato
 The prior test session observed a real desktop, terminal and file connection; preview layouts and connect/disconnect controls; JIT grant and natural expiry behavior; and a mixed-target bulk upload reporting its queue result. Mobile light and dark layouts were also inspected. These observations are historical and limited to the exercised cases and then-current deployment; repeat them against the actual code and policy before sign-off.
 
 The multiplexed JIT changes in commit `cd8a926` have automated coverage but were not fully verified end to end on staging. The installer was reported to have copied server changes to disk without a confirmed service restart; a restart can therefore activate code that has not yet been live-validated. Verify the installed files, service process and deployed commit directly before relying on that status. Administrator-initiated revocation, multiple users sharing a multiplexed desktop, direct unauthorized entry points, and the full viewer and administrator workflow inventory remain unverified. Do not claim complete viewer delivery or production readiness until the remaining checks pass.
+
+On the current staging pass, the administrator authorized a MeshCentral restart. The service reported active/running with a start time after the installed relay, user and multiplex files were updated, and those three files' SHA-256 hashes matched this checkout. This establishes the observed files and restart timing, not end-to-end authorization or multiplex lifecycle correctness; the outstanding workflow tests below still apply.
 
 `scripts/install-connect-jit.sh` is a staging-oriented, baseline-aware server merge tool, not a general UI installer. It requires a full ancestor commit with `--base`, supports a non-writing `--check`, backs up affected server files during installation, and requires a service restart to activate changes. Verify the correct baseline and installed MeshCentral version and inspect the resulting merge before installation. Preserve local configuration and data; do not assume an unattended install is safe in production.
 
@@ -424,8 +483,35 @@ The checks above do not complete the full administrator audit. Account mutation,
 
 Selecting device rows and opening Group Action displayed Delete Devices, Device Notification, Edit Tags, Export Device Information, Move to Device Group, Power Off Devices, Reset Devices, Run Commands, Sleep Devices, Uninstall Agent, Upload Files and Wake-up Devices. Availability is rights- and selection-dependent. Run Commands opened controls for command type (Linux/BSD/macOS shell or Agent Console in the observed selection), execution identity (agent, user with agent fallback, or user required), and source (text box, local file, or server file). No commands or other bulk actions were submitted. Preserve confirmation, authorization and per-device outcomes for each action; inspect all type-dependent variants and test against disposable resources before sign-off.
 
+### Incremental Administrator Implementation
+
+The working checkout introduces a light administrator shell and incremental light styling for Settings, Session Policy, Credential Vault, Access Control, Session Audit, Live Sessions, user administration and the shared administrator dialog. Mobile reflow was added for these workspaces, but mobile layouts, role variants, dialogs and workflow states have not all been verified and must not be marked complete. Administrator dark appearance remains unavailable until complete coverage is verified.
+
+A staging review found that earlier user-detail and device-detail customizations hid native controls. The working checkout stops suppressing native user-detail fields, the server rights editor, Previous Logins, group and direct-device assignments, device detail tabs and admin preview containers; it retains server-side permission checks. Account, My Server and My Files navigation are no longer unconditionally hidden by the custom shell. Runtime checks confirmed that a staging administrator can see the restored user-detail controls, but do not establish authorization or behavior for other roles. Audit detail now distinguishes an unselected list from an empty list.
+
+These changes were installed incrementally on the disposable staging host without a service restart. They are not a release sign-off: confirm responsive layouts, contrast, keyboard behavior, both appearances and the role-specific and server-backed workflows in the acceptance checklist before delivery.
+
 ### Continued Mobile and JIT Review
 
 At 390 × 844, the administrator Summary showed two narrow metric columns with clipped or heavily wrapped labels, Session Policy stacked the group list and policy but used tight text columns, Live Sessions' history extended horizontally beyond the visible viewport, and Users Account had clipped table columns and a densely packed toolbar. The Events page likewise placed its filter and result-limit controls beyond the right edge. These observations are for the existing administrator styling; no administrator appearance control was exposed in the header or account menu during this pass, so an administrator light/warm-dark comparison cannot be completed until the control and theme coverage exist. Recheck every workspace, dialogs, table scrolling and focus order after implementation, including both themes and landscape.
 
 Source review of `custom.js` adds these conditional JIT interaction details (not yet independently exercised against all server outcomes): Approve and Deny use optional comments; a first approval in a dual-approval policy may leave a request pending for another administrator. Revoke requests an optional reason and can report how many live sessions were disconnected. Break-glass review requires a nonempty note, and the UI restricts self-review when multiple administrators exist. The request form's emergency action requires a reason of at least five characters and a confirmation before requesting a 30-minute break-glass grant. Treat these as current client behavior and check `ntaccess.js` for actual server authority, validation, policy and role rules. Redesign these native prompts as accessible dialogs that preserve cancellation, server errors and audit semantics. A pending request from a separate viewer and an appropriate second administrator are needed to verify approval/denial and dual-approval/review cases; no such outcomes were established by source inspection alone.
+
+### Administrator Light UI — Live Consistency Audit
+
+Desktop administrator staging, light appearance, 1 January 2027. This is a defect inventory, not an acceptance sign-off; no credentials were revealed and no configuration or policy was changed.
+
+- **Across workspaces:** headings, descriptions, controls and metadata do not yet use one type scale or button system. The approved prototype uses the system sans-serif stack; the implementation mixes that stack with Inter-based rules and separately styled native controls. Standardize by semantic role, not by a blanket font-size override. Source inspection found chart labels as small as 8–10px and audit metadata around 9–10px; confirm computed values and improve legibility without losing chart information.
+- **Devices:** live computed button examples include 14px/31px-high header actions, 13px/32px family tabs, 13px/36px Connect actions, and 11px group controls. Header actions still mix dark navy, blue and other treatments; group panels retain dark controls. The device toolbar's bulk selection and grouped sorting do not have verified parity with the visible cards; native selection can include collapsed rows. Do not perform bulk actions until their scope is clear and verified.
+- **Add Devices dialog:** the initial light-admin desktop view had low-contrast floating labels, dark internal scrollbars, an unnamed dialog and unnamed type/text fields. A subsequent staging update made the labels readable and the accessibility snapshot named the dialog and visible Windows fields. Opening Access Groups afterward also showed its correct dialog name. Both dialogs were cancelled without entering or saving data. Keyboard behavior, conditional field variants, mobile and other shared-dialog transitions still require verification.
+- **Summary:** the range control and chart scrollbar have been lightened; confirm every chart/table scroller and focus state. The native Summary/Events/Report row still differs structurally from custom tabs. Verify typography, long labels, custom ranges and report/download states rather than relying on a single populated screenshot.
+- **Session Audit:** page title and inner “Recorded sessions” title compete; replay controls use grey native buttons and a dark speed selector with a different type scale from surrounding controls. The terminal replay surface may remain dark for legibility, but its surrounding controls should follow the light system. At least one recording displays an invalid negative duration; show an honest unknown/unavailable state and preserve the underlying data.
+- **Live Sessions:** the page title, empty-state heading and history table use a different scale and font stack from Summary and Policy. The empty-state eye graphic differs from the product icon family. Test the populated state separately.
+- **Credential Vault:** header actions, tabs, status badges and item actions vary in size and weight. Nested list and audit-table scrollbars remain dark in the light view; the audit table can require horizontal scrolling. Keep secrets masked and do not exercise reveal or rotation during visual review.
+- **Access Control:** header, tabs, summary counts and empty tables use their own spacing and control style. Preserve actual JIT authorization, status and policy behavior; dialogs and populated states still need separate review.
+- **Settings:** native form labels, compact icon buttons, helper text and page heading use inconsistent sizes relative to other screens. The content scrollbar remains dark in the light view. Network controls were inspected only; no values were changed.
+- **Users:** the native toolbar, table headers and row text do not yet follow the same hierarchy as the custom panels; primary and secondary action colors vary across native and custom screens. The user list was inspected without editing accounts.
+- **My Files:** the native action bar is visually dense, and its breadcrumb/sort row overlaps the boundary of the toolbar and file list in the observed desktop layout. Disabled and available actions need a clearer common treatment; preserve the native file operations and selection behavior.
+- **Navigation and shell:** the tested Summary → Session Policy → Users → Summary route settles on one active sidebar item, but current-view updates can briefly lag. When Session Policy was opened above Session Audit, a live Tab-key check reached multiple obscured Audit inputs and buttons after the sidebar. Prevent keyboard and assistive-technology interaction with obscured content without losing the underlying view or blocking the sidebar. Audit feature availability and classic startup visibility require role-specific testing. The operator/auditor, mobile, dark-preview, zoom, other keyboard paths, dialog and failure-state variants are not verified by this desktop-admin pass.
+
+For implementation, use the existing design-system starting scale: a consistent system sans-serif stack; page titles 28–32px, section titles 18–20px, card/body text 15–16px, controls and supporting text 13–14px, and metadata normally at least 12px. Use consistent weights and line heights, 36px minimum desktop controls (34px only for genuinely compact contexts) and normally 44px touch targets. Establish shared primary, secondary, destructive, disabled and focus treatments, with accessible contrast in each actual state. Preserve monospace for terminals and technical data where appropriate. Validate the final values against the prototype, content density, zoom, mobile and accessibility rather than claiming the current implementation already meets them.

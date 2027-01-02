@@ -5539,6 +5539,8 @@ module.exports.CreateMeshUser = function (parent, db, ws, req, args, domain, use
             case 'getDeviceDetails': {
                 if ((common.validateStrArray(command.nodeids, 1) == false) && (command.nodeids != null)) break; // Check nodeids
                 if (common.validateString(command.type, 3, 4) == false) break; // Check type
+                // Optional opaque correlation token; invalid values are ignored, not included in the export.
+                const requestId = (typeof command.requestId == 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(command.requestId)) ? command.requestId : null;
                 
                 const links = parent.GetAllMeshIdWithRights(user);
                 const extraids = getUserExtraIds();
@@ -5881,7 +5883,9 @@ module.exports.CreateMeshUser = function (parent, db, ws, req, args, domain, use
 
                                 output = JSON.stringify(results, null, 1);
                             }
-                            try { ws.send(JSON.stringify({ action: 'getDeviceDetails', data: output, type: type })); } catch (ex) { }
+                            var response = { action: 'getDeviceDetails', data: output, type: type };
+                            if (requestId !== null) { response.requestId = requestId; }
+                            try { ws.send(JSON.stringify(response)); } catch (ex) { }
                         });
                     });
                 });

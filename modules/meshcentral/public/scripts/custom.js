@@ -1,3 +1,144 @@
+/* Document bootstrap: runs from the document head before the body paints.
+   Fill a missing document language and allow pinch zoom on mobile by
+   removing a maximum-scale=1/1.0 viewport lock. */
+(function () {
+    'use strict';
+    function syncLanguage() {
+        var html = document.documentElement;
+        if (!html) return;
+        if (!String(html.getAttribute('lang') || html.lang || '').trim()) html.lang = 'en';
+    }
+    function syncViewport() {
+        var meta = (typeof document.querySelector === 'function') ? document.querySelector('meta[name="viewport"]') : null;
+        if (!meta) return false;
+        var content = meta.getAttribute('content') || '';
+        var tokens = content.split(',').map(function (part) { return part.trim(); }).filter(function (part) {
+            if (!part) return false;
+            var match = /^maximum-scale\s*=\s*([0-9.]+)$/i.exec(part);
+            if (!match) return true;
+            var value = parseFloat(match[1]);
+            return !(isFinite(value) && value <= 1);
+        });
+        var next = tokens.join(',');
+        if (next !== content) meta.setAttribute('content', next);
+        return true;
+    }
+    function syncBootstrap() { syncLanguage(); syncViewport(); }
+    syncBootstrap();
+    if (!syncViewport()) document.addEventListener('DOMContentLoaded', syncBootstrap);
+    window.ntSyncDocumentBootstrap = syncBootstrap;
+}());
+
+/* Shared UI install scheduler. Idempotent install/sync callbacks previously
+   polled the DOM with setInterval loops; run them once per DOM change instead,
+   and never in a background tab. Isolated source-section tests fall back to a
+   guarded interval when this helper is not loaded. */
+(function () {
+    'use strict';
+    if (window.ntScheduleUi) return;
+    var tasks = [];
+    var observer = null;
+    var scheduled = false;
+    var observingExtras = [];
+    var goHooked = false;
+
+    function addListener(target, type, handler) {
+        if (target && typeof target.addEventListener === 'function') target.addEventListener(type, handler, false);
+    }
+
+    function schedule() {
+        if (scheduled) return;
+        scheduled = true;
+        if (typeof window.requestAnimationFrame === 'function') {
+            window.requestAnimationFrame(runTasks);
+        } else {
+            window.setTimeout(runTasks, 0);
+        }
+    }
+
+    function observeExtra(el, options) {
+        if (!observer || !el || observingExtras.indexOf(el) >= 0) return;
+        observingExtras.push(el);
+        try { observer.observe(el, options); } catch (ignore) { }
+    }
+
+    function observeExtras() {
+        if (!observer) return;
+        if (document.body) observeExtra(document.body, { attributes: true, attributeFilter: ['class'] });
+        observeExtra(document.getElementById('page_leftbar'), { attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
+        observeExtra(document.getElementById('topbar'), { attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
+        ['ntSessionPolicyPanel', 'ntLiveSessionsPanel', 'ntVaultPanel', 'ntAccessPanel', 'ntSettingsPanel'].forEach(function (id) {
+            observeExtra(document.getElementById(id), { attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
+        });
+    }
+
+    function hookGo() {
+        if (goHooked || typeof window.go !== 'function') return;
+        goHooked = true;
+        var previousGo = window.go;
+        window.go = function () {
+            var result = previousGo.apply(this, arguments);
+            schedule();
+            return result;
+        };
+    }
+
+    function runTasks() {
+        scheduled = false;
+        if (typeof document === 'undefined' || document.hidden) return;
+        observeExtras();
+        hookGo();
+        for (var pass = 0; pass < 2; pass++) {
+            var snapshot = tasks.slice();
+            for (var i = 0; i < snapshot.length; i++) {
+                try { snapshot[i](); } catch (ignore) { }
+            }
+            if (observer) { try { observer.takeRecords(); } catch (ignore2) { } }
+        }
+        observeExtras();
+    }
+
+    function installObservers() {
+        if (observer || typeof window.MutationObserver !== 'function') return;
+        var root = document.documentElement || document.body;
+        if (!root) return;
+        observer = new window.MutationObserver(function (records) {
+            if (records && records.length) {
+                var meaningful = records.some(function (record) {
+                    return !(record.target && record.target.id === 'ntFooterClock');
+                });
+                if (!meaningful) return;
+            }
+            schedule();
+        });
+        try {
+            observer.observe(root, { childList: true, subtree: true });
+        } catch (ignore) {
+            observer = null;
+            return;
+        }
+        observeExtras();
+        hookGo();
+    }
+
+    window.ntScheduleUi = function (fn, ms) {
+        if (typeof fn !== 'function') return;
+        if (tasks.indexOf(fn) < 0) tasks.push(fn);
+        if (typeof window.MutationObserver !== 'function') {
+            // Older browsers: keep a guarded fallback interval.
+            window.setInterval(function () { if (document.hidden) return; try { fn(); } catch (ignore) { } }, ms || 1000);
+            return;
+        }
+        installObservers();
+        schedule();
+    };
+    window.ntRunUiTasks = schedule;
+    addListener(document, 'DOMContentLoaded', function () { hookGo(); schedule(); });
+    addListener(window, 'load', schedule);
+    addListener(window, 'resize', schedule);
+    addListener(document, 'visibilitychange', function () { if (!document.hidden) schedule(); });
+}());
+
 (function () {
     'use strict';
 
@@ -289,6 +430,22 @@
     function installLogoGate() {
         var body = document.body;
         if (!body || !body.classList.contains('login')) return;
+        var picture = document.getElementById('loginPicture');
+        if (picture && picture.tagName === 'IMG') {
+            var wordmarkSrc = 'images/connect-wordmark-logo-resized.svg';
+            function restoreWordmark() {
+                var src = picture.getAttribute('src');
+                if (src && src !== wordmarkSrc) picture.src = wordmarkSrc;
+            }
+            restoreWordmark();
+            picture.alt = 'Connect Secure Access';
+            // Startup supplies a source only when the domain enables its
+            // login picture. Replace that source without enabling it ourselves.
+            if (window.MutationObserver && !picture.__ntWordmarkObserver) {
+                picture.__ntWordmarkObserver = new window.MutationObserver(restoreWordmark);
+                picture.__ntWordmarkObserver.observe(picture, { attributes: true, attributeFilter: ['src'] });
+            }
+        }
         // The login form is always visible immediately; no logo click gate.
         openLogin();
     }
@@ -524,7 +681,7 @@
         form.appendChild(flag);
         var row = document.createElement('tr');
         row.id = 'ntLoginMfaRow';
-        row.innerHTML = '<td><input id="ntLoginMfaToken" title="Authenticator code" style="box-sizing:border-box;width:280px;border:0;border-radius:4px;padding:8px;background-color:#FFF8CC" autocomplete="one-time-code" inputmode="numeric" maxlength="6" pattern="[0-9]*" placeholder="Authenticator code (6 digits)" type="text" name="token" /></td>';
+        row.innerHTML = '<td><label class="nt-login-label" for="ntLoginMfaToken">Authenticator code</label><input id="ntLoginMfaToken" title="Authenticator code" style="box-sizing:border-box;width:280px;border:0;border-radius:4px;padding:8px;background-color:#FFF8CC" autocomplete="one-time-code" inputmode="numeric" maxlength="6" pattern="[0-9]*" placeholder="Authenticator code (6 digits)" type="text" name="token" /></td>';
         var pass = document.getElementById('password');
         var passRow = (pass && pass.closest) ? pass.closest('tr') : null;
         if (passRow && passRow.parentNode) {
@@ -551,16 +708,61 @@
         hookLoginValidation();
     }
 
+    function ensureLoginLabel(inputId, text, nativeLabelId) {
+        var input = document.getElementById(inputId);
+        if (!input) return null;
+        var container = nativeLabelId ? document.getElementById(nativeLabelId) : null;
+        var existing = null;
+        if (container && container.tagName === 'LABEL') {
+            existing = container;
+        } else if (container) {
+            existing = container.querySelector ? container.querySelector('label.nt-login-label[for="' + inputId + '"]') : null;
+        }
+        if (!existing && document.querySelector) {
+            existing = document.querySelector('label.nt-login-label[for="' + inputId + '"]');
+        }
+        if (!existing) {
+            existing = document.createElement('label');
+            existing.className = 'nt-login-label';
+            existing.setAttribute('for', inputId);
+            if (container && container !== input) {
+                container.textContent = '';
+                container.appendChild(existing);
+            } else if (input.parentNode) {
+                input.parentNode.insertBefore(existing, input);
+            } else {
+                return null;
+            }
+        }
+        existing.className = 'nt-login-label';
+        existing.setAttribute('for', inputId);
+        if (existing.textContent !== text) existing.textContent = text;
+        return existing;
+    }
+
+    function installLoginLabels() {
+        var username = document.getElementById('username');
+        if (username) username.placeholder = 'Username or email';
+        ensureLoginLabel('username', 'Username or email', 'loginusername');
+        ensureLoginLabel('password', 'Password', 'loginpassword');
+        ensureLoginLabel('ntLoginMfaToken', 'Authenticator code', null);
+    }
+
     function installCustomLogin() {
         installLogoGate();
         installSimpleRegistration();
         installCombinedLogin();
         installResetPasswordStrength();
-        var username = document.getElementById('username');
-        var label = document.getElementById('loginusername');
-        if (username) username.placeholder = 'Email';
-        if (label) label.textContent = 'Email:';
-        window.setTimeout(function () { installCombinedLogin(); installResetPasswordStrength(); hookLoginValidation(); }, 300);
+        installLoginLabels();
+        if (document.body && document.body.classList && document.body.classList.contains('login')) {
+            document.title = 'Sign in \u2014 Connect';
+        }
+        window.setTimeout(function () {
+            installCombinedLogin();
+            installResetPasswordStrength();
+            installLoginLabels();
+            hookLoginValidation();
+        }, 300);
     }
 
     if (document.readyState === 'loading') {
@@ -577,7 +779,21 @@
 (function () {
     'use strict';
     var adminSeenAt = 0;
-    if (document.body && !document.body.classList.contains('login')) document.body.classList.add('nt-nav-loading');
+    var resolvedRole = null;
+    var roleRevision = 0;
+    var auditorLandingPending = null;
+    var auditorLandingNavigation = null;
+    function setBodyClass(name, on) {
+        if (!document.body || !document.body.classList) return;
+        var has = document.body.classList.contains(name);
+        if (on && !has) document.body.classList.add(name);
+        else if (!on && has) document.body.classList.remove(name);
+    }
+    function gateInitialNavigation() {
+        if (document.body && !document.body.classList.contains('login')) setBodyClass('nt-nav-loading', true);
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', gateInitialNavigation);
+    else gateInitialNavigation();
 
     function ensureNavItem(id, afterId, iconCls, label) {
         var nav = document.getElementById(id);
@@ -586,12 +802,12 @@
         if (!ref || !ref.parentNode) return null;
         nav = document.createElement('a');
         nav.id = id;
-        nav.className = 'nav-link text-center text-white';
+        nav.className = 'nav-link text-center text-white nt-has-nav-text';
         nav.href = '#';
         nav.title = label;
         nav.setAttribute('aria-label', label);
         if (id === 'LeftMenuRecordedEvents') nav.setAttribute('data-target', 'recorded-events');
-        nav.innerHTML = '<i class="fa-solid ' + iconCls + ' me-2"></i>';
+        nav.innerHTML = '<i class="fa-solid ' + iconCls + ' me-2"></i><span class="nt-nav-text">' + label + '</span>';
         ref.parentNode.insertBefore(nav, ref.nextSibling);
         return nav;
     }
@@ -613,53 +829,133 @@
         return true;
     }
     function syncRoleClass() {
-        if (!document.body || document.body.classList.contains('login') || !window.userinfo) return false;
-        var sa = Number(window.userinfo.siteadmin || 0);
-        document.body.classList.toggle('nt-full-admin', sa === 0xFFFFFFFF);
-        document.body.classList.toggle('nt-auditor', sa === 2560);
+        if (!document.body || document.body.classList.contains('login')) return false;
+        if (!window.userinfo || typeof window.userinfo !== 'object' || Array.isArray(window.userinfo)) {
+            setBodyClass('nt-role-resolved', false);
+            if (resolvedRole !== null) roleRevision++;
+            if (resolvedRole === 2560) {
+                window.__ntAuditorLanded = false;
+                auditorLandingPending = null;
+                auditorLandingNavigation = null;
+            }
+            resolvedRole = null;
+            adminSeenAt = 0;
+            if (typeof window.ntApplyConnectAppearance === 'function') {
+                try { window.ntApplyConnectAppearance(); } catch (ignore) { }
+            }
+            return false;
+        }
+        // An interval may resolve the role while the parser is still in the
+        // body, before the DOMContentLoaded gate has run.
+        var sa = window.userinfo.siteadmin == null ? 0 : Number(window.userinfo.siteadmin);
+        var wasResolved = document.body.classList.contains('nt-role-resolved');
+        var roleChanged = resolvedRole !== sa || !wasResolved;
+        if (resolvedRole !== sa) {
+            roleRevision++;
+            if (resolvedRole === 2560) {
+                window.__ntAuditorLanded = false;
+                auditorLandingPending = null;
+                auditorLandingNavigation = null;
+            }
+        }
+        if (!wasResolved || resolvedRole !== sa) {
+            setBodyClass('nt-nav-loading', true);
+            adminSeenAt = 0;
+        }
+        setBodyClass('nt-full-admin', sa === 0xFFFFFFFF);
+        setBodyClass('nt-auditor', sa === 2560);
+        setBodyClass('nt-operator-view', sa === 0);
+        setBodyClass('nt-audit-available', ((sa & 512) !== 0) && ((window.features & 0x08000000) !== 0));
+        resolvedRole = sa;
+        setBodyClass('nt-role-resolved', true);
+        if (roleChanged && typeof window.ntApplyConnectAppearance === 'function') {
+            try { window.ntApplyConnectAppearance(); } catch (ignore) { }
+        }
         return true;
     }
     syncRoleClass();
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', syncRoleClass); else syncRoleClass();
 
+    function resolveHiddenRole() {
+        if (!document.body || document.body.classList.contains('login')) return;
+        if (!window.userinfo || typeof window.userinfo !== 'object' || Array.isArray(window.userinfo)) return;
+        var sa = window.userinfo.siteadmin == null ? 0 : Number(window.userinfo.siteadmin);
+        // Resolve the role classes even in a hidden tab, without running the
+        // heavier navigation/landing DOM work.
+        if (resolvedRole !== sa || !document.body.classList.contains('nt-role-resolved')) {
+            try { syncRoleClass(); } catch (ignore) { }
+        }
+        if (document.body.classList.contains('nt-role-resolved')) {
+            setBodyClass('nt-nav-loading', false);
+        }
+    }
+
     function operatorNavigation() {
         if (!document.body || document.body.classList.contains('login')) return;
+        var previouslyResolved = document.body.classList.contains('nt-role-resolved');
+        var previousRole = resolvedRole;
         if (!document.body.classList.contains('nt-nav-loading')) {
             var navEl = document.getElementById('page_leftbar');
             if (navEl && !navEl.getAttribute('data-nt-nav-shown')) { /* role/nav already settled */ }
         }
-        if (!window.userinfo) return;
-        var sa = Number(window.userinfo.siteadmin || 0);
+        if (!syncRoleClass()) return;
+        var justResolved = !previouslyResolved || previousRole !== resolvedRole;
+        var sa = window.userinfo.siteadmin == null ? 0 : Number(window.userinfo.siteadmin);
         var isAdmin = sa === 0xFFFFFFFF;
         var isAuditor = sa === 2560; // recordings (512) + all events (2048), read-only
-        document.body.classList.toggle('nt-full-admin', isAdmin);
-        document.body.classList.toggle('nt-auditor', isAuditor);
-        document.body.classList.toggle('nt-operator-view', !isAdmin && !isAuditor);
+        var auditAvailable = ((sa & 512) !== 0) && ((window.features & 0x08000000) !== 0);
         if (isAdmin) {
             ensureAdminNavItems();
             if (!adminSeenAt) adminSeenAt = Date.now();
+            // Keep the binding gate visible for at least one role tick after a
+            // new role is resolved, even if bindings are already installed.
+            if (justResolved) return;
             if ((adminNavReady() || ((Date.now() - adminSeenAt) > 5000)) && document.body.classList.contains('nt-nav-loading')) {
-                document.body.classList.remove('nt-nav-loading');
+                setBodyClass('nt-nav-loading', false);
             }
             return;
         }
         if (isAuditor) {
             ensureNavItem('LeftMenuRecordedEvents', 'LeftMenuMyEvents', 'fa-video', 'Session Audit');
-            if (document.body.classList.contains('nt-nav-loading')) document.body.classList.remove('nt-nav-loading');
-            if (!window.__ntAuditorLanded) {
+            if (document.body.classList.contains('nt-nav-loading')) setBodyClass('nt-nav-loading', false);
+            if (auditorLandingNavigation === null) auditorLandingNavigation = window.ntNavigationRevision || 0;
+            if ((window.ntNavigationRevision || 0) !== auditorLandingNavigation ||
+                (typeof window.xxcurrentView !== 'undefined' && Number(window.xxcurrentView) > 1)) {
                 window.__ntAuditorLanded = true;
+            }
+            if (auditAvailable && !window.__ntAuditorLanded && !auditorLandingPending) {
+                var landingToken = {};
+                auditorLandingPending = landingToken;
+                var landingRoleRevision = roleRevision;
+                var landingUser = window.userinfo;
                 window.setTimeout(function () {
                     try {
-                        if (typeof window.go === 'function' && (typeof window.xxcurrentView === 'undefined' || Number(window.xxcurrentView) <= 1)) window.go(52);
+                        if (auditorLandingPending !== landingToken) return;
+                        auditorLandingPending = null;
+                        if (roleRevision !== landingRoleRevision || !window.userinfo ||
+                            Number(window.userinfo.siteadmin) !== 2560) return;
+                        if ((window.ntNavigationRevision || 0) !== auditorLandingNavigation ||
+                            (typeof window.xxcurrentView !== 'undefined' && Number(window.xxcurrentView) > 1)) {
+                            window.__ntAuditorLanded = true;
+                            return;
+                        }
+                        if (window.userinfo !== landingUser || !window.userinfo ||
+                            ((window.features & 0x08000000) === 0)) return;
+                        if (typeof window.go === 'function') {
+                            window.go(52);
+                            window.__ntAuditorLanded = true;
+                        }
                     } catch (e) { }
                 }, 900);
             }
             return;
         }
-        ['LeftMenuMyAccount', 'LeftMenuMyEvents', 'LeftMenuMyFiles', 'LeftMenuMyUsers', 'LeftMenuMyServer', 'LeftMenuRecordedEvents', 'LeftMenuSessionPolicy', 'MainMenuMyAccount', 'MainMenuMyEvents', 'MainMenuMyFiles', 'MainMenuMyUsers', 'MainMenuMyServer', 'AddDevicesButton', 'ntAddGroupButton', 'ntEnforceCmdButton'].forEach(function (id) {
-            var item = document.getElementById(id);
-            if (item) item.style.display = 'none';
-        });
+        if (sa !== 0) {
+            if (document.body.classList.contains('nt-nav-loading')) setBodyClass('nt-nav-loading', false);
+            return;
+        }
+        // CSS scopes the operator restriction without changing native inline
+        // visibility, which MeshCentral may update while this role is active.
         var accountTitle = document.getElementById('p2title');
         if (accountTitle && !document.getElementById('ntAccountBackToDevices')) {
             var back = document.createElement('button');
@@ -673,13 +969,204 @@
             });
             accountTitle.insertBefore(back, accountTitle.firstChild);
         }
-        if (document.getElementById('LeftMenuMyDevices') && document.body.classList.contains('nt-nav-loading')) document.body.classList.remove('nt-nav-loading');
-        var urlView = new URLSearchParams(window.location.search).get('viewmode');
-        if (urlView && Number(urlView) > 1 && Number(urlView) < 10 && Number(urlView) !== 2 && typeof window.go === 'function') window.go(1);
+        if (document.getElementById('LeftMenuMyDevices') && document.body.classList.contains('nt-nav-loading')) setBodyClass('nt-nav-loading', false);
     }
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', operatorNavigation);
-    else operatorNavigation();
-    window.setInterval(operatorNavigation, 200);
+    function onRoleReady() {
+        if (document.hidden) { resolveHiddenRole(); return; }
+        operatorNavigation();
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', onRoleReady);
+    else onRoleReady();
+    if (typeof document.addEventListener === 'function') {
+        document.addEventListener('visibilitychange', function () {
+            if (!document.hidden) {
+                try { operatorNavigation(); } catch (ignoreVisible) { }
+            }
+        });
+    }
+    window.setInterval(function () {
+        if (document.hidden) { resolveHiddenRole(); return; }
+        operatorNavigation();
+    }, 200);
+}());
+
+/* Responsive full-admin navigation: move no links and leave their handlers intact. */
+(function () {
+    'use strict';
+    var button, rail;
+    function displayed(el) {
+        for (var node = el; node && node.nodeType === 1; node = node.parentElement) {
+            if (node.hidden || node.classList.contains('d-none') || window.getComputedStyle(node).display === 'none') return false;
+        }
+        return !!el;
+    }
+    function focusFallback() {
+        var controls = document.querySelectorAll('button, a[href], input:not([type="hidden"]), select, textarea, [tabindex]:not([tabindex="-1"])');
+        for (var i = 0; i < controls.length; i++) {
+            var el = controls[i];
+            if (el !== button && !(rail && rail.contains(el)) && !el.disabled && displayed(el) && window.getComputedStyle(el).visibility !== 'hidden') {
+                el.focus();
+                if (document.activeElement === el) return;
+            }
+        }
+    }
+    function setClass(el, name, on) {
+        if (!el || !el.classList) return;
+        var has = el.classList.contains(name);
+        if (on && !has) el.classList.add(name);
+        else if (!on && has) el.classList.remove(name);
+    }
+    function setAttr(el, name, value) {
+        if (!el || typeof el.setAttribute !== 'function') return;
+        if (typeof el.getAttribute === 'function' && el.getAttribute(name) === value) return;
+        el.setAttribute(name, value);
+    }
+    function closeDrawer(restoreFocus) {
+        if (!button) return;
+        var wasOpen = document.body.classList.contains('nt-admin-drawer-open');
+        setClass(document.body, 'nt-admin-drawer-open', false);
+        setAttr(button, 'aria-expanded', 'false');
+        if (wasOpen && restoreFocus && !button.hidden && displayed(button)) button.focus();
+    }
+    function syncAdminDrawer() {
+        var body = document.body;
+        if (!body) return;
+        var admin = !body.classList.contains('login') && window.userinfo && Number(window.userinfo.siteadmin) === 0xFFFFFFFF;
+        rail = document.getElementById('page_leftbar');
+        var masthead = document.getElementById('masthead');
+        var available = admin && rail && masthead && displayed(rail) && displayed(masthead) &&
+            !body.classList.contains('nt-mfa-required') && !body.classList.contains('arg_hide') && window.innerWidth <= 850;
+        if (!available) {
+            var active = document.activeElement;
+            var needsFocus = button && (active === button || (rail && rail.contains(active) && body.classList.contains('nt-admin-drawer-open')));
+            closeDrawer(false);
+            if (button && button.hidden !== true) button.hidden = true;
+            setClass(body, 'nt-admin-drawer-ready', false);
+            if (needsFocus) focusFallback();
+            return;
+        }
+        if (!button) {
+            button = document.createElement('button');
+            button.type = 'button';
+            button.id = 'ntAdminMenuButton';
+            button.textContent = 'Menu';
+            button.setAttribute('aria-controls', 'page_leftbar');
+            button.setAttribute('aria-expanded', 'false');
+            masthead.insertBefore(button, masthead.firstChild);
+            button.addEventListener('click', function () {
+                syncAdminDrawer();
+                if (button.hidden) return;
+                var open = !body.classList.contains('nt-admin-drawer-open');
+                setClass(body, 'nt-admin-drawer-open', open);
+                setAttr(button, 'aria-expanded', String(open));
+            });
+            rail.addEventListener('click', function (event) {
+                if (event.target.closest && event.target.closest('a, .lbbutton')) closeDrawer(rail.contains(document.activeElement) || document.activeElement === button);
+            });
+        }
+        if (button.hidden !== false) button.hidden = false;
+        setClass(body, 'nt-admin-drawer-ready', true);
+    }
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && document.body.classList.contains('nt-admin-drawer-open')) {
+            event.preventDefault();
+            closeDrawer(true);
+        }
+    });
+    window.addEventListener('resize', syncAdminDrawer);
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', syncAdminDrawer);
+    else syncAdminDrawer();
+    if (typeof window.ntScheduleUi === 'function') window.ntScheduleUi(syncAdminDrawer, 200);
+    else window.setInterval(function () { if (document.hidden) return; syncAdminDrawer(); }, 200);
+}());
+
+/* Keyboard support for native account and preview controls; native click
+ * handlers remain responsible for their actions and state. */
+(function () {
+    'use strict';
+    function menuOpen(menu) {
+        var style = window.getComputedStyle(menu);
+        return style.display !== 'none' && style.visibility !== 'hidden';
+    }
+    function visible(el) {
+        for (var node = el; node && node.nodeType === 1; node = node.parentElement) {
+            if (node.hidden || node.classList.contains('d-none') || !menuOpen(node)) return false;
+        }
+        return true;
+    }
+    function setAttr(el, name, value) {
+        if (!el || typeof el.setAttribute !== 'function') return;
+        if (typeof el.getAttribute === 'function' && el.getAttribute(name) === value) return;
+        el.setAttribute(name, value);
+    }
+    function sync() {
+        var trigger = document.getElementById('userDropdownButton');
+        var menu = document.getElementById('userDropdownMenu');
+        if (trigger && menu) {
+            setAttr(trigger, 'role', 'button');
+            setAttr(trigger, 'tabindex', '0');
+            setAttr(trigger, 'aria-controls', 'userDropdownMenu');
+            setAttr(trigger, 'aria-expanded', String(menuOpen(menu)));
+            var rows = menu.querySelectorAll('.userDropdownMenuItem');
+            for (var i = 0; i < rows.length; i++) {
+                setAttr(rows[i], 'role', 'button');
+                setAttr(rows[i], 'tabindex', visible(rows[i]) ? '0' : '-1');
+            }
+            var settings = menu.querySelector('.userDropdownUISettings');
+            var submenu = document.getElementById('uiSubmenu');
+            if (settings && submenu) {
+                setAttr(settings, 'aria-controls', 'uiSubmenu');
+                setAttr(settings, 'aria-expanded', String(window.getComputedStyle(submenu).display !== 'none'));
+            }
+        }
+        [['devViewButton3', 'Desktops Fixed Width', '3'], ['devViewButton5', 'Desktops', '5']].forEach(function (item) {
+            var el = document.getElementById(item[0]);
+            var view = document.getElementById('viewselect');
+            if (el) {
+                setAttr(el, 'role', 'button');
+                setAttr(el, 'tabindex', '0');
+                setAttr(el, 'aria-label', item[1]);
+                if (view) setAttr(el, 'aria-pressed', String(String(view.value) === item[2]));
+            }
+        });
+    }
+    document.addEventListener('keydown', function (event) {
+        var target = event.target;
+        if (!target || !target.closest) return;
+        var trigger = document.getElementById('userDropdownButton');
+        var menu = document.getElementById('userDropdownMenu');
+        var submenu = document.getElementById('uiSubmenu');
+        var settings = menu && menu.querySelector('.userDropdownUISettings');
+        if (event.key === 'Escape' && submenu && settings && submenu.contains(target) && visible(submenu)) {
+            event.preventDefault();
+            event.stopPropagation();
+            settings.click();
+            settings.focus();
+            sync();
+            return;
+        }
+        if (event.key === 'Escape' && menu && trigger && (target === trigger || menu.contains(target)) &&
+            menuOpen(menu)) {
+            event.preventDefault();
+            trigger.click();
+            trigger.focus();
+            sync();
+            return;
+        }
+        var control = target.closest('#userDropdownButton, .userDropdownMenuItem, #devViewButton3, #devViewButton5');
+        if (!control || (event.key !== 'Enter' && event.key !== ' ')) return;
+        // Preview controls already implement Enter via native keypress.
+        if (event.key === 'Enter' && (control.id === 'devViewButton3' || control.id === 'devViewButton5')) return;
+        event.preventDefault();
+        control.click();
+        sync();
+    });
+    document.addEventListener('click', function () { window.setTimeout(sync, 0); });
+    var viewSelectControl = document.getElementById('viewselect');
+    if (viewSelectControl && typeof viewSelectControl.addEventListener === 'function') viewSelectControl.addEventListener('change', sync);
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', sync); else sync();
+    if (typeof window.ntScheduleUi === 'function') window.ntScheduleUi(sync, 200);
+    else window.setInterval(function () { if (document.hidden) return; sync(); }, 200);
 }());
 
 /* Login aliases: MeshCentral remains the authority for authentication. The
@@ -720,32 +1207,83 @@
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installAccountUsernameAction);
     else installAccountUsernameAction();
-    window.setInterval(installAccountUsernameAction, 800);
+    if (typeof window.ntScheduleUi === 'function') window.ntScheduleUi(installAccountUsernameAction, 800);
+    else window.setInterval(function () { if (document.hidden) return; installAccountUsernameAction(); }, 800);
 }());
 
-/* Authenticated footer: local branding plus a live Malaysia time display. */
+/* Authenticated shell: hide the footer and move the live Malaysia time clock
+   into the masthead. Login and masthead-less pages keep their own layout. */
 (function () {
     'use strict';
 
+    function applyFooterHidden() {
+        if (!document.body || document.body.classList.contains('login')) return;
+        if (!document.body.classList.contains('nofooter')) document.body.classList.add('nofooter');
+        var footer = document.getElementById('footer');
+        if (!footer) return;
+        if (footer.hidden !== true) footer.hidden = true;
+        if (footer.style.display !== 'none') footer.style.display = 'none';
+    }
+
+    function lockNativeFooterToggle(name) {
+        var original = window[name];
+        if (typeof original !== 'function' || original.__ntFooterLocked === true) return;
+        var wrapped = function () {
+            var result = original.apply(this, arguments);
+            try { applyFooterHidden(); } catch (ignore) { }
+            return result;
+        };
+        wrapped.__ntFooterLocked = true;
+        window[name] = wrapped;
+    }
+
+    function installFooterLock() {
+        lockNativeFooterToggle('adjustPanels');
+        lockNativeFooterToggle('toggleFooterBarMode');
+    }
+
     function installNtFooter() {
         if (!document.body || document.body.classList.contains('login')) return;
-        var footer = document.getElementById('footer');
-        if (!footer || document.getElementById('ntFooterCopyright')) return;
-        var left = document.createElement('span');
-        left.id = 'ntFooterCopyright';
-        left.textContent = 'Copyright © NT360 Sdn Bhd';
-        var clock = document.createElement('span');
-        clock.id = 'ntFooterClock';
-        footer.insertBefore(left, footer.firstChild);
-        footer.appendChild(clock);
+        var headerRight = document.querySelector('#masthead .masthead-right');
+        var masthead = document.getElementById('masthead');
+        // SSH/player and other masthead-less pages load custom.js too; never
+        // inject the clock or hide their layout there.
+        if (!headerRight && !masthead) return;
+        applyFooterHidden();
+        installFooterLock();
+        var staleCopyright = document.getElementById('ntFooterCopyright');
+        if (staleCopyright && staleCopyright.parentNode) staleCopyright.parentNode.removeChild(staleCopyright);
+        var target = headerRight || masthead;
+        var clock = document.getElementById('ntFooterClock');
+        if (!clock) {
+            clock = document.createElement('span');
+            clock.id = 'ntFooterClock';
+        }
+        if (clock.classList) {
+            if (!clock.classList.contains('nt-top-clock')) clock.classList.add('nt-top-clock');
+        } else if (String(clock.className || '').indexOf('nt-top-clock') < 0) {
+            clock.className = (clock.className ? clock.className + ' ' : '') + 'nt-top-clock';
+        }
+        var appearance = document.getElementById('ntConnectAppearance');
+        if (appearance && appearance.parentNode === target) {
+            if (clock.parentNode !== target || clock.nextSibling !== appearance) target.insertBefore(clock, appearance);
+        } else if (clock.parentNode !== target || target.firstChild !== clock) {
+            target.insertBefore(clock, target.firstChild);
+        }
+        if (clock.__ntConnectClockBound) return;
+        clock.__ntConnectClockBound = true;
         var formatter = new Intl.DateTimeFormat('en-MY', { timeZone: 'Asia/Kuala_Lumpur', weekday: 'short', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
-        function updateClock() { clock.textContent = formatter.format(new Date()) + ' GMT+8 · Malaysia'; }
+        function updateClock() {
+            var next = formatter.format(new Date()) + ' GMT+8 · Malaysia';
+            if (clock.textContent !== next) clock.textContent = next;
+        }
         updateClock();
-        window.setInterval(updateClock, 1000);
+        window.setInterval(function () { if (document.hidden) return; updateClock(); }, 1000);
     }
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installNtFooter);
     else installNtFooter();
+    window.addEventListener('load', installNtFooter);
     window.setTimeout(installNtFooter, 800);
 }());
 
@@ -813,6 +1351,7 @@
         window.meshserver.send(create);
         var tries = 0;
         var timer = window.setInterval(function () {
+            if (document.hidden) return;
             tries++;
             var mesh = findMeshByName(name);
             if (mesh || (tries > 20)) { window.clearInterval(timer); cb(mesh); }
@@ -1078,7 +1617,8 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installAddAgentFlow);
     else installAddAgentFlow();
     window.setTimeout(installAddAgentFlow, 1200);
-    window.setInterval(installAddAgentFlow, 2500);
+    if (typeof window.ntScheduleUi === 'function') window.ntScheduleUi(installAddAgentFlow, 2500);
+    else window.setInterval(function () { if (document.hidden) return; installAddAgentFlow(); }, 2500);
 }());
 
 /* My Server disk statistic. The native server stats stream already carries
@@ -1184,7 +1724,8 @@
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ntInstallDiskStatistic);
     else ntInstallDiskStatistic();
-    window.setInterval(ntInstallDiskStatistic, 1500);
+    if (typeof window.ntScheduleUi === 'function') window.ntScheduleUi(ntInstallDiskStatistic, 1500);
+    else window.setInterval(function () { if (document.hidden) return; ntInstallDiskStatistic(); }, 1500);
 }());
 
 /* Accessibility labels only. Native MeshCentral click handlers remain unchanged. */
@@ -1195,7 +1736,7 @@
         LeftMenuMyDevices: 'My Devices',
         LeftMenuMyAccount: 'Account',
         LeftMenuMyEvents: 'Summary',
-        LeftMenuMyFiles: '',
+        LeftMenuMyFiles: 'My Files',
         LeftMenuMyUsers: 'Users Account',
         LeftMenuMyServer: 'My Server',
         LeftMenuRecordedEvents: 'Session Audit',
@@ -1205,64 +1746,345 @@
         LeftMenuAccess: 'Access Control',
         LeftMenuSettings: 'Settings'
     };
-    var activeNavId = null;
-    var lockedNavId = null; // set while a custom panel owns the highlight
+    window.ntNavPanelVisible = function (panel) {
+        if (!panel || !panel.isConnected) return false;
+        for (var node = panel; node && node.nodeType === 1; node = node.parentElement) {
+            if (node.hidden) return false;
+            var style = window.getComputedStyle(node);
+            if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse') return false;
+        }
+        return true;
+    };
+
+    // Cooperative inert ownership: callers that share these nodes must use this API.
+    (function installPanelIsolation() {
+        var records = new WeakMap(), owner = {}, switching = false, pending = null, scheduled = false;
+        var ids = ['ntSessionPolicyPanel', 'ntLiveSessionsPanel', 'ntVaultPanel', 'ntAccessPanel', 'ntSettingsPanel'];
+        var locked = [], registrations = {};
+        window.ntInertLocks = {
+            acquire: function (node, token) {
+                if (!node || !token) return;
+                var r = records.get(node);
+                if (!r) { r = { initial: node.inert, owners: new Set() }; records.set(node, r); }
+                r.owners.add(token); node.inert = true;
+            },
+            release: function (node, token) {
+                var r = node && records.get(node);
+                if (!r || !r.owners.delete(token)) return;
+                if (!r.owners.size) { node.inert = r.initial; records.delete(node); }
+            }
+        };
+        function acquire() {
+            ['column_l', 'footer'].forEach(function (id) {
+                var n = document.getElementById(id);
+                if (n && locked.indexOf(n) < 0) { locked.push(n); window.ntInertLocks.acquire(n, owner); }
+            });
+        }
+        function release() { locked.forEach(function (n) { window.ntInertLocks.release(n, owner); }); locked = []; }
+        function visiblePanel() { return ids.map(function (id) { return document.getElementById(id); }).filter(window.ntNavPanelVisible)[0] || null; }
+        function modalOwnsFocus() {
+            var el = document.activeElement;
+            var containing = el && el.closest && el.closest('#xxAddAgentModal, #dialog, [role="dialog"], dialog');
+            if (window.ntNavPanelVisible(containing)) return true;
+            return Array.prototype.some.call(document.querySelectorAll('#xxAddAgentModal, #dialog, dialog[open], [role="dialog"][aria-modal="true"]'), window.ntNavPanelVisible);
+        }
+        function focusPanel(panel) {
+            if (!panel.hasAttribute('tabindex')) panel.setAttribute('tabindex', '-1');
+            var heading = panel.querySelector('h2');
+            if (heading && !heading.id) heading.id = panel.id + '-heading';
+            if (heading && !panel.hasAttribute('aria-labelledby')) panel.setAttribute('aria-labelledby', heading.id);
+            panel.focus({ preventScroll: true });
+        }
+        function focusNative() {
+            var candidates = Array.prototype.slice.call(document.querySelectorAll('#page_leftbar .nt-active, #page_leftbar .lbbuttonsel, #page_leftbar .lbbuttonsel2'));
+            candidates.push(document.getElementById('ntAdminMenuButton'));
+            var workspace = document.getElementById('column_l');
+            if (workspace) candidates = candidates.concat(Array.prototype.slice.call(workspace.querySelectorAll('button, a[href], input:not([type=hidden]), select, textarea, [tabindex]:not([tabindex="-1"])')));
+            candidates.some(function (node) {
+                if (!node || node.disabled || !window.ntNavPanelVisible(node) || (node.closest && node.closest('[inert]'))) return false;
+                node.focus({ preventScroll: true });
+                return document.activeElement === node;
+            });
+        }
+        function scheduleHandoff() {
+            if (!pending || scheduled) return;
+            scheduled = true;
+            window.setTimeout(function () {
+                scheduled = false;
+                if (!pending) return;
+                if (pending.revision !== window.ntNavigationRevision || (pending.panel && !window.ntNavPanelVisible(pending.panel))) { pending = null; return; }
+                if (modalOwnsFocus()) return; // a later close/visibility event retries
+                var target = pending.panel, active = document.activeElement;
+                pending = null;
+                // Do not steal an intentional focus move to another visible control.
+                if (!active || active === document.body || !window.ntNavPanelVisible(active)) { if (target) focusPanel(target); else focusNative(); }
+            }, 0);
+        }
+        document.addEventListener('close', scheduleHandoff, true);
+        document.addEventListener('hidden.bs.modal', scheduleHandoff, true);
+        if (window.MutationObserver && document.documentElement) {
+            new MutationObserver(function (records) {
+                if (pending && records.some(function (r) {
+                    return r.target.matches && r.target.matches('#xxAddAgentModal, #dialog, dialog, [role="dialog"]');
+                })) scheduleHandoff();
+            }).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['style', 'class', 'hidden', 'open', 'aria-hidden'] });
+        }
+        window.ntPanelIsolation = {
+            register: function (id, hide, reset) { registrations[id] = { hide: hide, reset: reset }; },
+            abort: function () {
+                switching = true; pending = null;
+                ids.forEach(function (id) {
+                    var r = registrations[id], panel = document.getElementById(id);
+                    try { if (r) r.hide(); } catch (ignored) { }
+                    try { if (r) r.reset(); } catch (ignored) { }
+                    try { if (panel) panel.style.display = 'none'; } catch (ignored) { }
+                });
+                switching = false;
+                try { release(); } catch (ignored) { }
+                ['LeftMenuSessionPolicy', 'LeftMenuLiveSessions', 'LeftMenuVault', 'LeftMenuAccess', 'LeftMenuSettings'].forEach(function (id) {
+                    var item = document.getElementById(id);
+                    if (item) item.classList.remove('nt-active', 'is-active', 'lbbuttonsel', 'lbbuttonsel2');
+                });
+                try { if (typeof window.ntSyncActiveNav === 'function') window.ntSyncActiveNav(); } catch (ignored) { }
+                if (modalOwnsFocus()) pending = { panel: null, revision: window.ntNavigationRevision };
+                else {
+                    var active = document.activeElement;
+                    if (!active || active === document.body || !window.ntNavPanelVisible(active)) focusNative();
+                }
+            },
+            begin: function () { switching = true; pending = null; acquire(); },
+            shown: function (panel) {
+                switching = false; acquire();
+                if (!panel) return;
+                if (modalOwnsFocus()) pending = { panel: panel, revision: window.ntNavigationRevision };
+                else { pending = null; focusPanel(panel); }
+            },
+            finish: function () {
+                switching = false;
+                var panel = visiblePanel();
+                if (!panel) { if (pending && pending.panel) pending = null; release(); return; }
+                acquire();
+                if (pending && pending.panel !== panel) pending = null;
+                // A failed switch may have hidden the old focused panel.
+                var active = document.activeElement;
+                if (!modalOwnsFocus() && (!active || active === document.body || !window.ntNavPanelVisible(active))) focusPanel(panel);
+            },
+            beforeHide: function (panel, navId) {
+                if (!switching && panel && panel.contains(document.activeElement)) {
+                    var nav = document.getElementById(navId);
+                    if (nav) nav.focus({ preventScroll: true });
+                    if (document.activeElement !== nav) {
+                        var menu = document.getElementById('ntAdminMenuButton');
+                        if (menu) menu.focus({ preventScroll: true });
+                    }
+                }
+            },
+            hidden: function () {
+                if (!switching && !visiblePanel()) {
+                    if (modalOwnsFocus()) pending = { panel: null, revision: window.ntNavigationRevision };
+                    else if (pending && pending.panel) pending = null;
+                    release();
+                }
+            },
+            nativeNavigationComplete: function () {
+                if (switching || visiblePanel()) return;
+                if (modalOwnsFocus() || (pending && !pending.panel)) {
+                    pending = { panel: null, revision: window.ntNavigationRevision };
+                    if (!modalOwnsFocus()) scheduleHandoff();
+                }
+            },
+            canRestore: function (panel, target) {
+                var active = document.activeElement;
+                return !!(window.ntNavPanelVisible(panel) && window.ntNavPanelVisible(target) && !modalOwnsFocus() &&
+                    (!active || active === document.body || panel.contains(active)));
+            },
+            dialogClosed: scheduleHandoff
+        };
+    }());
 
     function syncActiveNavigation(clickedId) {
-        // When an explicit id is passed, treat it as the sole active item and
-        // own the native MeshCentral highlight too (so the old item never stays
-        // lit). When no id is passed, re-derive from MeshCentral's own
-        // 'lbbuttonsel' so native clicks (My Devices, My Users, etc.) still win,
-        // but only after the caller clears any stale custom highlight.
-        if (clickedId) {
-            lockedNavId = clickedId;
-            activeNavId = clickedId;
-            Object.keys(navigationLabels).forEach(function (id) {
-                var item = document.getElementById(id);
-                if (!item) return;
-                if (id === 'LeftMenuMyFiles') { item.style.display = 'none'; return; }
-                var on = (id === activeNavId);
-                item.classList.toggle('nt-active', on);
-                item.classList.toggle('lbbuttonsel', on);
-                item.classList.toggle('lbbuttonsel2', on);
-                item.classList.toggle('is-active', on);
-            });
-            return;
-        }
-        // A custom panel owns the highlight: keep re-applying it against the
-        // native re-render ticker until the panel is closed.
-        if (lockedNavId != null) {
-            var owned = lockedNavId;
-            lockedNavId = null;
-            syncActiveNavigation(owned);
-            return;
-        }
-        // No explicit id: follow MeshCentral's native highlight, and mirror it
-        // onto our custom 'nt-active' marker without clobbering the native class.
-        var nativeActive = null;
-        Object.keys(navigationLabels).some(function (id) {
-            var candidate = document.getElementById(id);
-            if (candidate && candidate.classList.contains('lbbuttonsel')) { nativeActive = id; return true; }
+        // An open custom panel owns the highlight; native navigation is otherwise
+        // derived from the current view, not a persistent click-time lock.
+        var customPanels = {
+            ntSessionPolicyPanel: 'LeftMenuSessionPolicy',
+            ntLiveSessionsPanel: 'LeftMenuLiveSessions',
+            ntVaultPanel: 'LeftMenuVault',
+            ntAccessPanel: 'LeftMenuAccess',
+            ntSettingsPanel: 'LeftMenuSettings'
+        };
+        var active = null;
+        Object.keys(customPanels).some(function (panelId) {
+            var panel = document.getElementById(panelId);
+            if (window.ntNavPanelVisible(panel)) {
+                active = customPanels[panelId];
+                return true;
+            }
             return false;
         });
-        activeNavId = nativeActive;
+        Object.keys(customPanels).forEach(function (panelId) {
+            if (!window.ntNavPanelVisible(document.getElementById(panelId))) {
+                var item = document.getElementById(customPanels[panelId]);
+                if (item && item.classList && item.classList.contains('is-active')) item.classList.remove('is-active');
+            }
+        });
+        var view = Number(window.xxcurrentView);
+        if (!active && view === 52) active = 'LeftMenuRecordedEvents';
+        if (!active && view === 53) active = 'LeftMenuMyEvents';
+        if (!active) {
+            ['LeftMenuMyDevices', 'LeftMenuMyAccount', 'LeftMenuMyEvents', 'LeftMenuMyFiles', 'LeftMenuMyUsers', 'LeftMenuMyServer'].some(function (id) {
+                var item = document.getElementById(id);
+                if (item && (item.classList.contains('lbbuttonsel2') || item.classList.contains('lbbuttonsel'))) { active = id; return true; }
+                return false;
+            });
+        }
+        if (!active) {
+            var stack = window.goBackStack;
+            var backView = Array.isArray(stack) && stack.length ? stack[stack.length - 1] : 0;
+            if (view === 1 || backView === 1 || (backView === 0 && view >= 10 && view < 20)) active = 'LeftMenuMyDevices';
+            else if (view === 2 || backView === 2 || (backView === 0 && view >= 20 && view < 30)) active = 'LeftMenuMyAccount';
+            else if (view === 3 || view === 60) active = 'LeftMenuMyEvents';
+            else if (view === 4 || (view >= 30 && view < 40) || view === 50 || view === 51) active = 'LeftMenuMyUsers';
+            else if (view === 5) active = 'LeftMenuMyFiles';
+            else if (view === 6 || view === 115 || (view >= 40 && view < 50)) active = 'LeftMenuMyServer';
+        }
+        if (!active && clickedId) active = clickedId;
         Object.keys(navigationLabels).forEach(function (id) {
             var item = document.getElementById(id);
             if (!item) return;
-            if (id === 'LeftMenuMyFiles') { item.style.display = 'none'; return; }
-            item.classList.toggle('nt-active', id === nativeActive);
+            var isActive = id === active;
+            if (item.classList && item.classList.contains('nt-active') !== isActive) item.classList.toggle('nt-active', isActive);
+            if (isActive) {
+                if (typeof item.setAttribute === 'function' && (!item.getAttribute || item.getAttribute('aria-current') !== 'page')) {
+                    item.setAttribute('aria-current', 'page');
+                }
+            } else if (typeof item.removeAttribute === 'function' && (!item.getAttribute || item.getAttribute('aria-current') !== null)) {
+                item.removeAttribute('aria-current');
+            }
         });
+
+        if (!document.body || (document.body.classList && document.body.classList.contains('login'))) return;
+        var workspaceName = '';
+        if (active) {
+            if (active === 'LeftMenuMyDevices') workspaceName = (window.userinfo && Number(window.userinfo.siteadmin) === 0xFFFFFFFF) ? 'All Devices' : 'My Devices';
+            else if (active === 'LeftMenuMyEvents') {
+                var workspaceView = Number(window.xxcurrentView);
+                workspaceName = workspaceView === 3 ? 'Events' : (workspaceView === 60 ? 'Report' : 'Summary');
+            } else {
+                workspaceName = navigationLabels[active] || '';
+            }
+        }
+        if (workspaceName) {
+            var heading = document.getElementById('ntPageHeading');
+            if (!heading && typeof document.createElement === 'function') {
+                heading = document.createElement('h1');
+                heading.id = 'ntPageHeading';
+                heading.className = 'visually-hidden';
+                var host = document.getElementById('column_l') || document.body;
+                if (host && typeof host.insertBefore === 'function') host.insertBefore(heading, host.firstChild);
+                else if (document.body && typeof document.body.appendChild === 'function') document.body.appendChild(heading);
+            }
+            if (heading && heading.textContent !== workspaceName) heading.textContent = workspaceName;
+            var nextTitle = workspaceName + ' \u2014 Connect';
+            if (document.title !== nextTitle) document.title = nextTitle;
+        }
+        if (typeof window.ntSyncSummaryTabs === 'function') { try { window.ntSyncSummaryTabs(); } catch (ignoreTabs) { } }
+        if (typeof window.ntSyncAdminShell === 'function') { try { window.ntSyncAdminShell(); } catch (ignoreAdmin) { } }
+        if (typeof window.ntSyncTopbarVisibility === 'function') { try { window.ntSyncTopbarVisibility(); } catch (ignoreTopbar) { } }
     }
 
     // Expose the single source-of-truth highlighter so the Live Sessions and
     // Session Policy panels reuse it rather than maintaining their own copies
     // (which were the cause of the "old item stays highlighted" clash).
     window.ntSyncActiveNav = function (id) {
-        // Force-clear the native highlight everywhere first, then highlight the
-        // requested item so custom panels win over a lingering native selection.
         syncActiveNavigation(id);
     };
-    window.ntClearActiveNav = function () { lockedNavId = null; activeNavId = null; syncActiveNavigation(); };
+    window.ntClearActiveNav = function () { syncActiveNavigation(); };
+
+    var nativeNavOrder = ['LeftMenuMyDevices', 'LeftMenuMyEvents', 'LeftMenuRecordedEvents', 'LeftMenuMyFiles',
+        'LeftMenuSessionPolicy', 'LeftMenuLiveSessions', 'LeftMenuVault', 'LeftMenuAccess', 'LeftMenuMyUsers',
+        'LeftMenuSettings', 'LeftMenuMyAccount', 'LeftMenuMyServer'];
+
+    function setNativeNavLabel(control, label) {
+        if (!control) return;
+        if (control.title !== label) control.title = label;
+        if (typeof control.setAttribute === 'function' && (!control.getAttribute || control.getAttribute('aria-label') !== label)) {
+            control.setAttribute('aria-label', label);
+        }
+        if (control.classList) {
+            if (!control.classList.contains('nt-has-nav-text')) control.classList.add('nt-has-nav-text');
+        } else if (String(control.className || '').indexOf('nt-has-nav-text') < 0) {
+            control.className = (control.className ? control.className + ' ' : '') + 'nt-has-nav-text';
+        }
+        var span = control.querySelector ? control.querySelector('.nt-nav-text') : null;
+        if (!span) {
+            span = document.createElement('span');
+            span.className = 'nt-nav-text';
+            control.appendChild(span);
+        }
+        if (span.textContent !== label) span.textContent = label;
+    }
+
+    // Keep the DOM order aligned with the visible order without dropping
+    // items that are hidden by MeshCentral's permission/feature gates.
+    function reorderNativeNavigation() {
+        var groups = [];
+        nativeNavOrder.forEach(function (id) {
+            var el = document.getElementById(id);
+            if (!el || !el.parentNode) return;
+            var group = null;
+            for (var i = 0; i < groups.length; i++) if (groups[i].parent === el.parentNode) { group = groups[i]; break; }
+            if (!group) { group = { parent: el.parentNode, items: [] }; groups.push(group); }
+            group.items.push(el);
+        });
+        groups.forEach(function (group) {
+            var parent = group.parent, items = group.items;
+            if (items.length < 2 || !parent.children) return;
+            var slots = [];
+            for (var i = 0; i < parent.children.length; i++) if (items.indexOf(parent.children[i]) >= 0) slots.push(parent.children[i]);
+            if (slots.length !== items.length) return;
+            var ordered = true;
+            for (var j = 0; j < items.length; j++) if (slots[j] !== items[j]) { ordered = false; break; }
+            if (ordered) return;
+            if (typeof document.createComment === 'function') {
+                var anchor = document.createComment('nt-nav-order');
+                parent.insertBefore(anchor, slots[0]);
+                items.forEach(function (el) { parent.insertBefore(el, anchor); });
+                parent.removeChild(anchor);
+            } else {
+                for (var k = items.length - 1; k >= 0; k--) parent.insertBefore(items[k], slots[k]);
+            }
+        });
+    }
+
+    function syncNativeControlLabels() {
+        var labels = {
+            UserSearchInput: 'Search users',
+            SearchInput: 'Filter devices',
+            KvmSearchInput: 'Filter devices',
+            sortselect: 'Sort devices',
+            sizeselect: 'Device view size',
+            DevFilterSelect: 'Filter devices by status',
+            mapSearchLocation: 'Search location'
+        };
+        Object.keys(labels).forEach(function (id) {
+            var el = document.getElementById(id);
+            if (el && el.getAttribute && !el.getAttribute('aria-label')) el.setAttribute('aria-label', labels[id]);
+        });
+        if (!document.querySelectorAll) return;
+        Array.prototype.forEach.call(document.querySelectorAll('input.UserCheckbox'), function (cb) {
+            var row = cb.closest ? cb.closest('tr') : null;
+            var name = '';
+            if (row && row.querySelector) {
+                var target = row.querySelector('[onclick^="gotoUser"]');
+                var span = target && target.querySelector ? target.querySelector('span') : null;
+                if (span) name = String(span.textContent || '').trim();
+                if (!name) name = String(row.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+            }
+            if (!name) name = String(cb.value || '').trim();
+            var aria = 'Select user' + (name ? ' ' + name : '');
+            if (cb.getAttribute('aria-label') !== aria) cb.setAttribute('aria-label', aria);
+        });
+    }
 
     function labelNativeNavigation() {
         if (!document.body || document.body.classList.contains('login')) return;
@@ -1272,25 +2094,37 @@
         Object.keys(navigationLabels).forEach(function (id) {
             var control = document.getElementById(id);
             if (!control) return;
-            if (id === 'LeftMenuMyFiles') { control.style.display = 'none'; return; }
             var label = (id === 'LeftMenuMyDevices') ? devicesLabel : navigationLabels[id];
-            control.title = label;
-            control.setAttribute('aria-label', label);
+            setNativeNavLabel(control, label);
             if (control.getAttribute('data-nt-nav-bound') !== '1') {
                 control.setAttribute('data-nt-nav-bound', '1');
-                control.addEventListener('click', function () { syncActiveNavigation(id); }, false);
+                control.addEventListener('click', function () { window.setTimeout(syncActiveNavigation, 0); }, false);
             }
         });
+        reorderNativeNavigation();
+        var rail = document.getElementById('page_leftbar');
+        if (rail) {
+            var primaryNav = rail.querySelector ? rail.querySelector('nav') : null;
+            if (primaryNav) {
+                if (primaryNav.getAttribute('aria-label') !== 'Primary') primaryNav.setAttribute('aria-label', 'Primary');
+            } else if (rail.setAttribute) {
+                if (rail.getAttribute('role') !== 'navigation') rail.setAttribute('role', 'navigation');
+                if (rail.getAttribute('aria-label') !== 'Primary') rail.setAttribute('aria-label', 'Primary');
+            }
+        }
+        syncNativeControlLabels();
         var topDevices = document.getElementById('MainMenuMyDevices');
-        if (topDevices) { topDevices.textContent = devicesLabel; topDevices.setAttribute('aria-label', devicesLabel); }
+        if (topDevices) {
+            if (topDevices.textContent !== devicesLabel) topDevices.textContent = devicesLabel;
+            if (topDevices.getAttribute('aria-label') !== devicesLabel) topDevices.setAttribute('aria-label', devicesLabel);
+        }
         var mobileDevices = document.querySelector('#userDropdownMenu [data-action="devices"] span');
-        if (mobileDevices) mobileDevices.textContent = devicesLabel;
-        var topFiles = document.getElementById('MainMenuMyFiles');
-        if (topFiles) topFiles.style.display = 'none';
+        if (mobileDevices && mobileDevices.textContent !== devicesLabel) mobileDevices.textContent = devicesLabel;
         var topServer = document.getElementById('MainMenuMyServer');
-        if (topServer) { topServer.textContent = 'My Server'; topServer.setAttribute('aria-label', 'My Server'); }
-        var terms = document.getElementById('termsLinkFooter');
-        if (terms) terms.style.display = 'none';
+        if (topServer) {
+            if (topServer.textContent !== 'My Server') topServer.textContent = 'My Server';
+            if (topServer.getAttribute('aria-label') !== 'My Server') topServer.setAttribute('aria-label', 'My Server');
+        }
         syncActiveNavigation();
     }
 
@@ -1298,20 +2132,25 @@
        viewer. This entry exposes it directly in the NT navigation without
        duplicating recordings or bypassing the native access controls. */
     function installRecordedEventsEntry() {
+        // Match MeshCentral's UsersRecordings visibility: recording rights and
+        // the server's recording feature must both be present.
+        if (!window.userinfo || ((Number(window.userinfo.siteadmin) & 512) === 0) || ((window.features & 0x08000000) === 0)) return;
         var existing = document.getElementById('LeftMenuRecordedEvents');
         if (!existing) {
             var reference = document.getElementById('LeftMenuMyEvents');
             if (!reference || !reference.parentNode) return;
             existing = document.createElement('a');
             existing.id = 'LeftMenuRecordedEvents';
-            existing.className = 'nav-link text-center text-white';
+            existing.className = 'nav-link text-center text-white nt-has-nav-text';
             existing.href = '#';
             existing.setAttribute('data-target', 'recorded-events');
-            existing.innerHTML = '<i class="fa-solid fa-video me-2"></i>';
+            existing.innerHTML = '<i class="fa-solid fa-video me-2"></i><span class="nt-nav-text">Session Audit</span>';
             reference.parentNode.insertBefore(existing, reference.nextSibling);
         }
-        existing.title = navigationLabels.LeftMenuRecordedEvents;
-        existing.setAttribute('aria-label', navigationLabels.LeftMenuRecordedEvents);
+        if (existing.title !== navigationLabels.LeftMenuRecordedEvents) existing.title = navigationLabels.LeftMenuRecordedEvents;
+        if (existing.getAttribute('aria-label') !== navigationLabels.LeftMenuRecordedEvents) {
+            existing.setAttribute('aria-label', navigationLabels.LeftMenuRecordedEvents);
+        }
         if (existing.getAttribute('data-nt-recordings-bound') !== '1') {
             existing.setAttribute('data-nt-recordings-bound', '1');
             existing.addEventListener('click', function (event) {
@@ -1329,7 +2168,7 @@
         }
 
         var title = document.querySelector('#p52title .fs-4');
-        if (title) title.textContent = 'Session Audit';
+        if (title && title.textContent !== 'Session Audit') title.textContent = 'Session Audit';
         var panel = document.getElementById('p52');
         if (panel && !document.getElementById('ntRecordedEventsIntro')) {
             var intro = document.createElement('div');
@@ -1441,12 +2280,14 @@
             if (isBrowserRow) deviceName = browserApp || (meta && meta.devicename) || 'Web application';
             else if (deviceLink) deviceName = deviceLink.textContent.trim();
             else if (meta && meta.devicename) deviceName = meta.devicename;
+            var duration = auditNativeDuration(file, cells[2] ? cells[2].textContent.trim() : '', window.p52recordings);
             var recording = {
                 file: file,
                 href: href,
                 date: dateLabel,
                 time: cells[1] ? cells[1].textContent.trim() : '',
-                duration: cells[2] ? cells[2].textContent.trim() : '',
+                duration: duration.label,
+                durationSeconds: duration.seconds,
                 size: cells[3] ? cells[3].textContent.trim() : '',
                 device: deviceName,
                 username: username,
@@ -1460,6 +2301,43 @@
             recordings.push(recording);
         });
         return recordings;
+    }
+
+    function auditRecordingDuration(value) {
+        return auditDurationSeconds(value) == null ? 'Unavailable' : value;
+    }
+
+    function auditDurationSeconds(value) {
+        if (typeof value !== 'string') return null;
+        var match = /^(\d+):(\d{1,2}):(\d{1,2})$/.exec(value);
+        if (!match || Number(match[2]) >= 60 || Number(match[3]) >= 60) return null;
+        var seconds = Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3]);
+        return Number.isSafeInteger(seconds) ? seconds : null;
+    }
+
+    function auditNativeDuration(file, label, records) {
+        var matches = Array.isArray(records) && file ? records.filter(function (record) {
+            return record && record.filename === file;
+        }) : [];
+        if (matches.length === 1) {
+            var raw = matches[0].lengthTime;
+            if ((typeof raw === 'number' || (typeof raw === 'string' && raw.trim() !== '')) && Number.isFinite(Number(raw)) && Number(raw) >= 0 && Number.isSafeInteger(Math.floor(Number(raw)))) {
+                var seconds = Math.floor(Number(raw));
+                var hours = Math.floor(seconds / 3600), minutes = Math.floor((seconds % 3600) / 60), remaining = seconds % 60;
+                return { seconds: seconds, label: String(hours).padStart(2, '0') + ':' + String(minutes).padStart(2, '0') + ':' + String(remaining).padStart(2, '0') };
+            }
+            return { seconds: null, label: 'Unavailable' };
+        }
+        return { seconds: auditDurationSeconds(label), label: auditRecordingDuration(label) };
+    }
+
+    function auditReplayDuration(recording, events) {
+        var duration = 0;
+        events.forEach(function (event) {
+            var offset = event.offset;
+            if (Number.isFinite(offset) && offset >= 0) duration = Math.max(duration, offset);
+        });
+        return { duration: duration };
     }
 
     function auditInitials(name) {
@@ -1502,8 +2380,11 @@
         return 'Unknown recording format' + (ext ? (' (' + ext + ')') : '');
     }
 
-    function auditMetadataRows(recording, metadata, format) {
+    function auditMetadataRows(recording, metadata, format, metadataLoaded) {
         metadata = metadata || {};
+        var loaded = (metadataLoaded === true) || ((metadataLoaded == null) && (Object.keys(metadata).length > 0));
+        var unavailable = !!(recording && (recording.duration === 'Unavailable' || recording.durationSeconds === null));
+        var missing = (loaded || unavailable) ? 'Not available' : 'Available after the recording loads';
         var protocolNames = {
             1: 'MeshCentral Terminal', 2: 'MeshCentral Desktop', 6: 'Admin PowerShell',
             8: 'User Shell', 9: 'User PowerShell', 100: 'Intel AMT WSMAN',
@@ -1512,16 +2393,16 @@
         var protocolName = protocolNames[metadata.protocol] || recording.protocol;
         if ((metadata.ntbrowser === true) || (typeof metadata.nodeid === 'string' && metadata.nodeid.indexOf('browser/') === 0)) protocolName = 'Web application (streamed browser)';
         var rows = [
-            ['Status', 'Completed'],
+            ['Status', unavailable ? 'Unavailable' : 'Completed'],
             ['User', metadata.username || recording.username],
             ['Device', metadata.devicename || recording.device],
             ['Protocol', protocolName],
             ['Recording format', auditRecordingFormatLabel(recording, metadata, format)],
             ['Started', metadata.time || (recording.date + ' ' + recording.time)],
             ['Duration', recording.duration],
-            ['Source address', metadata.ipaddr1 || 'Available after the recording loads'],
-            ['Target address', metadata.ipaddr2 || 'Available after the recording loads'],
-            ['Session ID', metadata.sessionid || 'Available after the recording loads'],
+            ['Source address', metadata.ipaddr1 || missing],
+            ['Target address', metadata.ipaddr2 || missing],
+            ['Session ID', metadata.sessionid || missing],
             ['Recording size', recording.size],
             ['Integrity', 'Native MeshCentral recording']
         ];
@@ -1532,11 +2413,14 @@
 
     function auditActivityHtml(recording, analysis) {
         var items = analysis && analysis.activity ? analysis.activity : [
-            { offset: 0, title: 'Session started', detail: recording.username + ' connected to ' + recording.device },
+            { offset: null, title: 'Session started', detail: recording.username + ' connected to ' + recording.device },
             { offset: null, title: 'Recording finalized', detail: recording.duration + ' recorded · ' + recording.size }
         ];
-        return items.map(function (item) {
-            var stamp = item.offset == null ? recording.duration : auditTimeLabel(item.offset);
+        var origin = analysis && analysis.activityOrigin;
+        var caption = origin === 'first-audit-event' ? 'Event times are relative to the first captured audit event.' :
+            origin === 'recording-start' ? 'Event times are relative to the recording start.' : '';
+        return (caption ? '<li>' + caption + '</li>' : '') + items.map(function (item) {
+            var stamp = caption && typeof item.offset === 'number' && Number.isFinite(item.offset) && item.offset >= 0 ? auditTimeLabel(item.offset) : '—';
             return '<li class="nt-audit-event"><time>' + auditEscape(stamp) + '</time><span class="nt-audit-event-dot"></span>' +
                 '<div><strong>' + auditEscape(item.title) + '</strong><p>' + auditEscape(item.detail || '') + '</p></div></li>';
         }).join('');
@@ -1549,7 +2433,7 @@
     function sshReplayMarkup() {
         return '<div class="nt-ssh-replay"><div class="nt-ssh-replay-toolbar">' +
             '<button type="button" data-ssh-replay-play>Play</button><button type="button" data-ssh-replay-pause>Pause</button><button type="button" data-ssh-replay-restart>Restart</button>' +
-            '<label>Speed <select data-ssh-replay-speed><option value="0.25">1/4×</option><option value="0.5">1/2×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label><span data-ssh-replay-time>00:00</span></div>' +
+            '<label>Speed <select data-ssh-replay-speed><option value="0.25">1/4×</option><option value="0.5">1/2×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label><span>Time since first captured audit event: <span data-ssh-replay-time>—</span></span></div>' +
             '<pre class="nt-ssh-replay-screen" data-ssh-replay-screen>Loading audit stream…</pre></div>';
     }
 
@@ -1633,8 +2517,7 @@
     // Render remote output into readable audit text (strip ANSI control sequences).
     function describeOutput(text) {
         if (text == null) return '';
-        var clean = String(text)
-            .replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '')
+        var clean = stripAuditAnsi(String(text))
             .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '')
             .replace(/\s+/g, ' ')
             .trim();
@@ -1654,7 +2537,7 @@
             else if (!state.stream) screen.textContent = 'Loading audit stream…';
             else if (state.stream.events.length === 0) screen.textContent = 'This recording contains no keyboard or terminal event blocks.';
             else screen.textContent = 'Press Play to replay the captured keyboard input and terminal output.';
-            timeLabel.textContent = label(state.elapsed);
+            timeLabel.textContent = state.stream && state.stream.events.length ? label(state.elapsed) : '—';
         }
         function appendEvent(event) {
             // The live terminal is driven by server echo: the device echoes each
@@ -1674,7 +2557,7 @@
             if (state.index >= state.stream.events.length) stop();
             render();
         }
-        function play() { if (!state.stream || state.timer) return; state.started = Date.now(); state.timer = setInterval(tick, 50); }
+        function play() { if (!state.stream || state.timer) return; state.started = Date.now(); state.timer = setInterval(function () { if (document.hidden) return; tick(); }, 50); }
         function restart() { stop(); state.index = 0; state.elapsed = 0; state.text = ''; render(); }
         player.querySelector('[data-ssh-replay-play]').addEventListener('click', play);
         player.querySelector('[data-ssh-replay-pause]').addEventListener('click', stop);
@@ -1692,16 +2575,16 @@
         }
         downloadRecording(recording.file, function (auditData) {
             state.stream = { metadata: auditData.metadata || {}, events: auditData.events || [], duration: 0 };
-            state.stream.events.forEach(function (event) { state.stream.duration = Math.max(state.stream.duration, Number(event.offset) || 0); });
-            state.stream.duration = Math.max(state.stream.duration, Number(String(recording.duration).replace(/[^0-9]/g, '')) || 0);
+            var timing = auditReplayDuration(recording, state.stream.events);
+            state.stream.duration = timing.duration;
             var isDesktop = Number(state.stream.metadata.protocol) === 2;
             var protocolLabel = isDesktop ? 'Desktop' : 'Web-SSH (SSH-TERM)';
             var transcriptLabel = isDesktop ? 'Recorded desktop input' : 'Terminal replay stream';
-            var transcript = state.stream.events.filter(function (event) { return event.kind === 'input' || event.kind === 'output'; }).map(function (event) { return event.kind === 'input' ? '[typed] ' + event.text : event.text; }).join('');
-            var activity = [{ offset: 0, title: 'Session started', detail: (state.stream.metadata.username || recording.username) + ' connected to ' + (state.stream.metadata.devicename || recording.device) }];
+            var transcript = state.stream.events.filter(function (event) { return event.kind === 'input' || event.kind === 'output'; }).map(function (event) { return event.kind === 'input' ? '[typed] ' + stripAuditAnsi(event.text) : stripAuditAnsi(event.text); }).join('');
+            var activity = [{ offset: null, title: 'Session started', detail: (state.stream.metadata.username || recording.username) + ' connected to ' + (state.stream.metadata.devicename || recording.device) }];
             state.stream.events.forEach(function (event) { if (event.kind === 'input') activity.push({ offset: event.offset, title: 'Keyboard input', detail: 'Typed: ' + describeKeys(event.text) }); else if (event.kind === 'output') activity.push({ offset: event.offset, title: 'Terminal output', detail: describeOutput(event.text) }); else if (event.kind === 'idle') activity.push({ offset: event.offset, title: 'Idle timeout', detail: event.text || 'Disconnected by session policy' }); else if (event.kind === 'policy') activity.push({ offset: event.offset, title: 'Policy enforcement', detail: event.text || 'Restricted action' }); });
-            activity.push({ offset: state.stream.duration, title: 'Session ended', detail: 'Recording finalized and available for audit' });
-            auditState.analysis[recording.file] = { metadata: state.stream.metadata, format: auditData.format || null, protocol: protocolLabel, transcriptLabel: transcriptLabel, transcript: transcript, lines: state.stream.events.length, activity: activity };
+            activity.push({ offset: null, title: 'Session ended', detail: 'Recording finalized and available for audit' });
+            auditState.analysis[recording.file] = { metadata: state.stream.metadata, format: auditData.format || null, protocol: protocolLabel, transcriptLabel: transcriptLabel, transcript: transcript, lines: state.stream.events.length, activityOrigin: 'first-audit-event', activity: activity };
             render();
             updateAuditAnalysisPanels(document.getElementById('ntSessionAuditWorkspace'), readNativeRecordings(document.getElementById('p52')), auditState.analysis[recording.file]);
         }, function (error) { screen.textContent = 'Unable to load the SSH replay: ' + error.message; });
@@ -1753,8 +2636,8 @@
             if (request.status < 200 || request.status >= 300 || !request.response) return;
             var auditData = request.response;
             var stream = { metadata: auditData.metadata || {}, events: auditData.events || [], duration: 0 };
-            stream.events.forEach(function (event) { stream.duration = Math.max(stream.duration, Number(event.offset) || 0); });
-            stream.duration = Math.max(stream.duration, Number(String(recording.duration).replace(/[^0-9]/g, '')) || 0);
+            var timing = auditReplayDuration(recording, stream.events);
+            stream.duration = timing.duration;
 
             // Guacamole recordings carry recordformat:"guacamole" and replay
             // through guacamole-replay.htm. Everything else at protocol 2 is a
@@ -1770,16 +2653,16 @@
             setReplay(info);
 
             var auditIsBrowser = (stream.metadata.ntbrowser === true) || (typeof stream.metadata.nodeid === 'string' && stream.metadata.nodeid.indexOf('browser/') === 0) || (recording.protocol === 'Web');
-            var transcript = stream.events.filter(function (event) { return event.kind === 'input' || event.kind === 'output'; }).map(function (event) { return event.kind === 'input' ? '[typed] ' + describeKeys(event.text) : event.text; }).join('');
-            var activity = [{ offset: 0, title: 'Session started', detail: (stream.metadata.username || recording.username) + ' connected to ' + (stream.metadata.devicename || recording.device) }];
+            var transcript = stream.events.filter(function (event) { return event.kind === 'input' || event.kind === 'output'; }).map(function (event) { return event.kind === 'input' ? '[typed] ' + describeKeys(event.text) : stripAuditAnsi(event.text); }).join('');
+            var activity = [{ offset: null, title: 'Session started', detail: (stream.metadata.username || recording.username) + ' connected to ' + (stream.metadata.devicename || recording.device) }];
             stream.events.forEach(function (event) {
                 if (event.kind === 'input') activity.push({ offset: event.offset, title: 'Keyboard input', detail: 'Typed: ' + describeKeys(event.text) });
                 else if (event.kind === 'output') activity.push({ offset: event.offset, title: 'Terminal output', detail: describeOutput(event.text) });
                 else if (event.kind === 'idle') activity.push({ offset: event.offset, title: 'Idle timeout', detail: event.text || 'Disconnected by session policy' });
                 else if (event.kind === 'policy') activity.push({ offset: event.offset, title: 'Policy enforcement', detail: event.text || 'Restricted action' });
             });
-            activity.push({ offset: stream.duration, title: 'Session ended', detail: 'Recording finalized and available for audit' });
-            var analysis = { metadata: stream.metadata, format: auditData.format || null, protocol: auditIsBrowser ? 'Web' : 'Desktop', transcriptLabel: auditIsBrowser ? 'Recorded browser input' : 'Recorded desktop input', transcript: transcript, lines: stream.events.length, activity: activity };
+            activity.push({ offset: null, title: 'Session ended', detail: 'Recording finalized and available for audit' });
+            var analysis = { metadata: stream.metadata, format: auditData.format || null, protocol: auditIsBrowser ? 'Web' : 'Desktop', transcriptLabel: auditIsBrowser ? 'Recorded browser input' : 'Recorded desktop input', transcript: transcript, lines: stream.events.length, activityOrigin: 'first-audit-event', activity: activity };
             auditState.analysis[recording.file] = analysis;
             updateAuditAnalysisPanels(document.getElementById('ntSessionAuditWorkspace'), readNativeRecordings(document.getElementById('p52')), analysis);
         };
@@ -1788,18 +2671,30 @@
         request.send();
     }
 
+    function stripAuditAnsi(text) {
+        return String(text == null ? '' : text)
+            .replace(/\x1b\][^\x07]*(?:\x07|\x1b\\)/g, '')
+            .replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, '')
+            .replace(/\x1b[@-_]/g, '')
+            .replace(/\[[0-9;]+m/g, '');
+    }
+
     function renderAuditDetail(workspace, recordings) {
         var detail = workspace.querySelector('.nt-audit-detail');
         if (auditState.selectedWeb) { renderWebAuditDetail(workspace, auditState.selectedWeb); return; }
         var recording = findAuditRecording(recordings, auditState.selectedFile);
         if (!detail) return;
         if (!recording) {
-            detail.innerHTML = '<div class="nt-audit-empty"><i class="fa-solid fa-video"></i><h3>No recorded sessions</h3><p>Completed desktop and SSH recordings will appear here.</p></div>';
+            var hasSessions = !!workspace.querySelector('[data-audit-entry]');
+            detail.innerHTML = hasSessions
+                ? '<div class="nt-audit-empty"><i class="fa-solid fa-video"></i><h3>Select a session</h3><p>Choose a session from the list to view its available audit details.</p></div>'
+                : '<div class="nt-audit-empty"><i class="fa-solid fa-video"></i><h3>No sessions to show</h3><p>Available recorded sessions will appear here.</p></div>';
             return;
         }
         auditState.selectedFile = recording.file;
         var analysis = auditState.analysis[recording.file] || null;
-        var transcriptText = analysis && analysis.transcript ? analysis.transcript : '';
+        var unavailable = (recording.duration === 'Unavailable') || (recording.durationSeconds === null);
+        var transcriptText = analysis && analysis.transcript ? stripAuditAnsi(analysis.transcript) : '';
         var transcriptMessage = recording.protocol === 'SSH'
             ? ((analysis && analysis.lines === 0) ? 'This recording predates terminal event capture; its encrypted transport cannot be reconstructed. Start a new Web-SSH session in a fresh tab.' : 'The full terminal stream is prepared when the replay loads. It includes typed shell input and may contain sensitive values.')
             : 'Input evidence is prepared when the replay loads. Desktop key events are reconstructed from recorded scan codes; application or password-field context is not present in the recording.';
@@ -1808,43 +2703,87 @@
         var tab = auditState.activeTab;
         var isTextReplay = (recording.protocol === 'SSH');
         var isGuiReplay = (recording.protocol === 'Desktop') || (recording.guiReplay === true);
-        var replayMarkup = isGuiReplay ? guiReplayMarkup(recording) : (isTextReplay ? sshReplayMarkup() : '<iframe title="Session replay" loading="eager" src="' + auditEscape(replayUrl) + '"></iframe>');
-        var nativePlayerLink = isTextReplay ? '<span class="nt-audit-native-link nt-audit-native-link-disabled">SSH replay is shown above</span>' : (isGuiReplay ? '<a class="nt-audit-native-link" target="_blank" rel="noopener noreferrer" href="' + auditEscape(recording.href) + '"><i class="fa-solid fa-arrow-up-right-from-square"></i> ' + (recording.protocol === 'Web' ? 'Open player' : 'Open native player') + '</a>' : '<a class="nt-audit-native-link" target="_blank" rel="noopener noreferrer" href="' + auditEscape(recording.href) + '"><i class="fa-solid fa-arrow-up-right-from-square"></i> Open player</a>');
+        var replayMarkup;
+        if (unavailable) {
+            replayMarkup = '<div class="nt-audit-notice"><i class="fa-solid fa-video-slash"></i><div><strong>Replay unavailable</strong><p>This recording has no duration metadata, so replay controls are not available.</p></div></div>';
+        } else {
+            replayMarkup = isGuiReplay ? guiReplayMarkup(recording) : (isTextReplay ? sshReplayMarkup() : '<iframe title="Session replay" loading="eager" src="' + auditEscape(replayUrl) + '"></iframe>');
+        }
+        var nativePlayerLink = '';
+        if (!unavailable) {
+            nativePlayerLink = isTextReplay
+                ? '<span class="nt-audit-native-link nt-audit-native-link-disabled" data-audit-replay-hint' + (tab === 'replay' ? '' : ' hidden') + '>SSH replay is shown below</span>'
+                : (isGuiReplay
+                    ? '<a class="nt-audit-native-link" target="_blank" rel="noopener noreferrer" href="' + auditEscape(recording.href) + '"><i class="fa-solid fa-arrow-up-right-from-square"></i> ' + (recording.protocol === 'Web' ? 'Open player' : 'Open native player') + '</a>'
+                    : '<a class="nt-audit-native-link" target="_blank" rel="noopener noreferrer" href="' + auditEscape(recording.href) + '"><i class="fa-solid fa-arrow-up-right-from-square"></i> Open player</a>');
+        }
+        var tabLabels = { replay: 'Replay', metadata: 'Connection metadata', transcript: 'Transcript', activity: 'Activity events' };
+        var tabNames = ['replay', 'metadata', 'transcript', 'activity'];
         detail.innerHTML = '<div class="nt-audit-detail-head">' +
             '<div class="nt-audit-avatar">' + auditEscape(auditInitials(recording.device)) + '</div>' +
-            '<div class="nt-audit-heading"><span class="nt-audit-kicker">Completed session</span><h3>' + auditEscape(recording.device) + '</h3>' +
+            '<div class="nt-audit-heading"><span class="nt-audit-kicker">' + (unavailable ? 'Recording unavailable' : 'Completed session') + '</span><h3>' + auditEscape(recording.device) + '</h3>' +
             '<p>' + auditEscape(recording.username) + ' · ' + auditEscape(recording.protocol) + ' · ' + auditEscape(recording.duration) + '</p></div>' + nativePlayerLink + '</div>' +
-            '<div class="nt-audit-tabs" role="tablist">' +
-            ['replay', 'metadata', 'transcript', 'activity'].map(function (name) {
-                var labels = { replay: 'Replay', metadata: 'Connection metadata', transcript: 'Transcript', activity: 'Activity events' };
-                return '<button type="button" role="tab" data-audit-tab="' + name + '" class="' + (tab === name ? 'is-active' : '') + '">' + labels[name] + '</button>';
+            '<div class="nt-audit-tabs" role="tablist" aria-label="Session details">' +
+            tabNames.map(function (name) {
+                var selected = tab === name;
+                return '<button type="button" role="tab" id="ntAuditTab-' + name + '" aria-controls="ntAuditPanel-' + name + '" aria-selected="' + (selected ? 'true' : 'false') + '" data-audit-tab="' + name + '" class="' + (selected ? 'is-active' : '') + '">' + tabLabels[name] + '</button>';
             }).join('') + '</div>' +
-            '<div class="nt-audit-panel ' + (tab === 'replay' ? 'is-active' : '') + '" data-audit-panel="replay">' + replayMarkup + '</div>' +
-            '<div class="nt-audit-panel ' + (tab === 'metadata' ? 'is-active' : '') + '" data-audit-panel="metadata"><dl class="nt-audit-metadata">' + auditMetadataRows(recording, analysis && analysis.metadata, analysis && analysis.format) + '</dl></div>' +
-            '<div class="nt-audit-panel ' + (tab === 'transcript' ? 'is-active' : '') + '" data-audit-panel="transcript">' +
+            '<div class="nt-audit-panel ' + (tab === 'replay' ? 'is-active' : '') + '" id="ntAuditPanel-replay" role="tabpanel" aria-labelledby="ntAuditTab-replay" data-audit-panel="replay">' + replayMarkup + '</div>' +
+            '<div class="nt-audit-panel ' + (tab === 'metadata' ? 'is-active' : '') + '" id="ntAuditPanel-metadata" role="tabpanel" aria-labelledby="ntAuditTab-metadata" data-audit-panel="metadata"><dl class="nt-audit-metadata">' + auditMetadataRows(recording, analysis && analysis.metadata, analysis && analysis.format, !!(analysis && analysis.metadata)) + '</dl></div>' +
+            '<div class="nt-audit-panel ' + (tab === 'transcript' ? 'is-active' : '') + '" id="ntAuditPanel-transcript" role="tabpanel" aria-labelledby="ntAuditTab-transcript" data-audit-panel="transcript">' +
             (transcriptText ? '<div class="nt-audit-transcript-head"><span>' + auditEscape(transcriptLabel) + '</span><span>' + auditEscape(analysis.lines || 0) + ' events</span></div><pre>' + auditEscape(transcriptText) + '</pre>' : '<div class="nt-audit-notice"><i class="fa-solid fa-file-lines"></i><div><strong>Transcript status</strong><p>' + auditEscape(transcriptMessage) + '</p></div></div>') + '</div>' +
-            '<div class="nt-audit-panel ' + (tab === 'activity' ? 'is-active' : '') + '" data-audit-panel="activity"><ol class="nt-audit-timeline">' + auditActivityHtml(recording, analysis) + '</ol></div>';
+            '<div class="nt-audit-panel ' + (tab === 'activity' ? 'is-active' : '') + '" id="ntAuditPanel-activity" role="tabpanel" aria-labelledby="ntAuditTab-activity" data-audit-panel="activity"><ol class="nt-audit-timeline">' + auditActivityHtml(recording, analysis) + '</ol></div>';
 
         Array.prototype.forEach.call(detail.querySelectorAll('[data-audit-tab]'), function (button) {
             button.addEventListener('click', function () {
                 auditState.activeTab = button.getAttribute('data-audit-tab');
-                Array.prototype.forEach.call(detail.querySelectorAll('[data-audit-tab]'), function (item) { item.classList.toggle('is-active', item === button); });
-                Array.prototype.forEach.call(detail.querySelectorAll('[data-audit-panel]'), function (item) { item.classList.toggle('is-active', item.getAttribute('data-audit-panel') === auditState.activeTab); });
+                Array.prototype.forEach.call(detail.querySelectorAll('[data-audit-tab]'), function (item) {
+                    var selected = item === button;
+                    item.classList.toggle('is-active', selected);
+                    item.setAttribute('aria-selected', selected ? 'true' : 'false');
+                });
+                Array.prototype.forEach.call(detail.querySelectorAll('[data-audit-panel]'), function (item) {
+                    var show = item.getAttribute('data-audit-panel') === auditState.activeTab;
+                    item.classList.toggle('is-active', show);
+                    item.hidden = !show;
+                    item.setAttribute('aria-hidden', show ? 'false' : 'true');
+                });
+                var hint = detail.querySelector('[data-audit-replay-hint]');
+                if (hint) hint.hidden = auditState.activeTab !== 'replay';
             });
         });
-        if (isTextReplay) initSshReplay(detail, recording);
-        else if (isGuiReplay) initGuiReplay(detail, recording);
+        if (!unavailable) {
+            if (isTextReplay) initSshReplay(detail, recording);
+            else if (isGuiReplay) initGuiReplay(detail, recording);
+        }
     }
 
     function filterAuditList(workspace) {
         var query = (workspace.querySelector('[data-audit-search]') || {}).value || '';
         var protocol = (workspace.querySelector('[data-audit-protocol]') || {}).value || 'all';
         query = query.toLowerCase().trim();
+        var visible = 0, total = 0;
         Array.prototype.forEach.call(workspace.querySelectorAll('[data-audit-entry]'), function (item) {
+            total++;
             var matchesQuery = !query || item.getAttribute('data-audit-search-text').indexOf(query) >= 0;
             var matchesProtocol = protocol === 'all' || item.getAttribute('data-audit-protocol') === protocol;
-            item.hidden = !(matchesQuery && matchesProtocol);
+            var show = matchesQuery && matchesProtocol;
+            if (show) visible++;
+            item.hidden = !show;
+            if (item.style) item.style.display = show ? '' : 'none';
         });
+        var noResults = workspace.querySelector('[data-audit-no-results]');
+        if (noResults) {
+            var empty = (total > 0) && (visible === 0);
+            noResults.hidden = !empty;
+            noResults.style.display = empty ? 'flex' : 'none';
+        }
+        var countEl = workspace.querySelector('[data-audit-count]');
+        if (countEl) {
+            if (!webAuditState.ready) countEl.textContent = 'Loading sessions…';
+            else if (visible === total) countEl.innerHTML = '<strong>' + total + '</strong> ' + (total === 1 ? 'session' : 'sessions');
+            else countEl.innerHTML = '<strong>' + visible + '</strong> of ' + total + ' sessions';
+        }
     }
 
     function updateAuditAnalysisPanels(workspace, recordings, analysis) {
@@ -1857,18 +2796,18 @@
             // would start another download and can create a refresh loop when an
             // older native player iframe posts its metadata asynchronously.
             var sshMetadata = workspace.querySelector('.nt-audit-metadata');
-            if (sshMetadata) sshMetadata.innerHTML = auditMetadataRows(recording, analysis.metadata, analysis.format);
+            if (sshMetadata) sshMetadata.innerHTML = auditMetadataRows(recording, analysis.metadata, analysis.format, true);
             var sshTranscript = workspace.querySelector('[data-audit-panel="transcript"]');
-            if (sshTranscript && analysis.transcript) sshTranscript.innerHTML = '<div class="nt-audit-transcript-head"><span>' + auditEscape(analysis.transcriptLabel || 'Terminal replay stream') + '</span><span>' + auditEscape(analysis.lines || 0) + ' events</span></div><pre>' + auditEscape(analysis.transcript) + '</pre>';
+            if (sshTranscript && analysis.transcript) sshTranscript.innerHTML = '<div class="nt-audit-transcript-head"><span>' + auditEscape(analysis.transcriptLabel || 'Terminal replay stream') + '</span><span>' + auditEscape(analysis.lines || 0) + ' events</span></div><pre>' + auditEscape(stripAuditAnsi(analysis.transcript)) + '</pre>';
             var sshTimeline = workspace.querySelector('.nt-audit-timeline');
             if (sshTimeline) sshTimeline.innerHTML = auditActivityHtml(recording, analysis);
             return;
         }
         var metadata = workspace.querySelector('.nt-audit-metadata');
-        if (metadata) metadata.innerHTML = auditMetadataRows(recording, analysis.metadata, analysis.format);
+        if (metadata) metadata.innerHTML = auditMetadataRows(recording, analysis.metadata, analysis.format, true);
         var transcript = workspace.querySelector('[data-audit-panel="transcript"]');
         if (transcript && analysis.transcript) {
-            transcript.innerHTML = '<div class="nt-audit-transcript-head"><span>' + auditEscape(analysis.transcriptLabel || 'Recorded input') + '</span><span>' + auditEscape(analysis.lines || 0) + ' events</span></div><pre>' + auditEscape(analysis.transcript) + '</pre>';
+            transcript.innerHTML = '<div class="nt-audit-transcript-head"><span>' + auditEscape(analysis.transcriptLabel || 'Recorded input') + '</span><span>' + auditEscape(analysis.lines || 0) + ' events</span></div><pre>' + auditEscape(stripAuditAnsi(analysis.transcript)) + '</pre>';
         }
         var timeline = workspace.querySelector('.nt-audit-timeline');
         if (timeline) timeline.innerHTML = auditActivityHtml(recording, analysis);
@@ -1895,12 +2834,17 @@
         }
         if (!auditState.selectedFile && !auditState.selectedWeb && recordings[0]) auditState.selectedFile = recordings[0].file;
         var total = recordings.length + webSessions.length;
+        var countHtml = webAuditState.ready
+            ? ('<strong>' + total + '</strong> ' + (total === 1 ? 'session' : 'sessions'))
+            : 'Loading sessions…';
         workspace.innerHTML = '<header class="nt-audit-toolbar"><div><span class="nt-audit-eyebrow">AUDIT EVIDENCE</span><h2>Recorded sessions</h2><p>Replay privileged access and investigate who connected, where they connected and what occurred.</p></div>' +
-            '<div class="nt-audit-filters"><label><i class="fa-solid fa-magnifying-glass"></i><input data-audit-search type="search" placeholder="Search user or device"></label>' +
+            '<div class="nt-audit-filters"><label><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input data-audit-search type="search" aria-label="Search sessions by user or device" placeholder="Search user or device"></label>' +
             '<select data-audit-protocol aria-label="Filter by protocol"><option value="all">All protocols</option><option value="Desktop">Desktop</option><option value="SSH">SSH</option><option value="Web">Web</option></select>' +
-            '<button type="button" data-audit-refresh title="Refresh recordings"><i class="fa-solid fa-rotate"></i></button></div></header>' +
-            '<div class="nt-audit-summary"><span><strong>' + total + '</strong> sessions</span><span><i class="fa-solid fa-shield-halved"></i> Native access controls retained</span><span><i class="fa-solid fa-user-shield"></i> Auditor view</span></div>' +
-            '<div class="nt-audit-layout"><aside class="nt-audit-list" aria-label="Recorded sessions">' + auditListHtml(recordings, webSessions) + '</aside><section class="nt-audit-detail" aria-live="polite"></section></div>';
+            '<button type="button" data-audit-refresh title="Refresh recordings" aria-label="Refresh recordings"><i class="fa-solid fa-rotate" aria-hidden="true"></i></button></div></header>' +
+            '<div class="nt-audit-summary"><span data-audit-count>' + countHtml + '</span><span><i class="fa-solid fa-shield-halved"></i> Native access controls retained</span><span><i class="fa-solid fa-user-shield"></i> Permission-scoped access</span></div>' +
+            '<div class="nt-audit-layout"><aside class="nt-audit-list" aria-label="Recorded sessions">' + auditListHtml(recordings, webSessions) +
+            '<div class="nt-audit-empty nt-audit-no-results" data-audit-no-results role="status" aria-live="polite" style="display:none"><h3>No sessions match your search</h3><p>Try a different search term or protocol filter.</p></div></aside>' +
+            '<section class="nt-audit-detail" aria-live="polite"></section></div>';
         if (searchValue) { var si = workspace.querySelector('[data-audit-search]'); if (si) si.value = searchValue; }
         if (protocolValue) { var pi = workspace.querySelector('[data-audit-protocol]'); if (pi) pi.value = protocolValue; }
         bindAuditList(workspace, recordings);
@@ -1973,6 +2917,18 @@
         return entries.map(function (entry) { return entry.html; }).join('');
     }
 
+    function revealAuditDetailOnMobile(workspace) {
+        if (!workspace || !(Number(window.innerWidth) <= 760)) return;
+        var detail = workspace.querySelector ? workspace.querySelector('.nt-audit-detail') : null;
+        if (!detail || typeof detail.scrollIntoView !== 'function') return;
+        var reduceMotion = false;
+        try {
+            reduceMotion = typeof window.matchMedia === 'function' &&
+                window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        } catch (ignore) { }
+        detail.scrollIntoView({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' });
+    }
+
     function bindAuditList(workspace, recordings) {
         Array.prototype.forEach.call(workspace.querySelectorAll('[data-audit-entry]'), function (button) {
             button.addEventListener('click', function () {
@@ -1986,6 +2942,7 @@
                 }
                 Array.prototype.forEach.call(workspace.querySelectorAll('[data-audit-entry]'), function (item) { item.classList.toggle('is-selected', item === button); });
                 renderAuditDetail(workspace, recordings);
+                revealAuditDetailOnMobile(workspace);
             });
         });
     }
@@ -2010,7 +2967,7 @@
                 var panel = document.getElementById('p52');
                 if (!panel) return;
                 var recordings = readNativeRecordings(panel);
-                auditState.signature = recordings.map(function (item) { return item.file + ':' + item.size; }).join('|');
+                auditState.signature = recordings.map(function (item) { return item.file + ':' + item.size + ':' + item.duration; }).join('|');
                 renderAuditWorkspace(panel, recordings);
             } catch (ignoreMeta) { }
         };
@@ -2020,7 +2977,7 @@
 
     function installSessionAuditWorkspace(panel) {
         var recordings = readNativeRecordings(panel);
-        var signature = recordings.map(function (item) { return item.file + ':' + item.size; }).join('|');
+        var signature = recordings.map(function (item) { return item.file + ':' + item.size + ':' + item.duration; }).join('|');
         if (signature !== auditState.signature || !document.getElementById('ntSessionAuditWorkspace')) {
             auditState.signature = signature;
             renderAuditWorkspace(panel, recordings);
@@ -2038,6 +2995,7 @@
             loadWebAudit(false);
         if (webAuditState.timer == null) {
             webAuditState.timer = window.setInterval(function () {
+                if (document.hidden) return;
                 var p52 = document.getElementById('p52');
                 if (document.getElementById('ntSessionAuditWorkspace') && p52 && (p52.offsetParent !== null)) loadWebAudit(false);
             }, 10000);
@@ -2045,7 +3003,7 @@
     }
 
     // ---- Web application sessions (merged into the audit list) -----------
-    var webAuditState = { loaded: 0, signature: '', sessions: [], timer: null };
+    var webAuditState = { loaded: 0, signature: '', sessions: [], timer: null, ready: false };
 
     function webFmtBytes(n) {
         n = Number(n) || 0;
@@ -2056,7 +3014,10 @@
     }
 
     function webFmtDuration(ms) {
-        var s = Math.max(0, Math.round((Number(ms) || 0) / 1000));
+        if ((typeof ms !== 'number' && typeof ms !== 'string') || (typeof ms === 'string' && !ms.trim())) return 'Unavailable';
+        var value = Number(ms);
+        if (!Number.isFinite(value) || value < 0) return 'Unavailable';
+        var s = Math.round(value / 1000);
         var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
         function z(n) { return (n < 10 ? '0' : '') + n; }
         return (h ? (h + ':' + z(m)) : m) + ':' + z(sec);
@@ -2093,14 +3054,16 @@
                 r.send();
             });
         };
-        xhr.onerror = function () { };
+        xhr.onerror = function () { if (!webAuditState.ready) applyWebSessions([]); };
         xhr.send();
     }
 
     function applyWebSessions(sessions) {
         var signature = sessions.map(function (session) { return session.sid + ':' + (session.end || 0) + ':' + (session.req || 0); }).join('|');
+        var wasReady = webAuditState.ready;
         webAuditState.sessions = sessions;
-        if (signature === webAuditState.signature) return;
+        webAuditState.ready = true;
+        if (signature === webAuditState.signature && wasReady) return;
         webAuditState.signature = signature;
         var panel = document.getElementById('p52');
         if (panel && document.getElementById('ntSessionAuditWorkspace')) {
@@ -2151,12 +3114,30 @@
         xhr.send();
     }
 
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', labelNativeNavigation);
-    } else {
-        labelNativeNavigation();
+    function hookNativeNavGo() {
+        if (window.__ntNativeNavGoHooked === true || typeof window.go !== 'function') return;
+        window.__ntNativeNavGoHooked = true;
+        var previousGo = window.go;
+        window.go = function () {
+            var result = previousGo.apply(this, arguments);
+            try { labelNativeNavigation(); } catch (ignore) { }
+            return result;
+        };
     }
-    window.setInterval(labelNativeNavigation, 500);
+    function installLabelNativeNavigation() {
+        labelNativeNavigation();
+        hookNativeNavGo();
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', installLabelNativeNavigation);
+    } else {
+        installLabelNativeNavigation();
+    }
+    if (typeof window.ntScheduleUi === 'function') {
+        window.ntScheduleUi(function () { labelNativeNavigation(); hookNativeNavGo(); }, 500);
+    } else {
+        window.setInterval(function () { if (document.hidden) return; labelNativeNavigation(); hookNativeNavGo(); }, 500);
+    }
 }());
 
 /* The native player remains responsible for replay. This bridge reads the
@@ -2176,9 +3157,9 @@
     }
 
     function terminalChunkText(data) {
-        var text = String(data == null ? '' : data);
-        // Native SSH blocks can contain binary framing bytes. Keep printable
-        // terminal text (plus tabs/newlines) so the audit transcript is readable.
+        // Strip terminal escape sequences before removing binary framing bytes;
+        // otherwise a stripped ESC leaves visible fragments such as "[31m".
+        var text = stripTerminalControl(String(data == null ? '' : data));
         return text.replace(/[^\u0009\u000A\u000D\u0020-\u007E]/g, '');
     }
 
@@ -2188,6 +3169,7 @@
     }
 
     function auditOffsetLabel(seconds) {
+        if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds < 0) return '—';
         seconds = Math.max(0, Math.round(seconds || 0));
         var hours = Math.floor(seconds / 3600);
         var minutes = Math.floor(seconds / 60) % 60;
@@ -2228,19 +3210,19 @@
         var file = window.recFile.name;
         var pointer = window.recFilePtr;
         var end = window.recFile.size;
-        var started = window.recFileStartTime || Date.now();
+        var started = typeof window.recFileStartTime === 'number' && Number.isFinite(window.recFileStartTime) && window.recFileStartTime > 0 ? window.recFileStartTime : null;
         var transcript = '';
         var desktopInput = [];
         var desktopModifiers = { shift: false, ctrl: false, alt: false, meta: false, caps: false };
-        var activity = [{ offset: 0, title: 'Session started', detail: (window.recFileMetadata.username || 'User') + ' connected to ' + (window.recFileMetadata.devicename || 'target') }];
+        var activity = [{ offset: started == null ? null : 0, title: 'Recording started', detail: (window.recFileMetadata.username || 'User') + ' connected to ' + (window.recFileMetadata.devicename || 'target') }];
         var lastEvent = {};
         var blocks = 0;
         var maxBlocks = 120000;
         var maxTranscript = 300000;
 
         function addActivity(offset, key, title, detail, minimumGap) {
-            if (lastEvent[key] != null && offset - lastEvent[key] < minimumGap) return;
-            lastEvent[key] = offset;
+            if (offset != null && lastEvent[key] != null && offset - lastEvent[key] < minimumGap) return;
+            if (offset != null) lastEvent[key] = offset;
             activity.push({ offset: offset, title: title, detail: detail });
         }
 
@@ -2299,8 +3281,9 @@
         }
 
         function finish() {
-            var duration = Math.max(0, Math.round(((window.recFileEndTime || started) - started) / 1000));
-            activity.push({ offset: duration, title: 'Session ended', detail: 'Recording finalized and available for audit' });
+            var endTime = window.recFileEndTime;
+            var duration = started != null && typeof endTime === 'number' && Number.isFinite(endTime) && endTime >= started ? Math.round((endTime - started) / 1000) : null;
+            activity.push({ offset: duration, title: 'Recording ended', detail: 'Recording finalized and available for audit' });
             var desktopProtocol = window.recFileMetadata.protocol === 2;
             var cleanTranscript = desktopProtocol
                 ? desktopInput.join('\n')
@@ -2313,6 +3296,7 @@
                 transcriptLabel: desktopProtocol ? 'Recorded desktop key events' : 'Full recorded terminal stream (sensitive)',
                 transcript: cleanTranscript,
                 lines: cleanTranscript ? cleanTranscript.split('\n').length : 0,
+                activityOrigin: started == null ? 'unknown' : 'recording-start',
                 activity: activity.slice(0, 500)
             };
             try { window.parent.postMessage(payload, window.location.origin); } catch (ignore) { }
@@ -2324,7 +3308,7 @@
             window.readBlockAt(blockPointer, function (type, flags, timestamp, data) {
                 if (type < 0 || type === 3) { finish(); return; }
                 pointer = blockPointer + 16 + (data ? data.length : 0);
-                var offset = Math.max(0, Math.round((timestamp - started) / 1000));
+                var offset = started != null && typeof timestamp === 'number' && Number.isFinite(timestamp) && timestamp >= started ? Math.round((timestamp - started) / 1000) : null;
                 if (type === 2) {
                     var clientToTarget = (flags & 2) !== 0;
                     var protocol = window.recFileMetadata.protocol;
@@ -2419,6 +3403,11 @@
     var ntSummaryCustom = false;
     var ntSummaryFrom = 0;
     var ntSummaryTo = 0;
+    var ntSummaryDataRange = null;
+    var ntSummaryCustomDraftOpen = false;
+    var ntSummaryDraftFrom = null;
+    var ntSummaryDraftTo = null;
+    var ntSummaryDraftError = '';
     var ntSummaryLoading = false;
     var ntSummaryError = '';
     var ntSummaryLoadedAt = 0;
@@ -2513,6 +3502,11 @@
         var heading = document.querySelector('#p1title .fs-4');
         if (!heading) return;
         var want = isAdminUser() ? 'All Devices' : 'My Devices';
+        var titleSpan = heading.querySelector ? heading.querySelector('.nt-device-page-title') : null;
+        if (titleSpan) {
+            if (titleSpan.textContent !== want) titleSpan.textContent = want;
+            return;
+        }
         for (var i = 0; i < heading.childNodes.length; i++) {
             var node = heading.childNodes[i];
             if (node.nodeType === 3) {
@@ -2544,6 +3538,8 @@
         var existing = document.getElementById('ntServerStatsSummary');
         if (!isAdminUser()) {
             if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+            var intro = document.getElementById('ntAdminDevicesIntro');
+            if (intro && intro.parentNode) intro.parentNode.removeChild(intro);
             return;
         }
         var stats = window.ntServerStats || null;
@@ -2564,10 +3560,9 @@
         } else {
             var cpu = Array.isArray(stats.cpuavg) ? stats.cpuavg : [];
             var cpuText = function (i) { var v = Number(cpu[i]); return isFinite(v) ? (Math.round(v * 100) / 100).toFixed(2) : '&mdash;'; };
-            var cpuPct = cpu.length && isFinite(Number(cpu[0])) ? Math.max(0, Number(cpu[0])) : 0;
             html += '<div class="nt-server-stat-card"><div class="nt-server-stat-top"><span class="nt-server-stat-icon"><i class="fa-solid fa-microchip"></i></span><span class="nt-server-stat-label">CPU Load</span></div>' +
                 '<div class="nt-server-stat-metrics"><div><span>1 min</span><strong>' + cpuText(0) + '</strong></div><div><span>5 min</span><strong>' + cpuText(1) + '</strong></div><div><span>15 min</span><strong>' + cpuText(2) + '</strong></div></div>' +
-                serverStatBar(cpuPct) + '<div class="nt-server-stat-sub">Load average (1m / 5m / 15m)</div></div>';
+                '<div class="nt-server-stat-sub">Load average (1m / 5m / 15m)</div></div>';
 
             var totalMem = Number(stats.totalmem) || 0;
             var availMem = Number(stats.availablemem);
@@ -2592,17 +3587,39 @@
                 html += '<div class="nt-server-stat-card is-loading"><div class="nt-server-stat-top"><span class="nt-server-stat-icon"><i class="fa-solid fa-hard-drive"></i></span><span class="nt-server-stat-label">Disk</span></div><div class="nt-server-stat-value">&mdash;</div><div class="nt-server-stat-sub">Waiting for disk data...</div></div>';
             }
         }
+        // Web applications are excluded because they load independently.
+        html += '<div class="nt-server-stat-card"><div class="nt-server-stat-top"><span class="nt-server-stat-icon"><i class="fa-solid fa-server"></i></span><span class="nt-server-stat-label">Devices</span></div>' +
+            '<div class="nt-server-stat-value">' + (window.nodes ? allNodes().length : '&mdash;') + '</div><div class="nt-server-stat-sub">' + (window.nodes ? 'Devices visible to this account' : 'Waiting for device data...') + '</div></div>';
         html += '</div>';
         section.innerHTML = html;
-        // Place My Server statistics at the very top of the My Devices tab,
-        // above the native My Devices / Add Devices header row.
-        if (panel.firstChild !== section) panel.insertBefore(section, panel.firstChild);
+        // Both the native header and toolbar are direct children of p1.
+        var toolbar = document.getElementById('devListToolbarSpan');
+        var header = document.getElementById('p1title');
+        if (toolbar && header && toolbar.parentNode === panel && header.parentNode === panel) {
+            var intro = document.getElementById('ntAdminDevicesIntro');
+            if (!intro) {
+                intro = document.createElement('p');
+                intro.id = 'ntAdminDevicesIntro';
+                intro.textContent = 'Monitor your environment and connect to the resources you manage.';
+            }
+            if (header.nextSibling !== intro) panel.insertBefore(intro, header.nextSibling);
+            if (intro.nextSibling !== section) panel.insertBefore(section, intro.nextSibling);
+        } else if (section.parentNode !== panel) {
+            panel.insertBefore(section, panel.firstChild);
+        }
     }
 
     function render(list) {
         var panel = document.getElementById('p1');
         var native = document.getElementById('xdevices');
         if (!panel || !native || panel.offsetParent === null) return;
+        function cardStatus(node) {
+            if (typeof stateInfo === 'function') return stateInfo(node) || { label: 'Offline', key: 'offline' };
+            return { label: 'Online', key: 'online' };
+        }
+        function statusUnavailable(status) {
+            return !!status && (status.key === 'offline' || status.key === 'agentless-off');
+        }
         var root = document.getElementById('ntDeviceDashboard');
         if (!root) {
             root = document.createElement('section');
@@ -2610,6 +3627,13 @@
             root.className = 'nt-device-dashboard';
             panel.insertBefore(root, native);
         }
+        // Rebuilding the dashboard must not discard keyboard focus. Record
+        // only identifiable card controls, never an arbitrary descendant.
+        var focused = document.activeElement;
+        var focusedCard = focused && focused.closest && focused.closest('[data-nt-card-id]');
+        var focusKey = focusedCard && root.contains(focusedCard) && focused.getAttribute('data-nt-card-action')
+            ? { id: focusedCard.getAttribute('data-nt-card-id'), kind: focusedCard.getAttribute('data-nt-card-kind'), action: focused.getAttribute('data-nt-card-action') }
+            : null;
         root.textContent = '';
 
         renderServerStatistics(panel);
@@ -2617,9 +3641,18 @@
         var title = document.createElement('div');
         title.className = 'nt-device-grid-heading';
         title.innerHTML = isAdminUser()
-            ? '<h2>All Devices</h2><span>All devices and web applications managed by this administrator</span>'
+            ? '<h2>Your Resources</h2><span>Devices and web applications available to this account</span>'
             : '<h2>My Devices</h2><span>Devices available to this account</span>';
-        root.appendChild(title);
+        // Keep the native toolbar between the resources heading and tabs.
+        var toolbar = document.getElementById('devListToolbarSpan');
+        var oldHeading = document.getElementById('ntAdminResourcesHeading');
+        if (oldHeading && oldHeading.parentNode) oldHeading.parentNode.removeChild(oldHeading);
+        if (isAdminUser() && toolbar && toolbar.parentNode === panel) {
+            title.id = 'ntAdminResourcesHeading';
+            panel.insertBefore(title, toolbar);
+        } else {
+            root.appendChild(title);
+        }
 
         // Admin-only view tabs: all devices, or one device family.
         if (isAdminUser()) {
@@ -2633,6 +3666,7 @@
                 tab.type = 'button';
                 tab.className = 'nt-device-tab' + (deviceGroupTab === t[0] ? ' is-active' : '');
                 tab.textContent = t[1] + ' (' + counts[t[0]] + ')';
+                tab.setAttribute('aria-pressed', deviceGroupTab === t[0] ? 'true' : 'false');
                 tab.addEventListener('click', function () {
                     deviceGroupTab = t[0];
                     lastSignature = '';
@@ -2647,17 +3681,34 @@
         var grid = document.createElement('div');
         grid.id = 'ntDeviceCards';
         grid.className = 'nt-device-cards';
-        list.slice().sort(function (a, b) { return String(a.name || '').localeCompare(String(b.name || '')); }).forEach(function (node) {
+        // MeshCentral sorts window.nodes for its selected sort mode. Preserve
+        // that order rather than silently replacing it with a name sort.
+        list.forEach(function (node) {
             var os = osInfo(node);
+            var status = cardStatus(node);
+            var unavailable = statusUnavailable(status);
             var agentDesktopCap = (node && node.agent && node.agent.caps != null && (node.agent.caps & 1) !== 0);
             var connectable = isAgentless(node) || (node && (node.rdp || node.nttype === 'windows' || node.nttype === 'linux' || node.nttype === 'ssh' || node.ssh)) || agentDesktopCap;
 
             var card = document.createElement('div');
-            card.className = 'nt-device-card';
+            card.className = 'nt-device-card' + (status.key === 'agentless-on' ? ' is-agentless-on' : '');
+            card.setAttribute('data-nt-device-status', status.key);
+            if (node._id) {
+                card.setAttribute('data-nt-card-id', node._id);
+                card.setAttribute('data-nt-card-kind', 'device');
+            }
+            applyCardSelection(card, cardIsSelected(node._id));
             card.title = escapeText(node.name || 'device');
 
-            var top = document.createElement('div');
+            var primaryAvailable = isAdminUser() || (connectable && !unavailable);
+            var top = document.createElement(primaryAvailable ? 'button' : 'div');
             top.className = 'nt-device-card-top';
+            if (primaryAvailable) {
+                top.type = 'button';
+                top.setAttribute('data-nt-card-action', isAdminUser() ? 'primary-details' : 'primary-connect');
+                top.setAttribute('aria-label', (isAdminUser() ? 'View details for ' : 'Connect to ') + (node.name || node.rname || 'device'));
+                top.style.cssText = 'appearance:none;background:none;border:0;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer;width:100%';
+            }
             var devicePlate = document.createElement('span');
             devicePlate.className = 'nt-device-icon';
             devicePlate.appendChild(makeIcon(displayIcon(node, os), 'fa-solid'));
@@ -2691,29 +3742,16 @@
             platform.appendChild(document.createTextNode(' ' + os.label));
             meta.appendChild(platform);
 
-            // NTCD single-click connect: an icon button on
-            // the card launches the RDP (Guacamole) session in a new tab without
-            // requiring the user to open the device page first.
-            if (connectable) {
-                var connectBtn = document.createElement('button');
-                connectBtn.type = 'button';
-                connectBtn.className = 'nt-device-connect';
-                connectBtn.title = 'Connect to ' + (node.name || 'device');
-                connectBtn.setAttribute('aria-label', connectBtn.title);
-                connectBtn.appendChild(makeIcon('fa-arrow-right-to-bracket', 'fa-solid'));
-                connectBtn.appendChild(document.createTextNode(' Connect'));
-                connectBtn.addEventListener('click', function (event) {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    connectToNode(node, event);
-                });
-                meta.appendChild(connectBtn);
-            }
+            var statusPill = document.createElement('span');
+            statusPill.className = 'nt-device-status is-' + status.key;
+            statusPill.textContent = status.label;
+            meta.appendChild(statusPill);
 
             // Admins can assign a device to access groups from its card.
             if (isAdminUser()) {
                 var editBtn = document.createElement('button');
                 editBtn.type = 'button';
+                editBtn.setAttribute('data-nt-card-action', 'groups');
                 editBtn.className = 'nt-device-connect nt-device-edit';
                 editBtn.title = 'Assign access groups for ' + (node.name || 'device');
                 editBtn.setAttribute('aria-label', editBtn.title);
@@ -2726,19 +3764,50 @@
                 meta.appendChild(editBtn);
             }
 
+            // NTCD single-click connect: an icon-only button is always the last
+            // meta child so Connect is rightmost and most prominent on the card.
+            if (connectable && !unavailable) {
+                var connectBtn = document.createElement('button');
+                connectBtn.type = 'button';
+                connectBtn.setAttribute('data-nt-card-action', 'connect');
+                connectBtn.className = 'nt-device-connect nt-device-connect-icon';
+                connectBtn.title = 'Connect to ' + (node.name || 'device');
+                connectBtn.setAttribute('aria-label', connectBtn.title);
+                connectBtn.appendChild(makeIcon('fa-arrow-right-to-bracket', 'fa-solid'));
+                connectBtn.addEventListener('click', function (event) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    connectToNode(node, event);
+                });
+                meta.appendChild(connectBtn);
+            } else if (connectable && unavailable) {
+                // Keep the action visible but clearly unavailable; the status
+                // pill carries the reason and the server remains the authority.
+                var offlineBtn = document.createElement('button');
+                offlineBtn.type = 'button';
+                offlineBtn.setAttribute('data-nt-card-action', 'connect');
+                offlineBtn.className = 'nt-device-connect nt-device-connect-unavailable nt-device-connect-icon';
+                offlineBtn.disabled = true;
+                offlineBtn.setAttribute('aria-disabled', 'true');
+                offlineBtn.title = 'Connect unavailable: device is ' + status.label.toLowerCase();
+                offlineBtn.setAttribute('aria-label', 'Connect to ' + (node.name || 'device') + ' unavailable: ' + status.label);
+                offlineBtn.appendChild(makeIcon('fa-ban', 'fa-solid'));
+                meta.appendChild(offlineBtn);
+            }
+
             card.appendChild(meta);
 
             // Restore single-click on the device card: administrators open the
             // device details page, while other users can only launch a connection
             // (they never see the credential-backed device details).
-            card.style.cursor = 'pointer';
+            if (primaryAvailable) card.style.cursor = 'pointer';
             card.addEventListener('click', function (event) {
                 if (event.target && event.target.closest && event.target.closest('.nt-device-connect')) return;
                 event.preventDefault();
                 event.stopPropagation();
                 if (isAdminUser()) {
                     if (typeof window.gotoDevice === 'function') { window.gotoDevice(node._id, 10, 0, event); }
-                } else if (connectable) {
+                } else if (connectable && !unavailable) {
                     connectToNode(node, event);
                 }
             });
@@ -2760,16 +3829,120 @@
         root.appendChild(grid);
         if (isAdminUser()) renderGroupsSection(root);
         native.classList.add('nt-native-devices-hidden');
+        syncDeviceCardSelection();
+        if (focusKey && (document.activeElement === document.body || document.activeElement === document.documentElement)) {
+            var cards = root.querySelectorAll('[data-nt-card-id]');
+            for (var i = 0; i < cards.length; i++) {
+                if (cards[i].getAttribute('data-nt-card-id') !== focusKey.id || cards[i].getAttribute('data-nt-card-kind') !== focusKey.kind) continue;
+                var controls = cards[i].querySelectorAll('[data-nt-card-action]');
+                for (var j = 0; j < controls.length; j++) {
+                    if (controls[j].getAttribute('data-nt-card-action') === focusKey.action) {
+                        controls[j].focus({ preventScroll: true });
+                        break;
+                    }
+                }
+                break;
+            }
+        }
+    }
+
+    // Visible selection state mirrors the native checkedNodeids selection model.
+    // It never changes selection, permissions or bulk-action targets.
+    function cardIsSelected(nodeId) {
+        if (!nodeId) return false;
+        var selection = window.checkedNodeids;
+        if (selection && typeof selection === 'object') return !!selection[nodeId];
+        var boxes = (typeof document.querySelectorAll === 'function') ? document.querySelectorAll('#xdevices .DeviceCheckbox') : [];
+        for (var i = 0; i < boxes.length; i++) {
+            if (boxes[i].checked && boxes[i].value === 'devid_' + nodeId) return true;
+        }
+        return false;
+    }
+
+    function applyCardSelection(card, selected) {
+        if (!card) return;
+        var on = !!selected;
+        if (card.classList && card.classList.contains('is-selected') !== on) card.classList.toggle('is-selected', on);
+        if (on) {
+            if (card.getAttribute('data-nt-selected') !== 'true') card.setAttribute('data-nt-selected', 'true');
+            if (card.style) {
+                if (card.style.outline !== '3px solid var(--connect-action, #3657b3)') card.style.outline = '3px solid var(--connect-action, #3657b3)';
+                if (card.style.outlineOffset !== '2px') card.style.outlineOffset = '2px';
+            }
+        } else {
+            if (card.getAttribute && card.getAttribute('data-nt-selected') !== null) card.removeAttribute('data-nt-selected');
+            if (card.style) {
+                if (card.style.outline !== '') card.style.outline = '';
+                if (card.style.outlineOffset !== '') card.style.outlineOffset = '';
+            }
+        }
+    }
+
+    function syncDeviceCardSelection() {
+        var cards = (typeof document.querySelectorAll === 'function') ? document.querySelectorAll('#ntDeviceCards .nt-device-card[data-nt-card-kind="device"]') : [];
+        for (var i = 0; i < cards.length; i++) {
+            applyCardSelection(cards[i], cardIsSelected(cards[i].getAttribute('data-nt-card-id')));
+        }
+    }
+
+    function hookNativeFunction(name, key, callback) {
+        var registry = window.__ntNativeFunctionHooks || (window.__ntNativeFunctionHooks = {});
+        var record = registry[name];
+        if (!record) {
+            record = { original: null, callbacks: {}, wrapper: null };
+            registry[name] = record;
+        }
+        record.callbacks[key] = callback;
+        var target = window[name];
+        if (typeof target !== 'function') return;
+        if (target === record.wrapper) return;
+        if (target.__ntNativeHookRecord) {
+            target.__ntNativeHookRecord.callbacks[key] = callback;
+            registry[name] = target.__ntNativeHookRecord;
+            return;
+        }
+        var original = target;
+        var wrapper = function () {
+            var context = this;
+            var args = arguments;
+            var result = original.apply(context, args);
+            var callbacks = record.callbacks;
+            Object.keys(callbacks).forEach(function (callbackKey) {
+                try { callbacks[callbackKey](result, context, args); } catch (ignore) { }
+            });
+            return result;
+        };
+        wrapper.__ntNativeHookRecord = record;
+        record.original = original;
+        record.wrapper = wrapper;
+        window[name] = wrapper;
+    }
+
+    function onNativeCardSelectionUpdate() {
+        try { syncDeviceCardSelection(); } catch (ignore) { }
+    }
+
+    function hookNativeSelectionUpdate() {
+        hookNativeFunction('p1updateInfo', 'ntCardSelection', onNativeCardSelectionUpdate);
+        hookNativeFunction('noteBulkSelection', 'ntCardSelection', onNativeCardSelectionUpdate);
     }
 
     function renderWebAppCards(grid, apps) {
         apps.forEach(function (app) {
             var card = document.createElement('div');
             card.className = 'nt-device-card nt-webapp-card';
+            if (app.id) {
+                card.setAttribute('data-nt-card-id', app.id);
+                card.setAttribute('data-nt-card-kind', 'webapp');
+            }
             card.title = app.name + ' - ' + app.url;
 
-            var top = document.createElement('div');
+            var top = document.createElement('button');
             top.className = 'nt-device-card-top';
+            top.type = 'button';
+            top.setAttribute('data-nt-card-action', isFullAdminUser() ? 'primary-details' : 'primary-connect');
+            top.setAttribute('aria-label', (isFullAdminUser() ? 'View details for ' : 'Connect to ') + (app.name || 'web application'));
+            top.style.cssText = 'appearance:none;background:none;border:0;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer;width:100%';
             var plate = document.createElement('span');
             plate.className = 'nt-device-icon';
             plate.appendChild(makeIcon('fa-globe', 'fa-solid'));
@@ -2794,17 +3967,10 @@
             platform.appendChild(makeIcon('fa-globe', 'fa-solid'));
             platform.appendChild(document.createTextNode(' Web application'));
             meta.appendChild(platform);
-            var connect = document.createElement('button');
-            connect.type = 'button';
-            connect.className = 'nt-device-connect';
-            connect.setAttribute('aria-label', 'Connect to ' + (app.name || 'web application'));
-            connect.appendChild(makeIcon('fa-arrow-right-to-bracket', 'fa-solid'));
-            connect.appendChild(document.createTextNode(' Connect'));
-            connect.addEventListener('click', function (event) { event.preventDefault(); event.stopPropagation(); openWebApp(app); });
-            meta.appendChild(connect);
             if (isFullAdminUser()) {
                 var appGroupBtn = document.createElement('button');
                 appGroupBtn.type = 'button';
+                appGroupBtn.setAttribute('data-nt-card-action', 'groups');
                 appGroupBtn.className = 'nt-device-connect nt-device-edit nt-webapp-groups';
                 appGroupBtn.title = 'Assign access groups for ' + (app.name || 'web application');
                 appGroupBtn.setAttribute('aria-label', appGroupBtn.title);
@@ -2816,6 +3982,15 @@
                 });
                 meta.appendChild(appGroupBtn);
             }
+            var connect = document.createElement('button');
+            connect.type = 'button';
+            connect.setAttribute('data-nt-card-action', 'connect');
+            connect.className = 'nt-device-connect nt-device-connect-icon';
+            connect.title = 'Connect to ' + (app.name || 'web application');
+            connect.setAttribute('aria-label', connect.title);
+            connect.appendChild(makeIcon('fa-arrow-right-to-bracket', 'fa-solid'));
+            connect.addEventListener('click', function (event) { event.preventDefault(); event.stopPropagation(); openWebApp(app); });
+            meta.appendChild(connect);
             card.appendChild(meta);
             card.addEventListener('click', function (event) {
                 if (event.target && event.target.closest && event.target.closest('.nt-device-connect')) return;
@@ -2891,8 +4066,8 @@
         var panel = document.createElement('section');
         panel.id = 'ntGroupsSection';
         panel.className = 'nt-groups-section';
-        var html = '<div class="nt-group-separator-heading"><div><span class="nt-summary-eyebrow">ACCESS CONTROL</span><h2>Group</h2><p>Access Groups and the devices assigned to each group.</p></div>' +
-            '<div class="nt-groups-controls"><label class="nt-groups-search"><i class="fa-solid fa-magnifying-glass"></i><input id="ntGroupsSearch" type="search" placeholder="Search groups or devices..." value="' + escapeHtml(ntGroupsViewSearch) + '"></label>' +
+        var html = '<div class="nt-group-separator-heading"><div><span class="nt-summary-eyebrow">ACCESS CONTROL</span><h2>Access groups</h2><p>Access Groups and the devices assigned to each group.</p></div>' +
+            '<div class="nt-groups-controls"><label class="nt-groups-search"><i class="fa-solid fa-magnifying-glass"></i><input id="ntGroupsSearch" type="search" aria-label="Search access groups" placeholder="Search groups or devices..." value="' + escapeHtml(ntGroupsViewSearch) + '"></label>' +
             '<button type="button" class="nt-summary-btn" id="ntGroupsRefresh"><i class="fa-solid fa-rotate"></i> Refresh</button>' +
             '<button type="button" class="nt-summary-btn is-primary" id="ntGroupsManageGroups"><i class="fa-solid fa-users-gear"></i> Manage Groups</button></div></div>';
 
@@ -2928,6 +4103,8 @@
             var users = g.users || [];
             var apps = g.apps || [];
             var isOpen = !!ntGroupExpanded[gid];
+            var groupName = g.name || gid;
+            var groupBodyId = 'ntGroupBody-' + String(gid || 'group').replace(/[^A-Za-z0-9_-]/g, '_');
             var groupSearch = (String(g.name || '') + ' ' + String(g.desc || '')).toLowerCase();
             var deviceHtml = '';
             if (nodes.length === 0) {
@@ -2941,13 +4118,13 @@
                 deviceHtml = '<div class="nt-group-devices">' + sortedNodes.map(function (id) { return groupDeviceRowHtml(id, nodeMap); }).join('') + '</div>';
             }
             html += '<section class="nt-group-card nt-group-accordion-item' + (isOpen ? ' is-open' : '') + '" data-nt-group-card="' + escapeHtml(gid) + '" data-group-search="' + escapeHtml(groupSearch) + '">' +
-                '<div class="nt-group-head"><button type="button" class="nt-group-expand-btn" data-nt-group-toggle="' + escapeHtml(gid) + '" aria-expanded="' + (isOpen ? 'true' : 'false') + '" title="Show devices"><i class="fa-solid fa-chevron-right"></i></button>' +
-                '<button type="button" class="nt-group-title nt-group-title-btn" data-nt-group-toggle="' + escapeHtml(gid) + '"><span class="nt-group-title-icon"><i class="fa-solid fa-users"></i></span><span><h3>' + escapeHtml(g.name || gid) + '</h3>' +
+                '<div class="nt-group-head"><button type="button" class="nt-group-expand-btn" data-nt-group-toggle="' + escapeHtml(gid) + '" data-nt-group-name="' + escapeHtml(groupName) + '" aria-controls="' + escapeHtml(groupBodyId) + '" aria-expanded="' + (isOpen ? 'true' : 'false') + '" aria-label="' + escapeHtml((isOpen ? 'Hide devices in ' : 'Show devices in ') + groupName) + '" title="' + (isOpen ? 'Hide devices' : 'Show devices') + '"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>' +
+                '<button type="button" class="nt-group-title nt-group-title-btn" data-nt-group-toggle="' + escapeHtml(gid) + '" data-nt-group-name="' + escapeHtml(groupName) + '" aria-controls="' + escapeHtml(groupBodyId) + '" aria-expanded="' + (isOpen ? 'true' : 'false') + '"><span class="nt-group-title-icon"><i class="fa-solid fa-users"></i></span><span><h3>' + escapeHtml(groupName) + '</h3>' +
                 (g.desc ? '<p>' + escapeHtml(g.desc) + '</p>' : '') + '</span></button>' +
                 '<div class="nt-group-meta"><span class="nt-group-count">' + nodes.length + ' device' + (nodes.length === 1 ? '' : 's') + '</span><span class="nt-group-count">' + users.length + ' user' + (users.length === 1 ? '' : 's') + '</span><span class="nt-group-count">' + apps.length + ' web app' + (apps.length === 1 ? '' : 's') + '</span></div>' +
                 '<div class="nt-group-actions"><button type="button" class="nt-group-action-btn is-primary" data-nt-group-manage="' + escapeHtml(gid) + '"><i class="fa-solid fa-desktop"></i> Manage Devices</button>' +
-                '<button type="button" class="nt-group-action-btn is-danger" data-nt-group-delete="' + escapeHtml(gid) + '" data-nt-group-name="' + escapeHtml(g.name || gid) + '"><i class="fa-solid fa-trash"></i> Delete</button></div></div>' +
-                '<div class="nt-group-accordion-body" style="' + (isOpen ? '' : 'display:none;') + '">' + deviceHtml + '</div></section>';
+                '<button type="button" class="nt-group-action-btn is-danger" data-nt-group-delete="' + escapeHtml(gid) + '" data-nt-group-name="' + escapeHtml(groupName) + '"><i class="fa-solid fa-trash"></i> Delete</button></div></div>' +
+                '<div class="nt-group-accordion-body" id="' + escapeHtml(groupBodyId) + '" style="' + (isOpen ? '' : 'display:none;') + '">' + deviceHtml + '</div></section>';
         });
         html += '</div>';
         panel.innerHTML = html;
@@ -2979,11 +4156,11 @@
     function openGroupDevicesDialog(gid) {
         var api = window.ntAccessGroups;
         if (!api || typeof api.fetchGroups !== 'function' || typeof window.setModalContent !== 'function' || typeof window.showModal !== 'function') return;
-        if (document.querySelector('#xxAddAgentModal.show') || document.querySelector('.modal-backdrop')) {
-            window.setTimeout(function () { openGroupDevicesDialog(gid); }, 350);
-            return;
-        }
+        var pending = ntWebDialogSnapshot();
+        // Do not retry behind another dialog: the later retry could hijack it.
+        if (pending.owner || !ntWebDialogCurrent(pending) || document.querySelector('.modal-backdrop')) return;
         api.fetchGroups(function (groups, status) {
+            if (!ntWebDialogCurrent(pending)) return;
             if (status && (status < 200 || status >= 300)) { window.alert('Unable to load groups.'); return; }
             var group = null;
             (groups || []).forEach(function (g) { if (g.id === gid) group = g; });
@@ -3058,7 +4235,14 @@
                 card.classList.toggle('is-open', open);
                 var body = card.querySelector('.nt-group-accordion-body');
                 if (body) body.style.display = open ? '' : 'none';
-                Array.prototype.forEach.call(card.querySelectorAll('[data-nt-group-toggle]'), function (b) { b.setAttribute('aria-expanded', open ? 'true' : 'false'); });
+                var groupName = btn.getAttribute('data-nt-group-name') || (card.querySelector('h3') ? card.querySelector('h3').textContent : gid);
+                Array.prototype.forEach.call(card.querySelectorAll('[data-nt-group-toggle]'), function (b) {
+                    b.setAttribute('aria-expanded', open ? 'true' : 'false');
+                    if (b.classList && b.classList.contains('nt-group-expand-btn')) {
+                        b.setAttribute('aria-label', (open ? 'Hide devices in ' : 'Show devices in ') + groupName);
+                        b.setAttribute('title', open ? 'Hide devices' : 'Show devices');
+                    }
+                });
                 ntGroupExpanded[gid] = open;
                 if (ntGroupsViewSearch) filterGroupsDashboard(panel);
             });
@@ -3130,30 +4314,36 @@
         ntSummaryLoading = true;
         ntSummaryError = '';
         var requestId = ++ntSummaryRequestId;
+        var requestRange = { custom: ntSummaryCustom, days: ntSummaryDays, from: ntSummaryFrom, to: ntSummaryTo };
         var xhr = new XMLHttpRequest();
-        var query = 'days=' + encodeURIComponent(String(ntSummaryCustom ? '0' : ntSummaryDays));
-        if (ntSummaryCustom && ntSummaryFrom && ntSummaryTo) query = 'from=' + encodeURIComponent(String(ntSummaryFrom)) + '&to=' + encodeURIComponent(String(ntSummaryTo));
+        var query = 'days=' + encodeURIComponent(String(requestRange.custom ? '0' : requestRange.days));
+        if (requestRange.custom) query = 'from=' + encodeURIComponent(String(requestRange.from)) + '&to=' + encodeURIComponent(String(requestRange.to));
         xhr.open('GET', (window.domainurl || '/') + 'ntsummary.ashx?' + query, true);
         xhr.timeout = 20000;
         xhr.onload = function () {
             if (requestId !== ntSummaryRequestId) return;
             ntSummaryLoading = false;
             if (xhr.status >= 200 && xhr.status < 300) {
-                try { ntSummary = JSON.parse(xhr.responseText); ntSummaryLoadedAt = Date.now(); ntSummaryError = ''; }
+                try {
+                    var result = JSON.parse(xhr.responseText);
+                    if (!result || typeof result !== 'object' || Array.isArray(result)) throw new Error('Invalid summary');
+                    ntSummary = result; ntSummaryDataRange = requestRange; ntSummaryLoadedAt = Date.now(); ntSummaryError = '';
+                }
                 catch (e) { ntSummaryError = 'Unable to parse the summary response'; }
             } else {
                 ntSummaryError = 'Unable to load access summary (' + xhr.status + ')';
             }
             lastSignature = '';
             refresh();
+            notifySummaryView();
         };
         xhr.onerror = function () {
             if (requestId !== ntSummaryRequestId) return;
-            ntSummaryLoading = false; ntSummaryError = 'Unable to reach the summary service'; lastSignature = ''; refresh();
+            ntSummaryLoading = false; ntSummaryError = 'Unable to reach the summary service'; lastSignature = ''; refresh(); notifySummaryView();
         };
         xhr.ontimeout = function () {
             if (requestId !== ntSummaryRequestId) return;
-            ntSummaryLoading = false; ntSummaryError = 'Summary request timed out'; lastSignature = ''; refresh();
+            ntSummaryLoading = false; ntSummaryError = 'Summary request timed out'; lastSignature = ''; refresh(); notifySummaryView();
         };
         xhr.send();
     }
@@ -3164,10 +4354,24 @@
     }
 
     function summaryRangeLabel() {
-        if (ntSummaryCustom && ntSummaryFrom && ntSummaryTo) {
-            return new Date(ntSummaryFrom).toLocaleString() + ' \u2013 ' + new Date(ntSummaryTo).toLocaleString();
+        var range = ntSummaryDataRange || { custom: ntSummaryCustom, days: ntSummaryDays, from: ntSummaryFrom, to: ntSummaryTo };
+        if (range.custom) {
+            return new Date(range.from).toLocaleString() + ' \u2013 ' + new Date(range.to).toLocaleString();
         }
-        return ntSummaryDays === 0 ? 'All time' : ('Last ' + ntSummaryDays + ' days');
+        return range.days === 0 ? 'All time' : ('Last ' + range.days + ' days');
+    }
+
+    function summaryRangeTitle() {
+        if (ntSummary && ntSummary.from && ntSummary.to) {
+            return new Date(ntSummary.from).toLocaleDateString() + ' \u2013 ' + new Date(ntSummary.to).toLocaleDateString();
+        }
+        return '';
+    }
+
+    function notifySummaryView() {
+        if (typeof window !== 'undefined' && typeof window.ntSyncSummaryView === 'function') {
+            try { window.ntSyncSummaryView(); } catch (e) { }
+        }
     }
 
     function summaryLocalInputValue(ms) {
@@ -3188,8 +4392,8 @@
         if (!labels || labels.length === 0) return '';
         var count = labels.length;
         var padL = 42, padR = 18, padT = 26, padB = 34;
-        var pointSpacing = (series.length > 1) ? 34 : 30;
-        var width = Math.max(760, Math.min(6000, (Math.max(1, count - 1) * pointSpacing + padL + padR + 16)));
+        var pointSpacing = (series.length > 1) ? 14 : 13;
+        var width = Math.max(420, Math.min(6000, (Math.max(1, count - 1) * pointSpacing + padL + padR + 16)));
         var height = opts.height || 230;
         var plotW = width - padL - padR, plotH = height - padT - padB;
         var maxVal = 0;
@@ -3202,21 +4406,31 @@
         function xAt(i) { return (count <= 1) ? (padL + plotW / 2) : (padL + (plotW * i / (count - 1))); }
         function yAt(v) { return padT + plotH - (Math.max(0, Number(v) || 0) / niceMax) * plotH; }
         var labelHalo = opts.labelHalo || '#ffffff';
-        var svg = '<svg class="nt-summary-line-svg" width="' + width + '" height="' + height + '" viewBox="0 0 ' + width + ' ' + height + '" role="img" style="width:' + width + 'px;max-width:none;height:auto;display:block">';
+        var svg = '<svg class="nt-summary-line-svg" width="' + width + '" height="' + height + '" viewBox="0 0 ' + width + ' ' + height + '" role="img" style="width:100%;height:auto;display:block">';
         for (var ti = 0; ti <= tickCount; ti++) {
             var val = step * ti;
             var y = yAt(val);
             svg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (width - padR) + '" y2="' + y.toFixed(1) + '" stroke="rgba(112,169,220,.16)" stroke-width="1"/>';
             svg += '<text x="' + (padL - 7) + '" y="' + (y + 3).toFixed(1) + '" text-anchor="end" fill="#8fa8c3" font-size="10">' + val + '</text>';
         }
-        var maxDateLabels = Math.max(1, Math.floor(plotW / 46));
-        var labelStep = Math.max(1, Math.ceil(count / maxDateLabels));
-        for (var li = 0; li < count; li += labelStep) {
-            svg += '<text x="' + xAt(li).toFixed(1) + '" y="' + (height - 10) + '" text-anchor="middle" fill="#8fa8c3" font-size="10">' + escapeText(String(labels[li]).slice(5)) + '</text>';
+        // Keep date ticks and point value labels readable at both narrow and wide
+        // widths: cap the number of labels instead of printing one per point.
+        var maxDateLabels = Math.max(2, Math.min(6, Math.floor(plotW / 80)));
+        var labelStep = Math.max(1, Math.ceil((count - 1) / Math.max(1, maxDateLabels - 1)));
+        var dateLabelIndices = [];
+        for (var li = 0; li < count; li += labelStep) dateLabelIndices.push(li);
+        if (count > 1) {
+            var lastIndex = count - 1;
+            if (dateLabelIndices[dateLabelIndices.length - 1] !== lastIndex) {
+                var minLabelGap = Math.max(2, Math.ceil(40 / pointSpacing));
+                if (lastIndex - dateLabelIndices[dateLabelIndices.length - 1] < minLabelGap) dateLabelIndices[dateLabelIndices.length - 1] = lastIndex;
+                else dateLabelIndices.push(lastIndex);
+            }
         }
-        if (count > 1 && ((count - 1) % labelStep) !== 0) {
-            svg += '<text x="' + xAt(count - 1).toFixed(1) + '" y="' + (height - 10) + '" text-anchor="end" fill="#8fa8c3" font-size="10">' + escapeText(String(labels[count - 1]).slice(5)) + '</text>';
-        }
+        dateLabelIndices.forEach(function (index) {
+            svg += '<text x="' + xAt(index).toFixed(1) + '" y="' + (height - 10) + '" text-anchor="middle" fill="#8fa8c3" font-size="10">' + escapeHtml(String(labels[index]).slice(5)) + '</text>';
+        });
+        var valueLabelStep = Math.max(1, Math.ceil(count / 6));
         series.forEach(function (s, sIndex) {
             var vals = s.values || [];
             if (!vals.length) return;
@@ -3231,60 +4445,74 @@
             var baseOffset = (series.length > 1) ? ((sIndex % 2 === 0) ? -10 : 15) : -10;
             vals.forEach(function (v, i) {
                 var px = xAt(i), py = yAt(v);
-                svg += '<circle cx="' + px.toFixed(1) + '" cy="' + py.toFixed(1) + '" r="2.4" fill="' + color + '"><title>' + escapeText(labels[i] + ': ' + v + ' ' + (s.unit || '')) + '</title></circle>';
+                svg += '<circle cx="' + px.toFixed(1) + '" cy="' + py.toFixed(1) + '" r="2.4" fill="' + color + '"><title>' + escapeHtml(labels[i] + ': ' + v + ' ' + (s.unit || '')) + '</title></circle>';
+                if ((i % valueLabelStep) !== 0 && i !== count - 1) return;
                 var labelY = Math.max(padT + 4, Math.min(padT + plotH - 2, py + baseOffset));
-                svg += '<text x="' + px.toFixed(1) + '" y="' + labelY.toFixed(1) + '" text-anchor="middle" fill="' + color + '" font-size="9.5" font-weight="700" paint-order="stroke" stroke="' + labelHalo + '" stroke-width="2.6" stroke-linejoin="round">' + escapeText(String(v)) + '</text>';
+                svg += '<text x="' + px.toFixed(1) + '" y="' + labelY.toFixed(1) + '" text-anchor="middle" fill="' + color + '" font-size="9.5" font-weight="700" paint-order="stroke" stroke="' + labelHalo + '" stroke-width="2.6" stroke-linejoin="round">' + escapeHtml(String(v)) + '</text>';
             });
         });
         svg += '</svg>';
         var legend = '<div class="nt-summary-chart-legend">' + series.map(function (s) {
-            return '<span><i style="background:' + (s.color || '#6fa8ff') + '"></i>' + escapeText(s.name || '') + '</span>';
+            return '<span><i style="background:' + (s.color || '#6fa8ff') + '"></i>' + escapeHtml(s.name || '') + '</span>';
         }).join('') + '</div>';
-        return '<div class="nt-summary-chart">' + legend + svg + '</div>';
+        var chartLabel = series.map(function (s) { return s.name || ''; }).join(' and ') + ' by date';
+        svg = svg.replace('role="img"', 'role="img" aria-label="' + escapeHtml(chartLabel) + '"');
+        var dataTable = '<details class="nt-summary-chart-data"><summary>View chart data</summary><div class="nt-summary-table-wrap"><table class="nt-summary-table"><thead><tr><th scope="col">Date</th>' + series.map(function (s) { return '<th scope="col">' + escapeHtml(s.name || '') + '</th>'; }).join('') + '</tr></thead><tbody>';
+        labels.forEach(function (label, i) {
+            dataTable += '<tr><th scope="row">' + escapeHtml(String(label)) + '</th>' + series.map(function (s) { var v = (s.values || [])[i]; return '<td>' + escapeHtml(v == null ? '—' : String(v)) + '</td>'; }).join('') + '</tr>';
+        });
+        dataTable += '</tbody></table></div></details>';
+        return '<div class="nt-summary-chart">' + legend + svg + '</div>' + dataTable;
     }
 
     function summaryGroupTableHtml(rows, emptyText) {
-        if (!rows || rows.length === 0) return '<div class="nt-summary-empty">' + escapeText(emptyText || 'No group activity found.') + '</div>';
+        if (!rows || rows.length === 0) return '<div class="nt-summary-empty">' + escapeHtml(emptyText || 'No group activity found.') + '</div>';
         var maxSessions = 1;
         rows.forEach(function (r) { if ((r.sessions || 0) > maxSessions) maxSessions = r.sessions || 0; });
         var html = '<table class="nt-summary-table"><thead><tr><th>Date</th><th>Group</th><th>Sessions</th><th>Connection Time</th></tr></thead><tbody>';
         rows.forEach(function (r) {
-            html += '<tr><td>' + escapeText(r.lastDate || '-') + '</td><td><strong>' + escapeText(r.name || 'Unassigned') + '</strong></td>' +
+            html += '<tr><td>' + escapeHtml(r.lastDate || '-') + '</td><td><strong>' + escapeHtml(r.name || 'Unassigned') + '</strong></td>' +
                 '<td><div class="nt-summary-table-bar"><span style="width:' + Math.max(6, Math.round(((r.sessions || 0) / maxSessions) * 100)) + '%"></span></div><b>' + (r.sessions || 0) + '</b></td>' +
-                '<td>' + escapeText(fmtSummaryDuration(r.duration || 0)) + '</td></tr>';
+                '<td>' + escapeHtml(fmtSummaryDuration(r.duration || 0)) + '</td></tr>';
         });
         return html + '</tbody></table>';
     }
 
     function summaryKpiHtml(icon, label, value, sub) {
-        return '<div class="nt-summary-kpi"><span class="nt-summary-kpi-icon"><i class="fa-solid ' + icon + '"></i></span><div class="nt-summary-kpi-copy"><span>' + escapeHtml(label) + '</span><strong>' + escapeHtml(String(value)) + '</strong><small>' + escapeHtml(sub || '') + '</small></div></div>';
+        return '<div class="nt-summary-kpi"><div class="nt-summary-kpi-top"><span>' + escapeHtml(label) + '</span><span class="nt-summary-kpi-icon" aria-hidden="true"><i class="fa-solid ' + icon + '"></i></span></div><strong class="nt-summary-kpi-value">' + escapeHtml(String(value)) + '</strong><small class="nt-summary-kpi-sub">' + escapeHtml(sub || '') + '</small></div>';
     }
 
     function renderSummaryDashboard(root) {
         var panel = document.createElement('div');
         panel.id = 'ntSummaryDashboard';
         panel.className = 'nt-summary-dashboard';
-        var html = '<div class="nt-summary-head"><div><span class="nt-summary-eyebrow">CONNECT ANALYTICS</span><h2>Access Summary</h2><p>Most accessed devices, user access patterns and peak connection times for ' + escapeHtml(summaryRangeLabel().toLowerCase()) + '.</p></div>' +
-            '<div class="nt-summary-controls">' +
-            '<div class="nt-summary-range">' +
-            [[7, 'Last 7 days'], [30, 'Last 30 days'], [0, 'All time'], ['custom', 'Custom']].map(function (r) {
-                var active = (r[0] === 'custom') ? ntSummaryCustom : (!ntSummaryCustom && ntSummaryDays === r[0]);
-                return '<button type="button" class="nt-summary-range-btn' + (active ? ' is-active' : '') + '" data-nt-summary-days="' + r[0] + '">' + r[1] + '</button>';
-            }).join('') +
-            '</div>' +
-            '<button type="button" class="nt-summary-btn" id="ntSummaryRefresh"><i class="fa-solid fa-rotate"></i> Refresh</button>' +
-            '<button type="button" class="nt-summary-btn is-primary" id="ntSummaryDownloadCsv"><i class="fa-solid fa-file-lines"></i> Download CSV</button>' +
-            '<button type="button" class="nt-summary-btn is-accent" id="ntSummaryDownloadHtml"><i class="fa-solid fa-file-code"></i> Download HTML Report</button>' +
-            '</div></div>';
-        var customFrom = ntSummaryFrom || (ntSummary && ntSummary.from) || (Date.now() - 30 * 86400000);
-        var customTo = ntSummaryTo || (ntSummary && ntSummary.to) || Date.now();
-        html += '<div class="nt-summary-custom-range' + (ntSummaryCustom ? ' is-open' : '') + '" id="ntSummaryCustomRange">' +
-            '<label>From <input type="datetime-local" id="ntSummaryFrom" value="' + escapeHtml(summaryLocalInputValue(customFrom)) + '"></label>' +
-            '<label>To <input type="datetime-local" id="ntSummaryTo" value="' + escapeHtml(summaryLocalInputValue(customTo)) + '"></label>' +
+        var html = '<div class="nt-summary-head"><div><span class="nt-summary-eyebrow">CONNECT ANALYTICS</span><h2>Access Summary</h2><p>Understand access patterns, session activity and peak connection times.</p></div>' +
+            '<div class="nt-summary-actions">' +
+            '<button type="button" class="nt-summary-btn" id="ntSummaryDownloadCsv"><i class="fa-solid fa-file-lines" aria-hidden="true"></i> Download CSV</button>' +
+            '<button type="button" class="nt-summary-btn is-primary" id="ntSummaryDownloadHtml"><i class="fa-solid fa-file-code" aria-hidden="true"></i> Download HTML Report</button>' +
+            '</div></div>' +
+            '<div class="nt-summary-controls"><select class="nt-summary-range-select" id="ntSummaryRange" aria-label="Summary time range">' +
+            [[30, 'Last 30 days'], [7, 'Last 7 days'], [0, 'All time'], ['custom', 'Custom range']].map(function (r) {
+                var active = (r[0] === 'custom') ? ntSummaryCustomDraftOpen : (!ntSummaryCustomDraftOpen && !ntSummaryCustom && ntSummaryDays === r[0]);
+                return '<option value="' + r[0] + '"' + (active ? ' selected' : '') + '>' + r[1] + '</option>';
+            }).join('') + '</select>' +
+            '<button type="button" class="nt-summary-btn" id="ntSummaryRefresh"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Refresh</button></div>';
+        var customFrom = ntSummaryDraftFrom === null ? summaryLocalInputValue(ntSummaryFrom || (ntSummary && ntSummary.from) || (Date.now() - 30 * 86400000)) : ntSummaryDraftFrom;
+        var customTo = ntSummaryDraftTo === null ? summaryLocalInputValue(ntSummaryTo || (ntSummary && ntSummary.to) || Date.now()) : ntSummaryDraftTo;
+        html += '<div class="nt-summary-custom-range' + (ntSummaryCustomDraftOpen ? ' is-open' : '') + '" id="ntSummaryCustomRange">' +
+            '<label>From <input type="datetime-local" id="ntSummaryFrom" value="' + escapeHtml(customFrom) + '"></label>' +
+            '<label>To <input type="datetime-local" id="ntSummaryTo" value="' + escapeHtml(customTo) + '"></label>' +
             '<button type="button" class="nt-summary-btn is-primary" id="ntSummaryApplyRange">Apply range</button>' +
             '<span class="nt-summary-custom-hint">Choose any start and end date/time.</span>' +
+            (ntSummaryDraftError ? '<span class="nt-summary-draft-error" role="alert">' + escapeHtml(ntSummaryDraftError) + '</span>' : '') +
             '</div>';
 
+        if (ntSummary && ntSummaryError) {
+            html += '<div class="nt-summary-stale" role="alert"><strong>Showing previously loaded data (' + escapeHtml(summaryRangeLabel()) + ').</strong> ' +
+                'The latest update failed: ' + escapeHtml(ntSummaryError) + ' <button type="button" class="nt-summary-btn" id="ntSummaryRetry">Retry</button></div>';
+        } else if (ntSummary && ntSummaryLoading) {
+            html += '<div class="nt-summary-stale" role="status">Updating summary. Showing previously loaded data (' + escapeHtml(summaryRangeLabel()) + ') until the update completes.</div>';
+        }
         if (ntSummaryError && !ntSummary) {
             html += '<div class="nt-summary-state is-error"><i class="fa-solid fa-triangle-exclamation"></i><strong>Unable to load summary</strong><p>' + escapeHtml(ntSummaryError) + '</p><button type="button" class="nt-summary-btn is-primary" id="ntSummaryRetry">Try again</button></div>';
             panel.innerHTML = html;
@@ -3312,18 +4540,35 @@
         var daily = ntSummary.daily || [];
         var dayLabels = daily.map(function (d) { return d.date; });
         // Session and Account activity
-        html += '<section class="nt-summary-panel nt-summary-panel-wide"><div class="nt-summary-panel-head"><div><h3>Sessions and Account Activity</h3><p>Sessions started and successful account logins per day</p></div><span class="nt-summary-panel-pill">' + daily.length + (daily.length === 1 ? ' day' : ' days') + '</span></div>';
+        var summaryPillTitle = summaryRangeTitle();
+        html += '<section class="nt-summary-panel nt-summary-panel-wide"><div class="nt-summary-panel-head"><div><h3>Sessions and Account Activity</h3><p>Sessions started and successful account logins per day</p></div><span class="nt-summary-panel-pill"' + (summaryPillTitle ? (' title="' + escapeHtml(summaryPillTitle) + '"') : '') + '>' + escapeHtml(summaryRangeLabel()) + '</span></div>';
         if (!daily.length) html += '<div class="nt-summary-empty">No activity in this time range.</div>';
         else html += summaryLineChartMarkup([
-            { name: 'Sessions', color: '#bd762c', values: daily.map(function (d) { return d.sessions || 0; }), unit: 'sessions' },
-            { name: 'Account activity', color: '#5379db', values: daily.map(function (d) { return d.accountLogins || 0; }), unit: 'logins' }
+            { name: 'Sessions', color: '#718bec', values: daily.map(function (d) { return d.sessions || 0; }), unit: 'sessions' },
+            { name: 'Account activity', color: '#af90e6', values: daily.map(function (d) { return d.accountLogins || 0; }), unit: 'logins' }
         ], dayLabels, { height: 220 });
+        html += '</section>';
+
+        // Top targets
+        var topTargets = ntSummary.topTargets || [];
+        var maxTarget = 1;
+        topTargets.forEach(function (x) { if ((x.sessions || 0) > maxTarget) maxTarget = x.sessions || 0; });
+        html += '<section class="nt-summary-panel"><div class="nt-summary-panel-head"><div><h3>Top 10 Most Accessed Devices &amp; Web Apps</h3><p>Ranked by number of access sessions</p></div><span class="nt-summary-panel-pill">' + topTargets.length + '</span></div>';
+        if (topTargets.length === 0) html += '<div class="nt-summary-empty">No sessions found for this time range.</div>';
+        else {
+            html += '<div class="nt-summary-bars">';
+            topTargets.forEach(function (x, i) {
+                var pct = Math.max(3, Math.round(((x.sessions || 0) / maxTarget) * 100));
+                html += '<div class="nt-summary-bar-row"><span class="nt-summary-rank">' + (i + 1) + '</span><div class="nt-summary-bar-main"><div class="nt-summary-bar-label"><strong>' + escapeHtml(x.name || 'Unknown') + '</strong>' + summaryTypeBadge(x.type) + '</div><div class="nt-summary-bar-track"><span style="width:' + pct + '%"></span></div></div><div class="nt-summary-bar-value"><strong>' + (x.sessions || 0) + '</strong><small>' + fmtSummaryDuration(x.duration) + '</small></div></div>';
+            });
+            html += '</div>';
+        }
         html += '</section>';
 
         // Peak Connection Times per day
         var maxDay = 1;
         daily.forEach(function (d) { if ((d.sessions || 0) > maxDay) maxDay = d.sessions || 0; });
-        html += '<section class="nt-summary-panel"><div class="nt-summary-panel-head"><div><h3>Peak Connection Times (per day)</h3><p>Total connections on each day</p></div></div>';
+        html += '<section class="nt-summary-panel nt-summary-panel-wide"><div class="nt-summary-panel-head"><div><h3>Peak Connection Times (per day)</h3><p>Total connections on each day</p></div></div>';
         if (!daily.length) html += '<div class="nt-summary-empty">No daily activity.</div>';
         else {
             html += '<div class="nt-summary-days">';
@@ -3344,22 +4589,6 @@
             { name: 'Max concurrent', color: '#5379db', fill: true, values: concurrent.map(function (d) { return d.max || 0; }), unit: 'sessions' },
             { name: 'Average concurrent', color: '#168b7e', values: concurrent.map(function (d) { return d.avg || 0; }), unit: 'sessions' }
         ], dayLabels, { height: 200 });
-        html += '</section>';
-
-        // Top targets
-        var topTargets = ntSummary.topTargets || [];
-        var maxTarget = 1;
-        topTargets.forEach(function (x) { if ((x.sessions || 0) > maxTarget) maxTarget = x.sessions || 0; });
-        html += '<section class="nt-summary-panel nt-summary-panel-wide"><div class="nt-summary-panel-head"><div><h3>Top 10 Most Accessed Devices &amp; Web Apps</h3><p>Ranked by number of access sessions</p></div><span class="nt-summary-panel-pill">' + topTargets.length + '</span></div>';
-        if (topTargets.length === 0) html += '<div class="nt-summary-empty">No sessions found for this time range.</div>';
-        else {
-            html += '<div class="nt-summary-bars">';
-            topTargets.forEach(function (x, i) {
-                var pct = Math.max(3, Math.round(((x.sessions || 0) / maxTarget) * 100));
-                html += '<div class="nt-summary-bar-row"><span class="nt-summary-rank">' + (i + 1) + '</span><div class="nt-summary-bar-main"><div class="nt-summary-bar-label"><strong>' + escapeHtml(x.name || 'Unknown') + '</strong>' + summaryTypeBadge(x.type) + '</div><div class="nt-summary-bar-track"><span style="width:' + pct + '%"></span></div></div><div class="nt-summary-bar-value"><strong>' + (x.sessions || 0) + '</strong><small>' + fmtSummaryDuration(x.duration) + '</small></div></div>';
-            });
-            html += '</div>';
-        }
         html += '</section>';
 
         // Top longest sessions
@@ -3392,7 +4621,7 @@
         var maxHour = 1;
         hourly.forEach(function (h) { if ((h.sessions || 0) > maxHour) maxHour = h.sessions || 0; });
         var topHours = ntSummary.topHours || [];
-        html += '<section class="nt-summary-panel"><div class="nt-summary-panel-head"><div><h3>Peak Connection Times</h3><p>Sessions by hour of day</p></div></div>';
+        html += '<section class="nt-summary-panel nt-summary-panel-wide"><div class="nt-summary-panel-head"><div><h3>Peak Connection Times</h3><p>Sessions by hour of day</p></div></div>';
         if (!t.sessions) html += '<div class="nt-summary-empty">No connection time data.</div>';
         else {
             html += '<div class="nt-summary-hours">';
@@ -3441,53 +4670,67 @@
 
     function bindSummaryControls(panel) {
         if (!panel) return;
-        Array.prototype.forEach.call(panel.querySelectorAll('[data-nt-summary-days]'), function (btn) {
-            btn.addEventListener('click', function () {
-                var raw = btn.getAttribute('data-nt-summary-days');
+        var rangeSelect = panel.querySelector('#ntSummaryRange');
+        if (rangeSelect) rangeSelect.addEventListener('change', function () {
+                var raw = rangeSelect.value;
                 if (raw === 'custom') {
-                    ntSummaryCustom = true;
+                    ntSummaryCustomDraftOpen = true;
                     var nowMs = Date.now();
-                    if (!ntSummaryFrom) ntSummaryFrom = (ntSummary && ntSummary.from) || (nowMs - 30 * 86400000);
-                    if (!ntSummaryTo) ntSummaryTo = (ntSummary && ntSummary.to) || nowMs;
+                    if (ntSummaryDraftFrom === null) ntSummaryDraftFrom = summaryLocalInputValue(ntSummaryFrom || (ntSummary && ntSummary.from) || (nowMs - 30 * 86400000));
+                    if (ntSummaryDraftTo === null) ntSummaryDraftTo = summaryLocalInputValue(ntSummaryTo || (ntSummary && ntSummary.to) || nowMs);
                     lastSignature = '';
                     refresh();
+                    notifySummaryView();
                     return;
                 }
                 var days = parseInt(raw, 10);
                 if (isNaN(days)) days = 30;
-                if (!ntSummaryCustom && days === ntSummaryDays && ntSummary) return;
+                var sameRange = !ntSummaryCustom && days === ntSummaryDays;
+                ntSummaryCustomDraftOpen = false;
+                ntSummaryDraftError = '';
+                if (sameRange && ntSummary) { lastSignature = ''; refresh(); notifySummaryView(); return; }
                 ntSummaryCustom = false;
                 ntSummaryDays = days;
-                ntSummary = null;
                 ntSummaryError = '';
-                ntSummaryLoading = false;
                 loadSummary(true);
                 lastSignature = '';
                 refresh();
-            });
+                notifySummaryView();
         });
+        var draftFromEl = panel.querySelector('#ntSummaryFrom');
+        var draftToEl = panel.querySelector('#ntSummaryTo');
+        if (draftFromEl) draftFromEl.addEventListener('input', function () { ntSummaryDraftFrom = draftFromEl.value; });
+        if (draftToEl) draftToEl.addEventListener('input', function () { ntSummaryDraftTo = draftToEl.value; });
         var applyRangeBtn = panel.querySelector('#ntSummaryApplyRange');
         if (applyRangeBtn) applyRangeBtn.addEventListener('click', function () {
             var fromEl = panel.querySelector('#ntSummaryFrom');
             var toEl = panel.querySelector('#ntSummaryTo');
             var fromMs = fromEl ? new Date(fromEl.value).getTime() : NaN;
             var toMs = toEl ? new Date(toEl.value).getTime() : NaN;
-            if (!isFinite(fromMs) || !isFinite(toMs)) return;
+            if (!isFinite(fromMs) || !isFinite(toMs) || fromMs <= 0 || toMs <= 0) {
+                ntSummaryDraftError = 'Enter valid start and end dates after 1 January 1970.';
+                lastSignature = '';
+                refresh();
+                notifySummaryView();
+                return;
+            }
             if (fromMs > toMs) { var tmp = fromMs; fromMs = toMs; toMs = tmp; }
             ntSummaryCustom = true;
             ntSummaryFrom = fromMs;
             ntSummaryTo = toMs;
-            ntSummary = null;
+            ntSummaryDraftFrom = summaryLocalInputValue(fromMs);
+            ntSummaryDraftTo = summaryLocalInputValue(toMs);
+            ntSummaryDraftError = '';
             ntSummaryError = '';
-            ntSummaryLoading = false;
             loadSummary(true);
             lastSignature = '';
             refresh();
+            notifySummaryView();
         });
         var refreshBtn = panel.querySelector('#ntSummaryRefresh');
-        if (refreshBtn) refreshBtn.addEventListener('click', function () { loadSummary(true); lastSignature = ''; refresh(); });
+        if (refreshBtn) refreshBtn.addEventListener('click', function () { loadSummary(true); lastSignature = ''; refresh(); notifySummaryView(); });
         var retryBtn = panel.querySelector('#ntSummaryRetry');
-        if (retryBtn) retryBtn.addEventListener('click', function () { loadSummary(true); lastSignature = ''; refresh(); });
+        if (retryBtn) retryBtn.addEventListener('click', function () { loadSummary(true); lastSignature = ''; refresh(); notifySummaryView(); });
         var csvBtn = panel.querySelector('#ntSummaryDownloadCsv');
         if (csvBtn) csvBtn.addEventListener('click', downloadSummaryCsv);
         var htmlBtn = panel.querySelector('#ntSummaryDownloadHtml');
@@ -3505,7 +4748,13 @@
             ]);
         });
         return rows.map(function (row) {
-            return row.map(function (cell) { return '"' + String(cell == null ? '' : cell).replace(/"/g, '""') + '"'; }).join(','); }).join('\r\n');
+            return row.map(function (cell) {
+                var text = String(cell == null ? '' : cell);
+                // Spreadsheet programs may treat quoted CSV text as a formula. Prefix risky
+                // text with an apostrophe (visible to raw CSV consumers); keep numbers numeric.
+                if (typeof cell === 'string' && /^[\s\x00-\x1f\x7f-\x9f]*[=+\-@]/.test(text)) text = "'" + text;
+                return '"' + text.replace(/"/g, '""') + '"';
+            }).join(','); }).join('\r\n');
     }
 
     function summaryHtmlReport() {
@@ -3522,7 +4771,7 @@
         var maxHour = 1; hourly.forEach(function (h) { if ((h.sessions || 0) > maxHour) maxHour = h.sessions || 0; });
         var maxPair = 1; pairs.forEach(function (p) { if ((p.sessions || 0) > maxPair) maxPair = p.sessions || 0; });
         var maxDay = 1; daily.forEach(function (d) { if ((d.sessions || 0) > maxDay) maxDay = d.sessions || 0; });
-        var css = 'body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;margin:0;background:#f2f5f9;color:#172336}main{max-width:1100px;margin:0 auto;padding:28px}h1{margin:0 0 4px;font-size:28px}header{background:linear-gradient(135deg,#0f2239,#1b416b);color:#fff;padding:26px 30px;border-radius:14px;margin-bottom:20px}h1{color:#fff}header p{margin:4px 0 0;color:#cbe0f5}.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}.kpi{background:#fff;border:1px solid #dbe5ef;border-radius:10px;padding:14px}.kpi span{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#65798f}.kpi strong{display:block;font-size:22px;margin:4px 0}.kpi small{color:#65798f}.panel{background:#fff;border:1px solid #dbe5ef;border-radius:10px;padding:16px 18px;margin-bottom:16px}.panel h2{font-size:16px;margin:0 0 12px}table{width:100%;border-collapse:collapse;font-size:12px}th,td{padding:7px 8px;border-bottom:1px solid #e7edf4;text-align:left}th{color:#65798f;text-transform:uppercase;font-size:10px;letter-spacing:.05em}.bar{height:7px;background:#e6eef7;border-radius:99px;overflow:hidden;min-width:60px}.bar span{display:block;height:100%;background:linear-gradient(90deg,#2f8cff,#69c0ff)}.hours{display:grid;grid-template-columns:repeat(24,1fr);gap:5px;align-items:end;height:150px;margin-top:10px}.hour{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;gap:4px}.hour-track{width:100%;height:115px;display:flex;align-items:flex-end;background:#eef3f9;border-radius:4px;overflow:hidden}.hour-track span{display:block;width:100%;background:linear-gradient(180deg,#2f8cff,#69c0ff)}.hour.is-peak .hour-track span{background:linear-gradient(180deg,#0b6ed6,#28a0ff)}.hour small{font-size:9px;color:#65798f}.days{display:flex;gap:5px;align-items:flex-end;height:130px;overflow-x:auto}.day{min-width:22px;flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px;height:100%}.day-track{width:100%;height:100px;display:flex;align-items:flex-end;background:#eef3f9;border-radius:3px;overflow:hidden}.day-track span{display:block;width:100%;background:linear-gradient(180deg,#2f8cff,#69c0ff)}.day small{font-size:8px;color:#65798f;white-space:nowrap}.badge{display:inline-block;font-size:9px;padding:1px 6px;border-radius:99px;background:#e8f1fb;color:#28669f;margin-left:5px}.badge.web{background:#e8f7ef;color:#1c7a53}.meta{color:#65798f;font-size:12px}.foot{margin-top:20px;color:#65798f;font-size:11px;text-align:center}.nt-summary-chart{margin-top:6px;overflow-x:auto}.hour-value,.day-value{display:block;min-height:10px;font-style:normal;font-size:9px;font-weight:700;color:#65798f;line-height:1.1;text-align:center}.nt-summary-chart-legend{display:flex;gap:14px;flex-wrap:wrap;margin:2px 0 6px;font-size:11px;color:#4b5f76}.nt-summary-chart-legend span{display:inline-flex;align-items:center;gap:5px}.nt-summary-chart-legend i{display:inline-block;width:9px;height:9px;border-radius:50%}.nt-summary-line-svg{width:100%;height:auto;display:block}.nt-summary-table-wrap{overflow-x:auto}.nt-summary-table{width:100%;border-collapse:collapse;font-size:11px}.nt-summary-table th,.nt-summary-table td{padding:6px 7px;border-bottom:1px solid #e7edf4;text-align:left;vertical-align:middle}.nt-summary-table th{color:#65798f;text-transform:uppercase;font-size:9px;letter-spacing:.04em}.nt-summary-table-bar{display:inline-block;width:70px;height:6px;background:#e6eef7;border-radius:99px;overflow:hidden;vertical-align:middle;margin-right:6px}.nt-summary-table-bar span{display:block;height:100%;background:linear-gradient(90deg,#f0a26b,#f7c59f)}.nt-summary-nowrap{white-space:nowrap}@media print{body{background:#fff}main{padding:0}.panel,.kpi{break-inside:avoid}}';
+        var css = 'body{font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;margin:0;background:#f2f5f9;color:#172336}main{max-width:1100px;margin:0 auto;padding:28px}h1{margin:0 0 4px;font-size:28px}header{background:linear-gradient(135deg,#0f2239,#1b416b);color:#fff;padding:26px 30px;border-radius:14px;margin-bottom:20px}h1{color:#fff}header p{margin:4px 0 0;color:#cbe0f5}.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}.kpi{background:#fff;border:1px solid #dbe5ef;border-radius:10px;padding:14px}.kpi span{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#65798f}.kpi strong{display:block;font-size:22px;margin:4px 0}.kpi small{color:#65798f}.panel{background:#fff;border:1px solid #dbe5ef;border-radius:10px;padding:16px 18px;margin-bottom:16px}.panel h2{font-size:16px;margin:0 0 12px}table{width:100%;border-collapse:collapse;font-size:12px}th,td{padding:7px 8px;border-bottom:1px solid #e7edf4;text-align:left}th{color:#65798f;text-transform:uppercase;font-size:10px;letter-spacing:.05em}.bar{height:7px;background:#e6eef7;border-radius:99px;overflow:hidden;min-width:60px}.bar span{display:block;height:100%;background:linear-gradient(90deg,#2f8cff,#69c0ff)}.hours{display:grid;grid-template-columns:repeat(24,1fr);gap:5px;align-items:end;height:150px;margin-top:10px}.hour{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;gap:4px}.hour-track{width:100%;height:115px;display:flex;align-items:flex-end;background:#eef3f9;border-radius:4px;overflow:hidden}.hour-track span{display:block;width:100%;background:linear-gradient(180deg,#2f8cff,#69c0ff)}.hour.is-peak .hour-track span{background:linear-gradient(180deg,#0b6ed6,#28a0ff)}.hour small{font-size:9px;color:#65798f}.days{display:flex;gap:5px;align-items:flex-end;height:130px;overflow-x:auto}.day{min-width:22px;flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px;height:100%}.day-track{width:100%;height:100px;display:flex;align-items:flex-end;background:#eef3f9;border-radius:3px;overflow:hidden}.day-track span{display:block;width:100%;background:linear-gradient(180deg,#2f8cff,#69c0ff)}.day small{font-size:8px;color:#65798f;white-space:nowrap}.badge{display:inline-block;font-size:9px;padding:1px 6px;border-radius:99px;background:#e8f1fb;color:#28669f;margin-left:5px}.badge.web{background:#e8f7ef;color:#1c7a53}.meta{color:#65798f;font-size:12px}.foot{margin-top:20px;color:#65798f;font-size:11px;text-align:center}.nt-summary-chart{margin-top:6px;overflow-x:auto}.hour-value,.day-value{display:block;min-height:10px;font-style:normal;font-size:9px;font-weight:700;color:#65798f;line-height:1.1;text-align:center}.nt-summary-chart-legend{display:flex;gap:14px;flex-wrap:wrap;margin:2px 0 6px;font-size:11px;color:#4b5f76}.nt-summary-chart-legend span{display:inline-flex;align-items:center;gap:5px}.nt-summary-chart-legend i{display:inline-block;width:9px;height:9px;border-radius:50%}.nt-summary-line-svg{width:100%;height:auto;display:block}.nt-summary-table-wrap{overflow-x:auto}.nt-summary-table{width:100%;border-collapse:collapse;font-size:11px}.nt-summary-table th,.nt-summary-table td{padding:6px 7px;border-bottom:1px solid #e7edf4;text-align:left;vertical-align:middle}.nt-summary-table th{color:#65798f;text-transform:uppercase;font-size:9px;letter-spacing:.04em}.nt-summary-table-bar{display:inline-block;width:70px;height:6px;background:#e6eef7;border-radius:99px;overflow:hidden;vertical-align:middle;margin-right:6px}.nt-summary-table-bar span{display:block;height:100%;background:linear-gradient(90deg,#f0a26b,#f7c59f)}.nt-summary-nowrap{white-space:nowrap}@media print{body{background:#fff}main{padding:0}.panel,.kpi{break-inside:avoid}}';
         var html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>NTCD Access Summary Report</title><style>' + css + '</style></head><body><main>';
         html += '<header><h1>NTCD Access Summary Report</h1><p>Range: ' + escapeHtml(summaryRangeLabel()) + ' · Generated: ' + escapeHtml(new Date(ntSummary.generatedAt || Date.now()).toLocaleString()) + '</p></header>';
         html += '<div class="kpis">' +
@@ -3632,10 +4881,16 @@
         var view = document.getElementById('viewselect');
         var native = document.getElementById('xdevices');
         if (!root || !view || !native) return;
-        var operatorNative = !isAdminUser() && String(view.value) !== '1';
-        root.hidden = operatorNative;
-        native.classList.toggle('nt-native-devices-hidden', !operatorNative || String(view.value) === '4');
-        root.classList.toggle('nt-device-list-view', isAdminUser() && String(view.value) === '2');
+        var preview = String(view.value) === '3' || String(view.value) === '5';
+        var nativeView = isAdminUser() ? preview : String(view.value) !== '1';
+        if (root.hidden !== nativeView) root.hidden = nativeView;
+        var resourcesHeading = document.getElementById('ntAdminResourcesHeading');
+        if (resourcesHeading && resourcesHeading.hidden !== nativeView) resourcesHeading.hidden = nativeView;
+        var nativeHidden = !nativeView || String(view.value) === '4';
+        if (!native.classList || typeof native.classList.contains !== 'function' || native.classList.contains('nt-native-devices-hidden') !== nativeHidden) native.classList.toggle('nt-native-devices-hidden', nativeHidden);
+        var listView = isAdminUser() && String(view.value) === '2';
+        if (!root.classList || typeof root.classList.contains !== 'function' || root.classList.contains('nt-device-list-view') !== listView) root.classList.toggle('nt-device-list-view', listView);
+        if (typeof syncLegacyToolbarInert === 'function') syncLegacyToolbarInert(!nativeView);
         var notice = document.getElementById('ntPreviewEmpty');
         if (!notice) {
             notice = document.createElement('p');
@@ -3644,12 +4899,80 @@
             notice.textContent = 'No desktop previews are available. Previews require an online device with a compatible agent and desktop access.';
             native.parentNode.insertBefore(notice, native.nextSibling);
         }
-        notice.hidden = isAdminUser() || (view.value !== '3' && view.value !== '5') || !!native.querySelector('[id^="xkvmid_"]');
+        var noticeHidden = !preview || !!native.querySelector('[id^="xkvmid_"]');
+        if (notice.hidden !== noticeHidden) notice.hidden = noticeHidden;
+    }
+
+    function markNativeToolbarControl(el, inert) {
+        if (!el) return;
+        if (inert) {
+            if (el.getAttribute('data-nt-toolbar-inert') !== '1') {
+                el.setAttribute('data-nt-toolbar-inert', '1');
+                var original = el.getAttribute('tabindex');
+                el.setAttribute('data-nt-toolbar-tabindex', original === null ? '' : original);
+            }
+            if (el.getAttribute('tabindex') !== '-1') el.setAttribute('tabindex', '-1');
+            if (el.getAttribute('aria-hidden') !== 'true') el.setAttribute('aria-hidden', 'true');
+            if ('inert' in el && el.inert !== true) el.inert = true;
+            return;
+        }
+        if (el.getAttribute('data-nt-toolbar-inert') !== '1') return;
+        var previous = el.getAttribute('data-nt-toolbar-tabindex');
+        el.removeAttribute('data-nt-toolbar-inert');
+        el.removeAttribute('data-nt-toolbar-tabindex');
+        if (el.getAttribute('aria-hidden') !== null) el.removeAttribute('aria-hidden');
+        if ((previous === null) || (previous === '')) { if (el.getAttribute('tabindex') !== null) el.removeAttribute('tabindex'); }
+        else if (el.getAttribute('tabindex') !== previous) el.setAttribute('tabindex', previous);
+        if ('inert' in el && el.inert !== false) el.inert = false;
+    }
+
+    function setNativeToolbarInert(container, inert) {
+        if (!container) return;
+        if (inert) {
+            if (container.getAttribute('aria-hidden') !== 'true') container.setAttribute('aria-hidden', 'true');
+            if ('inert' in container && container.inert !== true) container.inert = true;
+            Array.prototype.forEach.call(container.querySelectorAll('a, button, input, select, textarea, [tabindex]'), function (el) { markNativeToolbarControl(el, true); });
+        } else {
+            if (container.getAttribute('aria-hidden') !== null) container.removeAttribute('aria-hidden');
+            if ('inert' in container && container.inert !== false) container.inert = false;
+            Array.prototype.forEach.call(container.querySelectorAll('[data-nt-toolbar-inert="1"]'), function (el) { markNativeToolbarControl(el, false); });
+        }
+    }
+
+    // In card view the covered KVM/map toolbars are still in the DOM. Make
+    // only those clipped controls untabbable; the visible toolbar stays usable.
+    function syncLegacyToolbarInert(cardActive) {
+        var viewEl = document.getElementById('viewselect');
+        var view = viewEl ? String(viewEl.value) : '1';
+        var needsKvm = !cardActive && ((view === '3') || (view === '5'));
+        var needsMap = !cardActive && (view === '4');
+        setNativeToolbarInert(document.getElementById('kvmListToolbar'), !needsKvm);
+        setNativeToolbarInert(document.getElementById('devMapToolbar'), !needsMap);
+        var collapseAll = document.getElementById('CollapseAllButton');
+        if (collapseAll) {
+            if (cardActive) {
+                if (collapseAll.getAttribute('data-nt-card-hidden') !== '1') {
+                    collapseAll.setAttribute('data-nt-card-hidden', '1');
+                    collapseAll.setAttribute('data-nt-card-was-hidden', collapseAll.hidden ? '1' : '0');
+                }
+                if (collapseAll.hidden !== true) collapseAll.hidden = true;
+                if (collapseAll.getAttribute('aria-hidden') !== 'true') collapseAll.setAttribute('aria-hidden', 'true');
+                if (collapseAll.getAttribute('tabindex') !== '-1') collapseAll.setAttribute('tabindex', '-1');
+            } else if (collapseAll.getAttribute('data-nt-card-hidden') === '1') {
+                var restoreHidden = collapseAll.getAttribute('data-nt-card-was-hidden') === '1';
+                if (collapseAll.hidden !== restoreHidden) collapseAll.hidden = restoreHidden;
+                collapseAll.removeAttribute('data-nt-card-hidden');
+                collapseAll.removeAttribute('data-nt-card-was-hidden');
+                if (collapseAll.getAttribute('aria-hidden') !== null) collapseAll.removeAttribute('aria-hidden');
+                if (collapseAll.getAttribute('tabindex') !== null) collapseAll.removeAttribute('tabindex');
+            }
+        }
     }
 
     function refresh() {
         syncDeviceCardLayout();
         var list = allNodes();
+        fetchAgentlessStatus(list);
         var visible = filteredNodes(list).filter(function (node) {
             return (deviceGroupTab === 'all') || (deviceGroupKey(node) === deviceGroupTab);
         });
@@ -3665,6 +4988,7 @@
             render(visible);
             syncDeviceCardLayout();
         }
+        syncDeviceCardSelection();
     }
 
     // Agentless devices never report an agent connection, so the native
@@ -3715,10 +5039,10 @@
         if (typeof xxdialogMode !== 'undefined' && xxdialogMode) return;
         var x = '<p style="font-size:12px;margin-top:0">Run once on each Windows target from an <b>elevated</b> PowerShell (right-click &rarr; Run as administrator). The setting is machine-wide and only affects network logons coming from NTCD &mdash; local and RDP use is unchanged.</p>' +
             '<div style="font-weight:700;margin:8px 0 4px">PowerShell</div>' +
-            '<textarea readonly id="ntEnforceCmd" rows="3" style="width:100%;font-family:monospace;font-size:11px" onclick="this.select()">' + escapeText(NT_ENFORCE_PS) + '</textarea>' +
+            '<textarea readonly id="ntEnforceCmd" aria-label="PowerShell enforcement command" rows="3" style="width:100%;font-family:monospace;font-size:11px" onclick="this.select()">' + escapeText(NT_ENFORCE_PS) + '</textarea>' +
             '<button type="button" class="btn btn-primary btn-sm" onclick="ntCopyEnforceCmd()">Copy</button>' +
             '<div style="font-weight:700;margin:12px 0 4px">Command prompt (alternative)</div>' +
-            '<textarea readonly rows="2" style="width:100%;font-family:monospace;font-size:11px" onclick="this.select()">' + escapeText(NT_ENFORCE_CMD) + '</textarea>' +
+            '<textarea readonly rows="2" aria-label="Command prompt enforcement command" style="width:100%;font-family:monospace;font-size:11px" onclick="this.select()">' + escapeText(NT_ENFORCE_CMD) + '</textarea>' +
             '<p style="font-size:11px;margin-top:8px">Not needed when the device has the NT agent installed, or when connecting with the built-in Administrator account.</p>';
         setModalContent('xxAddAgent', 'Enforcement command', x);
         showModal('xxAddAgentModal', 'idx_dlgOkButton', null);
@@ -3737,6 +5061,25 @@
     var ntWebAppsFetchedAt = 0;
     var ntActivityApp = null;
     var ntActivityRaw = false;
+    var ntWebAppsRequest = 0, ntWebGroupsRequest = 0;
+
+    // An async continuation may only touch the dialog that initiated it.
+    // Replacing its content, closing it, or navigating invalidates the snapshot.
+    function ntWebDialogSnapshot() {
+        return { revision: window.ntModalRevision, navigation: window.ntNavigationRevision, owner: window.xxModal };
+    }
+    function ntWebDialogCurrent(snapshot) {
+        var modal = document.getElementById('xxAddAgentModal');
+        if (!modal || !snapshot || !window.bootstrap || !window.bootstrap.Modal ||
+            typeof window.bootstrap.Modal.getInstance !== 'function' || snapshot.revision !== window.ntModalRevision ||
+            snapshot.navigation !== window.ntNavigationRevision || snapshot.owner !== window.xxModal) return false;
+        if (snapshot.owner) return (modal.classList.contains('show') || snapshot.owner._isShown === true) &&
+            window.bootstrap && window.bootstrap.Modal.getInstance(modal) === snapshot.owner;
+        return !modal.classList.contains('show') && window.bootstrap &&
+            !window.bootstrap.Modal.getInstance(modal);
+    }
+    window.ntSharedModalSnapshot = ntWebDialogSnapshot;
+    window.ntSharedModalCurrent = ntWebDialogCurrent;
 
     function webAppsUrl() { return (window.domainurl || '/') + 'ntwebapps.ashx'; }
 
@@ -3747,10 +5090,13 @@
     }
 
     function fetchWebApps(cb) {
+        var serial = ++ntWebAppsRequest;
         var request = new XMLHttpRequest();
         request.open('GET', webAppsUrl(), true);
         request.onload = function () {
-            try { ntWebApps = (JSON.parse(request.responseText).apps) || []; } catch (e) { ntWebApps = []; }
+            if (serial === ntWebAppsRequest) {
+                try { ntWebApps = (JSON.parse(request.responseText).apps) || []; } catch (e) { ntWebApps = []; }
+            }
             if (cb) cb();
         };
         request.onerror = function () { if (cb) cb(); };
@@ -3758,11 +5104,14 @@
     }
 
     function postWebApps(payload, cb) {
+        var serial = ++ntWebAppsRequest;
         var request = new XMLHttpRequest();
         request.open('POST', webAppsUrl(), true);
         request.setRequestHeader('Content-Type', 'application/json');
         request.onload = function () {
-            try { ntWebApps = (JSON.parse(request.responseText).apps) || ntWebApps; } catch (e) { }
+            if (serial === ntWebAppsRequest) {
+                try { ntWebApps = (JSON.parse(request.responseText).apps) || ntWebApps; } catch (e) { }
+            }
             if (cb) cb();
         };
         request.onerror = function () { if (cb) cb(); };
@@ -3812,11 +5161,12 @@
 
     // Session-level audit: one row per connection with its start/end metadata.
     function loadSessionSummary() {
+        var owner = ntWebDialogSnapshot(), originalBody = document.getElementById('ntWebActivityBody');
         var request = new XMLHttpRequest();
         request.open('GET', webAppsUrl() + '?sessions=' + encodeURIComponent(ntActivityApp) + '&limit=100', true);
         request.onload = function () {
             var bodyEl = document.getElementById('ntWebActivityBody');
-            if (!bodyEl) return;
+            if (!bodyEl || bodyEl !== originalBody || !ntWebDialogCurrent(owner)) return;
             var sessions = [];
             try { sessions = (JSON.parse(request.responseText).sessions) || []; } catch (e) { }
             if (sessions.length === 0) { bodyEl.innerHTML = '<i>No sessions recorded yet.</i>'; return; }
@@ -3832,17 +5182,18 @@
             table += '</tbody></table>';
             bodyEl.innerHTML = table;
         };
-        request.onerror = function () { var el = document.getElementById('ntWebActivityBody'); if (el) el.innerHTML = '<i>Unable to load sessions.</i>'; };
+        request.onerror = function () { var el = document.getElementById('ntWebActivityBody'); if (el && el === originalBody && ntWebDialogCurrent(owner)) el.innerHTML = '<i>Unable to load sessions.</i>'; };
         request.send();
     }
 
     // Request-level audit: every proxied request plus start/beacon/end records.
     function loadRawActivity() {
+        var owner = ntWebDialogSnapshot(), originalBody = document.getElementById('ntWebActivityBody');
         var request = new XMLHttpRequest();
         request.open('GET', webAppsUrl() + '?activity=' + encodeURIComponent(ntActivityApp) + '&limit=200', true);
         request.onload = function () {
             var bodyEl = document.getElementById('ntWebActivityBody');
-            if (!bodyEl) return;
+            if (!bodyEl || bodyEl !== originalBody || !ntWebDialogCurrent(owner)) return;
             var entries = [];
             try { entries = (JSON.parse(request.responseText).activity) || []; } catch (e) { }
             if (entries.length === 0) { bodyEl.innerHTML = '<i>No activity recorded yet.</i>'; return; }
@@ -3869,7 +5220,7 @@
             table += '</tbody></table>';
             bodyEl.innerHTML = table;
         };
-        request.onerror = function () { var el = document.getElementById('ntWebActivityBody'); if (el) el.innerHTML = '<i>Unable to load activity.</i>'; };
+        request.onerror = function () { var el = document.getElementById('ntWebActivityBody'); if (el && el === originalBody && ntWebDialogCurrent(owner)) el.innerHTML = '<i>Unable to load activity.</i>'; };
         request.send();
     }
 
@@ -3887,9 +5238,10 @@
     }
 
     function loadWebAppGroups(cb) {
+        var serial = ++ntWebGroupsRequest;
         if (window.ntAccessGroups && typeof window.ntAccessGroups.fetchGroups === 'function') {
             window.ntAccessGroups.fetchGroups(function (groups) {
-                ntWebAppGroups = Array.isArray(groups) ? groups : [];
+                if (serial === ntWebGroupsRequest) ntWebAppGroups = Array.isArray(groups) ? groups : [];
                 if (cb) cb(ntWebAppGroups);
             });
         } else {
@@ -3933,11 +5285,14 @@
 
     function renderWebAppGroupsDialog(app, errorMessage, afterSave) {
         if (!isFullAdminUser() || !app) return;
+        var pending = ntWebDialogSnapshot();
         loadWebAppGroups(function () {
+            if (!ntWebDialogCurrent(pending)) return;
             var html = '<p class="nt-ssh-intro">Choose the access groups that can see and open <b>' + escapeHtml(app.name) + '</b>. Administrators always have access; regular users only see applications assigned to one of their groups.</p>';
             if (errorMessage) html += '<div class="nt-access-error">' + escapeHtml(errorMessage) + '</div>';
             html += webAppGroupChecklistHtml('ntWebAppAppGroup', app.groups || []);
             window.setModalContent('xxAddAgent', 'Assign Web Application Groups', html);
+            var owner;
             if (ntWebAppGroups.length === 0) {
                 window.showModal('xxAddAgentModal', 'idx_dlgOkButton', null);
                 return;
@@ -3946,9 +5301,13 @@
                 var groups = [];
                 Array.prototype.forEach.call(document.querySelectorAll('input[name="ntWebAppAppGroup"]:checked'), function (cb) { groups.push(cb.value); });
                 postWebApps({ action: 'setgroups', id: app.id, groups: groups }, function () {
-                    if (typeof afterSave === 'function') afterSave(); else renderWebAppsDialog();
+                    if (typeof afterSave === 'function') afterSave();
+                    if (!ntWebDialogCurrent(owner)) return;
+                    if (typeof afterSave === 'function') owner.owner.hide(); else renderWebAppsDialog();
                 });
+                return false;
             });
+            owner = ntWebDialogSnapshot();
         });
     }
 
@@ -3983,6 +5342,7 @@
         }
         window.setModalContent('xxAddAgent', 'Web Applications', html);
         window.showModal('xxAddAgentModal', 'idx_dlgOkButton', null);
+        var owner = ntWebDialogSnapshot();
 
         Array.prototype.forEach.call(document.querySelectorAll('[data-nt-web-open]'), function (b) {
             b.addEventListener('click', function () {
@@ -3993,7 +5353,9 @@
         Array.prototype.forEach.call(document.querySelectorAll('[data-nt-web-del]'), function (b) {
             b.addEventListener('click', function () {
                 if (ntActivityApp === b.getAttribute('data-nt-web-del')) ntActivityApp = null;
-                postWebApps({ action: 'delete', id: b.getAttribute('data-nt-web-del') }, renderWebAppsDialog);
+                postWebApps({ action: 'delete', id: b.getAttribute('data-nt-web-del') }, function () {
+                    if (ntWebDialogCurrent(owner)) renderWebAppsDialog();
+                });
             });
         });
         Array.prototype.forEach.call(document.querySelectorAll('[data-nt-web-log]'), function (b) {
@@ -4017,7 +5379,7 @@
                     payload.groups = [];
                     Array.prototype.forEach.call(document.querySelectorAll('input[name="ntWebAppNewGroup"]:checked'), function (cb) { payload.groups.push(cb.value); });
                 }
-                postWebApps(payload, renderWebAppsDialog);
+                postWebApps(payload, function () { if (ntWebDialogCurrent(owner)) renderWebAppsDialog(); });
             });
         }
     }
@@ -4032,6 +5394,7 @@
             '</div>';
         window.setModalContent('xxAddAgent', 'Web Application', html);
         window.showModal('xxAddAgentModal', 'idx_dlgOkButton', null);
+        var owner = ntWebDialogSnapshot();
         var del = document.getElementById('ntWebAppGeneralDelete');
         if (del) del.addEventListener('click', function () {
             if (!window.confirm('Delete web application "' + app.name + '"? Users will lose access to this application.')) return;
@@ -4040,27 +5403,35 @@
                 if (ntActivityApp === app.id) ntActivityApp = null;
                 lastSignature = '';
                 refresh();
-                var modalEl = document.getElementById('xxAddAgentModal');
-                var inst = (window.bootstrap && window.bootstrap.Modal && modalEl) ? window.bootstrap.Modal.getInstance(modalEl) : null;
-                if (inst) inst.hide();
+                if (ntWebDialogCurrent(owner)) owner.owner.hide();
             });
         });
     }
 
     function openWebAppsDialog() {
+        var pending = ntWebDialogSnapshot();
+        if (!ntWebDialogCurrent(pending) || pending.owner) return;
         ntActivityApp = null;
         if (canManageWebApps()) {
-            loadWebAppGroups(function () { fetchWebApps(renderWebAppsDialog); });
+            loadWebAppGroups(function () {
+                if (!ntWebDialogCurrent(pending)) return;
+                fetchWebApps(function () { if (ntWebDialogCurrent(pending)) renderWebAppsDialog(); });
+            });
         } else {
             ntWebAppGroups = [];
-            fetchWebApps(renderWebAppsDialog);
+            fetchWebApps(function () { if (ntWebDialogCurrent(pending)) renderWebAppsDialog(); });
         }
     }
 
     var ntAddDialogOpening = false;
 
     function ntField(label, inputHtml) {
-        if (typeof window.addHtmlFormFloating === 'function') return window.addHtmlFormFloating(label, inputHtml);
+        if (typeof window.addHtmlFormFloating === 'function') {
+            var fieldId = inputHtml.match(/\bid="([^"]+)"/);
+            var floating = window.addHtmlFormFloating(label, inputHtml);
+            if (fieldId) return floating.replace('<label ', '<label for="' + fieldId[1] + '" ');
+            return floating;
+        }
         return '<label class="nt-ssh-field">' + escapeHtml(label) + inputHtml + '</label>';
     }
 
@@ -4069,11 +5440,20 @@
     // administrators) Access Groups. There is no device-group field for apps.
     function ntShowAddDevicesDialog() {
         if (ntAddDialogOpening) return false;
-        if (document.querySelector('#xxAddAgentModal.show')) return false;
         if (typeof window.setModalContent !== 'function' || typeof window.showModal !== 'function') return false;
+        var modal = document.getElementById('xxAddAgentModal');
+        function modalAvailable() {
+            return !!(modal && window.bootstrap && window.bootstrap.Modal &&
+                typeof window.bootstrap.Modal.getInstance === 'function' &&
+                window.xxModal == null && !window.bootstrap.Modal.getInstance(modal) &&
+                !modal.classList.contains('show'));
+        }
+        if (!modalAvailable()) return false;
+        var navigation = window.ntNavigationRevision;
         var canWeb = canManageWebApps();
         var fullAdmin = isFullAdminUser();
         var open = function () {
+            if (!modalAvailable() || navigation !== window.ntNavigationRevision) return;
             var typeOptions = '<option value="windows">Windows</option><option value="linux">Linux</option><option value="network">SSH</option>';
             if (canWeb) typeOptions += '<option value="webapp">Web Application</option>';
             var html = '<div class="nt-add-agent-flow">';
@@ -4104,6 +5484,7 @@
             }
             html += '</div>';
             window.setModalContent('xxAddAgent', 'Add Devices', html);
+            modal.setAttribute('aria-labelledby', 'xxAddAgentTitle');
 
             var typeSel = document.getElementById('dpAddDevType');
             var deviceFields = document.getElementById('ntAddDeviceFields');
@@ -4168,6 +5549,26 @@
                 validateAddDialog();
             }
 
+            var showEvent = null;
+            function cleanupFocus() {
+                modal.removeEventListener('show.bs.modal', onShow);
+                modal.removeEventListener('shown.bs.modal', onShown);
+                modal.removeEventListener('hide.bs.modal', onHide);
+                modal.removeEventListener('hidden.bs.modal', onHide);
+            }
+            function onShow(event) { if (event.target === modal) showEvent = event; }
+            function onHide(event) { if (event.target === modal) cleanupFocus(); }
+            function onShown(event) {
+                if (event.target !== modal) return;
+                cleanupFocus();
+                if (typeSel && typeSel.isConnected && modal.contains(typeSel) &&
+                    document.getElementById('dpAddDevType') === typeSel) typeSel.focus();
+            }
+            modal.addEventListener('show.bs.modal', onShow);
+            modal.addEventListener('shown.bs.modal', onShown);
+            modal.addEventListener('hide.bs.modal', onHide);
+            modal.addEventListener('hidden.bs.modal', onHide);
+            try {
             window.showModal('xxAddAgentModal', 'idx_dlgOkButton', function () {
                 var t = typeSel ? typeSel.value : 'windows';
                 if (t === 'webapp') {
@@ -4218,6 +5619,11 @@
                 if (window.meshserver && typeof window.meshserver.send === 'function') window.meshserver.send(devicePayload);
                 return true;
             });
+            } catch (err) {
+                cleanupFocus();
+                throw err;
+            }
+            if (!showEvent || showEvent.defaultPrevented) cleanupFocus();
 
             if (typeSel) typeSel.addEventListener('change', updateAddFields);
             if (linuxSel) linuxSel.addEventListener('change', updateAddFields);
@@ -4228,15 +5634,25 @@
                 if (el) { el.addEventListener('input', validateAddDialog); el.addEventListener('change', validateAddDialog); }
             });
             updateAddFields();
-            if (typeSel) typeSel.focus();
         };
         if (!canWeb) { open(); return false; }
         ntAddDialogOpening = true;
-        loadWebAppGroups(function () {
+        var interrupted = false;
+        function onOtherModalShow(event) {
+            if (event.target !== modal) return;
+            interrupted = true;
+            modal.removeEventListener('show.bs.modal', onOtherModalShow);
+        }
+        modal.addEventListener('show.bs.modal', onOtherModalShow);
+        try { loadWebAppGroups(function () {
             ntAddDialogOpening = false;
-            if (document.querySelector('#xxAddAgentModal.show')) return;
-            open();
-        });
+            modal.removeEventListener('show.bs.modal', onOtherModalShow);
+            if (!interrupted) open();
+        }); } catch (err) {
+            ntAddDialogOpening = false;
+            modal.removeEventListener('show.bs.modal', onOtherModalShow);
+            throw err;
+        }
         return false;
     }
 
@@ -4280,53 +5696,383 @@
         if (window.__ntPreviewGateInstalled || typeof window.connectMultiDesktop !== 'function' || typeof window.connectAllKvmFunction !== 'function') return;
         var nativeConnect = window.connectMultiDesktop;
         var nativeConnectAll = window.connectAllKvmFunction;
+        var nativeToggle = window.toggleKvmDevice;
         var pending = {};
+        var bulk = false, explicit = false, autoCall = false, generation = 0, confirmation = null, interactiveOwner = null;
+        var control = document.getElementById('autoConnectDesktopCheckbox');
+        var viewControl = document.getElementById('viewselect');
+        var autoState = !!(control && control.checked);
+        var leaving = false;
+        function contextSnapshot() {
+            return { navigation: window.ntNavigationRevision, user: window.userinfo,
+                role: window.userinfo && window.userinfo.siteadmin };
+        }
+        var identityHooksReady = false, selfHook, siteAdminHook;
+        function contextValid(snapshot) {
+            return !leaving && snapshot.navigation === window.ntNavigationRevision &&
+                identityHooksReady && window.updateSelf === selfHook && window.updateSiteAdmin === siteAdminHook &&
+                snapshot.user === window.userinfo && snapshot.role === (window.userinfo && window.userinfo.siteadmin);
+        }
+        function invalidate() {
+            generation++;
+            pending = {};
+            confirmation = null;
+            if (interactiveOwner && interactiveOwner.cancel) interactiveOwner.cancel();
+        }
+        var activeContext = contextSnapshot();
+        // Both native userinfo replacement paths call updateSelf, and changes
+        // to siteadmin additionally call updateSiteAdmin first. Observe those
+        // synchronous entry points, including changes that are later reversed.
+        // If either hook is unavailable or replaced, operator work fails closed.
+        if (typeof window.updateSelf === 'function' && typeof window.updateSiteAdmin === 'function') {
+            var nativeUpdateSelf = window.updateSelf, nativeUpdateSiteAdmin = window.updateSiteAdmin;
+            function observeIdentityUpdate(nativeFunction, receiver, args) {
+                if (activeContext.user !== window.userinfo ||
+                    activeContext.role !== (window.userinfo && window.userinfo.siteadmin)) {
+                    invalidate();
+                    activeContext = contextSnapshot();
+                }
+                return nativeFunction.apply(receiver, args);
+            }
+            selfHook = function () { return observeIdentityUpdate(nativeUpdateSelf, this, arguments); };
+            siteAdminHook = function () { return observeIdentityUpdate(nativeUpdateSiteAdmin, this, arguments); };
+            try {
+                window.updateSelf = selfHook;
+                window.updateSiteAdmin = siteAdminHook;
+                identityHooksReady = window.updateSelf === selfHook && window.updateSiteAdmin === siteAdminHook;
+            } catch (e) { identityHooksReady = false; }
+        }
+        function syncContext() {
+            if (!contextValid(activeContext)) { invalidate(); activeContext = contextSnapshot(); }
+        }
+        function selectionAllows(id, selectionHadTargets) {
+            var selection = window.checkedNodeids || {};
+            return !(selectionHadTargets || Object.keys(selection).length) || !!selection[id];
+        }
+        function selectionSnapshot() {
+            var observer, key;
+            if (typeof window.observeBulkSelection === 'function') {
+                observer = window.observeBulkSelection; key = 'bulkSelectionRevision';
+            } else if (typeof window.noteBulkSelection === 'function') {
+                observer = window.noteBulkSelection; key = 'bulkSelectionVersion';
+            } else { return null; }
+            try {
+                observer();
+                if (typeof window[key] !== 'number' || !isFinite(window[key])) return null;
+                return { observer: observer, key: key, revision: window[key] };
+            } catch (e) { return null; }
+        }
+        function selectionUnchanged(snapshot) {
+            if (!snapshot || (snapshot.key === 'bulkSelectionRevision' ? window.observeBulkSelection : window.noteBulkSelection) !== snapshot.observer) return false;
+            try {
+                snapshot.observer();
+                return window[snapshot.key] === snapshot.revision;
+            } catch (e) { return false; }
+        }
+        if (window.addEventListener) {
+            window.addEventListener('pagehide', function () { leaving = true; invalidate(); });
+            // beforeunload may be cancelled; invalidate old work without leaving
+            // the still-active page permanently unable to start new previews.
+            window.addEventListener('beforeunload', invalidate);
+            window.addEventListener('pageshow', function () {
+                leaving = false;
+                invalidate();
+                activeContext = contextSnapshot();
+            });
+        }
+        var nativeDisconnectAll = window.disconnectAllKvmFunction;
+        if (typeof nativeDisconnectAll === 'function') {
+            window.disconnectAllKvmFunction = function () {
+                invalidate();
+                return nativeDisconnectAll.apply(this, arguments);
+            };
+        }
+        // Native view buttons assign .value directly without firing a change event.
+        // If the selector cannot be instrumented, fail closed for operators.
+        var viewTracked = false;
+        try {
+            var owner = viewControl, descriptor;
+            while (owner && !(descriptor = Object.getOwnPropertyDescriptor(owner, 'value'))) owner = Object.getPrototypeOf(owner);
+            if (descriptor && descriptor.get && descriptor.set) {
+                Object.defineProperty(viewControl, 'value', {
+                    configurable: true, enumerable: descriptor.enumerable,
+                    get: function () { return descriptor.get.call(this); },
+                    set: function (value) {
+                        var before = descriptor.get.call(this);
+                        descriptor.set.call(this, value);
+                        if (before !== descriptor.get.call(this)) invalidate();
+                    }
+                });
+                viewTracked = true;
+            }
+        } catch (e) { viewTracked = false; }
+        var autoTracked = false;
+        try {
+            var checkOwner = control, checkDescriptor;
+            while (checkOwner && !(checkDescriptor = Object.getOwnPropertyDescriptor(checkOwner, 'checked'))) checkOwner = Object.getPrototypeOf(checkOwner);
+            if (checkDescriptor && checkDescriptor.get && checkDescriptor.set) {
+                Object.defineProperty(control, 'checked', {
+                    configurable: true, enumerable: checkDescriptor.enumerable,
+                    get: function () { return checkDescriptor.get.call(this); },
+                    set: function (value) {
+                        var before = checkDescriptor.get.call(this);
+                        checkDescriptor.set.call(this, value);
+                        if (before !== checkDescriptor.get.call(this)) { autoState = !!checkDescriptor.get.call(this); invalidate(); }
+                    }
+                });
+                autoTracked = true;
+            }
+        } catch (e) { autoTracked = false; }
+        // Native updateDevices schedules new canvases 100ms later. Capture the
+        // generation at scheduling time, not when that delayed callback runs.
+        var nativeUpdateDevices = window.updateDevices;
+        if (typeof nativeUpdateDevices === 'function') {
+            window.updateDevices = function () {
+                if (isAdminUser() || typeof window.setTimeout !== 'function') return nativeUpdateDevices.apply(this, arguments);
+                var originalTimeout = window.setTimeout, originalCreate = document.createElement, lastCanvas = null;
+                if (typeof originalCreate === 'function') {
+                    document.createElement = function (name) {
+                        var element = originalCreate.apply(this, arguments);
+                        if (String(name).toLowerCase() === 'canvas') lastCanvas = element;
+                        return element;
+                    };
+                }
+                window.setTimeout = function (fn, delay) {
+                    var args = arguments;
+                    // Both native renderers schedule the 100ms preview immediately
+                    // after appending its newly created canvas. Match that DOM
+                    // contract, not the minifier-dependent callback source.
+                    if (typeof fn !== 'function' || delay !== 100 || !lastCanvas || !control || !control.checked ||
+                        !lastCanvas.id || document.getElementById(lastCanvas.id) !== lastCanvas ||
+                        lastCanvas.id.indexOf('kvmid_') !== 0) return originalTimeout.apply(this, args);
+                    // Bind the canvas rather than invoking the native closure: its
+                    // function-scoped node variable can change before the timer fires.
+                    var canvas = lastCanvas; lastCanvas = null;
+                    var candidates = canvas ? allNodes().filter(function (n) {
+                        return n._id && document.getElementById('kvmid_' + n._id.split('/')[2]) === canvas;
+                    }) : [];
+                    var node = candidates.length === 1 ? candidates[0] : null, epoch = generation, scheduledContext = contextSnapshot();
+                    var scheduledSelection = window.checkedNodeids || {};
+                    var scheduledHadSelection = Object.keys(scheduledSelection).length > 0;
+                    var selectedAtSchedule = !scheduledHadSelection || !!(node && scheduledSelection[node._id]);
+                    var scheduledRevision = selectionSnapshot();
+                    var wrapped = function () {
+                        if (!node || epoch !== generation || !contextValid(scheduledContext) || !control || !control.checked ||
+                            !selectedAtSchedule || !selectionUnchanged(scheduledRevision) || !selectionAllows(node._id, scheduledHadSelection) ||
+                            document.getElementById('kvmid_' + node._id.split('/')[2]) !== canvas) return;
+                        var previous = autoCall; autoCall = true;
+                        try { return window.connectMultiDesktop(node, 1); } finally { autoCall = previous; }
+                    };
+                    var timerArgs = Array.prototype.slice.call(args); timerArgs[0] = wrapped;
+                    return originalTimeout.apply(this, timerArgs);
+                };
+                try { return nativeUpdateDevices.apply(this, arguments); }
+                finally { window.setTimeout = originalTimeout; if (typeof originalCreate === 'function') document.createElement = originalCreate; }
+            };
+        }
+        if (control && control.addEventListener) control.addEventListener('change', function () {
+            if (autoState !== !!control.checked) { autoState = !!control.checked; invalidate(); }
+        });
+        if (viewControl && viewControl.addEventListener) viewControl.addEventListener('change', invalidate);
+        function visible(id, canvas) {
+            var view = document.getElementById('viewselect');
+            var current = allNodes().some(function (n) { return n._id === id && n.v === true; });
+            if (!view || (String(view.value) !== '3' && String(view.value) !== '5') || !current ||
+                !canvas || document.getElementById('kvmid_' + id.split('/')[2]) !== canvas ||
+                typeof window.visibleKvmCanvas !== 'function') return false;
+            try { return window.visibleKvmCanvas(id) === true; } catch (e) { return false; }
+        }
+        function previewRetryNotice(canvas) {
+            try {
+                var parent = (canvas && canvas.parentElement) || document.getElementById('p1') || document.body;
+                if (!parent) return;
+                var notice = document.getElementById('nt-preview-retry-notice');
+                if (!notice) {
+                    notice = document.createElement('div');
+                    notice.id = 'nt-preview-retry-notice';
+                    notice.setAttribute('role', 'status');
+                    notice.setAttribute('aria-live', 'polite');
+                    parent.appendChild(notice);
+                }
+                notice.textContent = 'Another dialog or preview request is open. Close it and try the preview again.';
+            } catch (e) { /* A notice must never interrupt the access gate. */ }
+        }
+        function reportBulk(batch) {
+            if (!batch || !batch.skipped) return;
+            try {
+                var notice = document.getElementById('nt-preview-bulk-notice');
+                if (!notice) {
+                    notice = document.createElement('div');
+                    notice.id = 'nt-preview-bulk-notice';
+                    notice.setAttribute('role', 'status');
+                    notice.setAttribute('aria-live', 'polite');
+                    (document.getElementById('p1') || document.body).appendChild(notice);
+                }
+                notice.textContent = batch.skipped + ' preview' + (batch.skipped === 1 ? '' : 's') + ' skipped because access was not approved or could not be checked.';
+            } catch (e) { /* Reporting must not bypass the gate. */ }
+        }
+        function reportVisibilityUnavailable() {
+            try {
+                var notice = document.getElementById('nt-preview-bulk-notice');
+                if (!notice) {
+                    notice = document.createElement('div');
+                    notice.id = 'nt-preview-bulk-notice';
+                    notice.setAttribute('role', 'status');
+                    notice.setAttribute('aria-live', 'polite');
+                    (document.getElementById('p1') || document.body).appendChild(notice);
+                }
+                notice.textContent = 'Preview unavailable: device visibility cannot be verified.';
+            } catch (e) { /* Never bypass the gate to report an error. */ }
+        }
+        if (typeof nativeToggle === 'function') {
+            window.toggleKvmDevice = function () {
+                var previous = explicit;
+                explicit = !bulk;
+                try { return nativeToggle.apply(this, arguments); } finally { explicit = previous; }
+            };
+        }
         window.connectMultiDesktop = function (node, type) {
+            syncContext();
             if (!node || !node._id) return;
-            if (isAdminUser() || (window.multiDesktop && window.multiDesktop[node._id])) return nativeConnect.apply(this, arguments);
-            if (pending[node._id] || !window.ntAccessGate) return;
+            if (isAdminUser()) return nativeConnect.apply(this, arguments);
+            if (window.multiDesktop && window.multiDesktop[node._id]) {
+                if (explicit) return nativeConnect.apply(this, arguments);
+                return;
+            }
             var id = node._id;
-            pending[id] = true;
-            window.ntAccessGate.gateConnect('node', id, node.name || id, function () {
-                delete pending[id];
-                var view = document.getElementById('viewselect');
-                if (view && (view.value === '3' || view.value === '5') && !(window.multiDesktop && window.multiDesktop[id])) nativeConnect(node, type);
-            }, function () { delete pending[id]; });
+            var canvas = document.getElementById('kvmid_' + id.split('/')[2]);
+            if (!viewTracked || !contextValid(contextSnapshot()) || !visible(id, canvas) || pending[id] ||
+                (!explicit && !bulk && !autoCall)) return;
+            if (!window.ntAccessGate) {
+                if (bulk) { bulk.skipped++; reportBulk(bulk); }
+                return;
+            }
+            if (explicit && interactiveOwner) { previewRetryNotice(canvas); return; }
+            var token = {}, epoch = generation, isBulk = !!bulk, batch = bulk || null, finished = false;
+            var context = contextSnapshot();
+            var initialRights = typeof window.GetNodeRights === 'function' ? window.GetNodeRights(node) : null;
+            var automatic = !explicit && (!bulk || (control && control.checked));
+            var selectionConstrained = isBulk || automatic;
+            var selectionAtStart = selectionConstrained && Object.keys(window.checkedNodeids || {}).length > 0;
+            if (selectionConstrained && !selectionAllows(id, selectionAtStart)) return;
+            var selectionRevision = selectionConstrained ? selectionSnapshot() : null;
+            if (selectionConstrained && !selectionRevision) return;
+            if (automatic && (!autoTracked || !control || !control.checked)) return;
+            pending[id] = token;
+            if (explicit) interactiveOwner = token;
+            var modal = null, onHide = null;
+            function done() {
+                if (pending[id] === token) delete pending[id];
+                if (interactiveOwner === token) interactiveOwner = null;
+                if (modal && onHide && modal.removeEventListener) {
+                    modal.removeEventListener('hide.bs.modal', onHide);
+                    modal.removeEventListener('hidden.bs.modal', onHide);
+                }
+                modal = onHide = null;
+            }
+            token.cancel = done;
+            function connect() {
+                var currentNode = allNodes().filter(function (n) { return n._id === id; })[0];
+                var rightsValid = initialRights === null || (currentNode &&
+                    typeof window.GetNodeRights === 'function' && window.GetNodeRights(currentNode) === initialRights &&
+                    ((initialRights & 8) || (initialRights & 256)) && (currentNode.conn & 1));
+                if (finished || pending[id] !== token || epoch !== generation || !contextValid(context) || !rightsValid || !visible(id, canvas) ||
+                    (selectionConstrained && (!selectionUnchanged(selectionRevision) || !selectionAllows(id, selectionAtStart))) ||
+                    (automatic && (!control || !control.checked)) || (window.multiDesktop && window.multiDesktop[id])) { done(); return; }
+                done();
+                finished = true;
+                nativeConnect(node, type);
+            }
+            if (explicit) {
+                if (typeof window.ntAccessGate.gateConnect !== 'function') { done(); return; }
+                try {
+                    window.ntAccessGate.gateConnect('node', id, node.name || id, connect, function (err, result) {
+                        if (err || !result || (result.allowed !== true && !result.gated)) { done(); return; }
+                    }, function () {
+                        var valid = pending[id] === token && epoch === generation && contextValid(context) && visible(id, canvas);
+                        if (!valid) done();
+                        return valid;
+                    }, function () {
+                        var valid = pending[id] === token && interactiveOwner === token && epoch === generation && contextValid(context) && visible(id, canvas);
+                        var busy = true;
+                        try {
+                            modal = document.getElementById('xxAddAgentModal');
+                            if (valid && modal && modal.addEventListener && modal.removeEventListener &&
+                                typeof window.setModalContent === 'function' && typeof window.showModal === 'function' &&
+                                typeof document.querySelector === 'function' && typeof document.querySelectorAll === 'function') {
+                                busy = !!document.querySelector('.modal-backdrop');
+                                var modals = document.querySelectorAll('.modal');
+                                for (var i = 0; !busy && i < modals.length; i++) {
+                                    var item = modals[i];
+                                    var instance = window.bootstrap && window.bootstrap.Modal && window.bootstrap.Modal.getInstance(item);
+                                    busy = item.classList.contains('show') || item.classList.contains('showing') ||
+                                        item.classList.contains('hiding') || item.style.display === 'block' ||
+                                        !!(instance && (instance._isShown || instance._isTransitioning));
+                                }
+                            }
+                        } catch (e) { busy = true; }
+                        if (!valid || busy) {
+                            if (valid) previewRetryNotice(canvas);
+                            done();
+                            return false;
+                        }
+                        onHide = done;
+                        modal.addEventListener('hide.bs.modal', onHide);
+                        modal.addEventListener('hidden.bs.modal', onHide);
+                        return true;
+                    });
+                } catch (e) { done(); }
+            } else {
+                if (typeof window.ntAccessGate.checkAccess !== 'function') { if (batch) { batch.skipped++; reportBulk(batch); } done(); return; }
+                try {
+                    window.ntAccessGate.checkAccess('node', id, function (err, result) {
+                        if (!err && result && result.allowed === true) connect();
+                        else { if (batch && pending[id] === token && epoch === generation && contextValid(context)) { batch.skipped++; reportBulk(batch); } done(); }
+                    });
+                } catch (e) { if (batch && pending[id] === token) { batch.skipped++; reportBulk(batch); } done(); }
+            }
         };
         window.connectAllKvmFunction = function () {
+            syncContext();
+            if (typeof window.visibleKvmCanvas !== 'function') { reportVisibilityUnavailable(); return; }
             if (isAdminUser()) return nativeConnectAll.apply(this, arguments);
-            if (!window.ntAccessGate || typeof window.ntAccessGate.checkAccess !== 'function') return;
-            var selection = window.checkedNodeids || {};
-            var selected = Object.keys(selection);
-            var targets = allNodes().filter(function (node) {
-                var shortid = node._id && node._id.split('/')[2];
-                return node.v === true && (!selected.length || selection[node._id]) && shortid && document.getElementById('kvmid_' + shortid) && !(window.multiDesktop && window.multiDesktop[node._id]);
-            });
-            var skipped = 0;
-            function next() {
-                var view = document.getElementById('viewselect');
-                if (!view || (view.value !== '3' && view.value !== '5')) return;
-                var node = targets.shift();
-                if (!node) {
-                    if (skipped) window.alert(skipped + ' preview(s) require access or could not be checked. Select a preview individually to request access.');
-                    return;
-                }
-                window.ntAccessGate.checkAccess('node', node._id, function (err, result) {
-                    var currentView = document.getElementById('viewselect');
-                    if (!currentView || (currentView.value !== '3' && currentView.value !== '5')) return;
-                    if (!err && result && result.allowed === true && !(window.multiDesktop && window.multiDesktop[node._id])) nativeConnect(node, 1);
-                    else skipped++;
-                    next();
-                });
+            if (!viewTracked || !contextValid(contextSnapshot())) return;
+            if (arguments[0] === true) {
+                if (!confirmation || confirmation.epoch !== generation || (confirmation.automatic && (!control || !control.checked))) return;
+                confirmation = null;
+            } else {
+                confirmation = { epoch: generation, automatic: !!(control && control.checked), context: contextSnapshot(), skipped: 0 };
             }
-            next();
+            var previous = bulk;
+            var show = window.showModal, showBulk = window.showBulkModal, batch = confirmation || { epoch: generation, context: contextSnapshot(), skipped: 0 };
+            bulk = batch;
+            function wrapShow(showFunction) {
+                return function (id, button, callback) {
+                    if (id !== 'xxAddAgentModal' || typeof callback !== 'function') return showFunction.apply(this, arguments);
+                    var modalArgs = Array.prototype.slice.call(arguments);
+                    modalArgs[2] = function () {
+                        syncContext();
+                        if (!batch || confirmation !== batch || batch.epoch !== generation ||
+                            batch.confirmed || !contextValid(batch.context) || (batch.automatic && (!control || !control.checked))) return;
+                        batch.confirmed = true;
+                        var prior = bulk;
+                        bulk = batch;
+                        try { return callback.apply(this, arguments); } finally { bulk = prior; }
+                    };
+                    return showFunction.apply(this, modalArgs);
+                };
+            }
+            if (arguments[0] !== true) {
+                if (typeof showBulk === 'function') window.showBulkModal = wrapShow(showBulk);
+                else if (typeof show === 'function') window.showModal = wrapShow(show);
+            }
+            try { return nativeConnectAll.apply(this, arguments); }
+            finally { bulk = previous; if (typeof show === 'function') window.showModal = show; if (typeof showBulk === 'function') window.showBulkModal = showBulk; }
         };
         var nativeAutoConnect = window.autoConnectDesktops;
         window.autoConnectDesktops = function () {
-            if (isAdminUser()) return nativeAutoConnect.apply(this, arguments);
-            var control = document.getElementById('autoConnectDesktopCheckbox');
-            if (control) control.checked = false;
-            window.connectAllKvmFunction();
+            if (!isAdminUser()) { invalidate(); autoState = !!(control && control.checked); }
+            if (typeof nativeAutoConnect === 'function') return nativeAutoConnect.apply(this, arguments);
         };
         window.__ntPreviewGateInstalled = true;
     }
@@ -4354,9 +6100,21 @@
     }
 
     function install() {
+        // The login page must not start dashboard work (it would request the
+        // authenticated web-app API and log a 401 before login).
+        if (!document.body || document.body.classList.contains('login')) return;
         var p1 = document.getElementById('p1');
         if (p1) { p1.classList.add('nt-device-enhanced'); }
         applyDevicePageHeading();
+        hookNativeSelectionUpdate();
+        if (!window.__ntCardSelectionEvents) {
+            window.__ntCardSelectionEvents = true;
+            document.addEventListener('change', function (event) {
+                var target = event && event.target;
+                if (target && target.classList && target.classList.contains('DeviceCheckbox')) syncDeviceCardSelection();
+            }, false);
+        }
+        window.ntSyncDeviceCardSelection = syncDeviceCardSelection;
         installEnforcementButton();
         installAddDevicesEntry();
         if (isAdminUser() && !ntGroupsViewLoading && (ntGroupsView === null || (Date.now() - ntGroupsViewLoadedAt) > 15000)) {
@@ -4369,10 +6127,8 @@
         }
         installOperatorPreviewGate();
         installOperatorSessionGate();
-        var autoPreview = document.getElementById('autoConnectDesktopCheckbox');
-        if (!isAdminUser() && autoPreview) { autoPreview.checked = false; autoPreview.disabled = true; autoPreview.title = 'Use Connect All to check access for each preview.'; }
         refresh();
-        if (!refreshTimer) refreshTimer = window.setInterval(refresh, 1500);
+        if (!refreshTimer) refreshTimer = window.setInterval(function () { if (document.hidden) return; refresh(); }, 1500);
         ['devViewButton1', 'devViewButton2', 'devViewButton3', 'devViewButton5'].forEach(function (id) {
             var button = document.getElementById(id);
             if (button && !button.__ntCardLayoutListener) {
@@ -4380,6 +6136,11 @@
                 button.addEventListener('click', function () { window.setTimeout(syncDeviceCardLayout, 0); });
             }
         });
+        var viewSelect = document.getElementById('viewselect');
+        if (viewSelect && !viewSelect.__ntCardLayoutListener) {
+            viewSelect.__ntCardLayoutListener = true;
+            viewSelect.addEventListener('change', function () { syncDeviceCardLayout(); });
+        }
         var selectAll = document.getElementById('SelectAllButton');
         if (selectAll && !selectAll.__ntOperatorSelectionListener) {
             selectAll.__ntOperatorSelectionListener = true;
@@ -4436,7 +6197,7 @@
     window.ntSummaryStandalone = {
         renderInto: function (root) { if (root) renderSummaryDashboard(root); },
         load: function (force) { loadSummary(force); },
-        stateSig: function () { return (ntSummaryCustom ? ('c:' + ntSummaryFrom + ':' + ntSummaryTo) : String(ntSummaryDays)) + ':' + (ntSummaryLoading ? '1' : '0') + ':' + (ntSummaryError || '') + ':' + (ntSummary && ntSummary.generatedAt ? ntSummary.generatedAt : '') + ':' + (ntSummary && ntSummary.totals ? ntSummary.totals.sessions : ''); },
+        stateSig: function () { return (ntSummaryCustom ? ('c:' + ntSummaryFrom + ':' + ntSummaryTo) : String(ntSummaryDays)) + ':' + (ntSummaryCustomDraftOpen ? 'draft' : '') + ':' + ntSummaryDraftError + ':' + (ntSummaryLoading ? '1' : '0') + ':' + (ntSummaryError || '') + ':' + (ntSummary && ntSummary.generatedAt ? ntSummary.generatedAt : '') + ':' + (ntSummary && ntSummary.totals ? ntSummary.totals.sessions : ''); },
         hasData: function () { return !!ntSummary; },
         isLoading: function () { return ntSummaryLoading; },
         error: function () { return ntSummaryError; }
@@ -4446,6 +6207,9 @@
     else install();
     window.setTimeout(install, 500);
     window.setTimeout(install, 2000);
+    if (typeof window.ntScheduleUi === 'function') {
+        window.ntScheduleUi(function () { hookNativeSelectionUpdate(); syncDeviceCardSelection(); }, 1500);
+    }
 }());
 
 
@@ -4585,10 +6349,13 @@
     }
 
     function listHtml() {
-        var tabs = '<div class="nt-policy-tabs">' +
-            '<button type="button" class="nt-policy-tab' + (state.scope === 'global' ? ' is-active' : '') + '" data-nt-policy-tab="global"><i class="fa-solid fa-globe"></i><span>Global</span></button>' +
-            '<button type="button" class="nt-policy-tab' + (state.scope === 'groups' ? ' is-active' : '') + '" data-nt-policy-tab="groups"><i class="fa-solid fa-users"></i><span>Group Policy</span></button>' +
-            '<button type="button" class="nt-policy-tab' + (state.scope === 'devices' ? ' is-active' : '') + '" data-nt-policy-tab="devices"><i class="fa-solid fa-desktop"></i><span>Devices</span></button>' +
+        function policyTab(scope, icon, label) {
+            return '<button type="button" role="tab" class="nt-policy-tab' + (state.scope === scope ? ' is-active' : '') + '" data-nt-policy-tab="' + scope + '" aria-selected="' + (state.scope === scope ? 'true' : 'false') + '" aria-controls="ntSessionPolicyForm" id="ntPolicyTab-' + scope + '"><i class="fa-solid ' + icon + '"></i><span>' + label + '</span></button>';
+        }
+        var tabs = '<div class="nt-policy-tabs" role="tablist" aria-label="Session policy scope">' +
+            policyTab('global', 'fa-globe', 'Global') +
+            policyTab('groups', 'fa-users', 'Group Policy') +
+            policyTab('devices', 'fa-desktop', 'Devices') +
             '</div>';
         var html = tabs;
         if (state.scope === 'global') {
@@ -4597,7 +6364,7 @@
         }
         if (state.scope === 'groups') {
             var groups = (state.groups || []).slice().sort(function (a, b) { return String(a.name || '').localeCompare(String(b.name || '')); });
-            html += '<div class="nt-policy-devices-head"><span>Access Groups</span><input type="search" id="ntPolicyGroupSearch" placeholder="Filter groups"></div>';
+            html += '<div class="nt-policy-devices-head"><span>Access Groups</span><input type="search" id="ntPolicyGroupSearch" aria-label="Filter access groups" placeholder="Filter groups"></div>';
             html += '<div class="nt-policy-devices" id="ntPolicyGroups">';
             groups.forEach(function (g) {
                 var entry = state.groupPolicies[g.id];
@@ -4614,7 +6381,7 @@
             return html;
         }
         var nodes = allNodes();
-        html += '<div class="nt-policy-devices-head"><span>Devices</span><input type="search" id="ntPolicyDeviceSearch" placeholder="Filter devices"></div>';
+        html += '<div class="nt-policy-devices-head"><span>Devices</span><input type="search" id="ntPolicyDeviceSearch" aria-label="Filter devices" placeholder="Filter devices"></div>';
         html += '<div class="nt-policy-devices" id="ntPolicyDevices">';
         nodes.sort(function (a, b) { return String(a.name || '').localeCompare(String(b.name || '')); }).forEach(function (node) {
             var selected = (state.scope === 'devices') && (state.selected && state.selected[node._id]);
@@ -4750,6 +6517,8 @@
                 }
             }
             formCol.innerHTML = formHtml();
+            var formPanel = panel.querySelector('#ntSessionPolicyForm');
+            if (formPanel) formPanel.setAttribute('aria-labelledby', 'ntPolicyTab-' + state.scope);
             if (preserveId) {
                 var restored = formCol.querySelector('#' + preserveId);
                 if (restored) {
@@ -4859,18 +6628,24 @@
             panel.id = PANEL_ID;
             panel.className = 'nt-session-policy-panel';
             panel.style.display = 'none';
-            panel.innerHTML = '<header class="nt-policy-head"><div><span class="nt-policy-eyebrow">ACCESS CONTROL</span><h2>Session Policy</h2><p>NTCD session policy: idle timeout, warning banner, blocked keys, restricted apps and clipboard.</p></div></header>' +
-                '<div class="nt-policy-layout"><aside class="nt-policy-list" data-nt-policy-list></aside><section class="nt-policy-editor" data-nt-policy-form></section></div>';
+            panel.innerHTML = '<header class="nt-policy-head"><div><span class="nt-policy-eyebrow">ACCESS CONTROL</span><h2>Session Policy</h2><p>NTCD session policy: idle timeout, warning banner, blocked keys, restricted apps and clipboard.</p></div>' +
+                '<button type="button" class="nt-vault-btn nt-vault-close" data-nt-policy-close title="Close" aria-label="Close session policy">×</button></header>' +
+                '<div class="nt-policy-layout"><aside class="nt-policy-list" data-nt-policy-list></aside><section class="nt-policy-editor" id="ntSessionPolicyForm" role="tabpanel" aria-labelledby="ntPolicyTab-global" data-nt-policy-form></section></div>';
             document.body.appendChild(panel);
+            var closeBtn = panel.querySelector('[data-nt-policy-close]');
+            if (closeBtn) closeBtn.addEventListener('click', function () { hidePanel(false); });
         }
         try { if (typeof window.ntShieldKeyboardEvents === 'function') window.ntShieldKeyboardEvents(panel); } catch (eShield) { }
         return panel;
     }
 
     function showPanel() {
+        try {
+        window.ntPanelIsolation.begin();
         state.open = true;
         // Only one admin panel is visible at a time: the sidebar tabs switch
         // between Session Policy, Live Sessions, Credential Vault and Access Control.
+        window.ntNavigationRevision = (window.ntNavigationRevision || 0) + 1;
         try { if (typeof window.ntHideLiveSessions === 'function') window.ntHideLiveSessions(); } catch (e) { }
         try { if (typeof window.ntAccessHidePanel === 'function') window.ntAccessHidePanel(false); } catch (e) { }
         try { if (typeof window.ntSettingsHidePanel === 'function') window.ntSettingsHidePanel(false); } catch (e) { }
@@ -4882,31 +6657,43 @@
             else { var navLabels = ['LeftMenuMyDevices', 'LeftMenuMyAccount', 'LeftMenuMyEvents', 'LeftMenuMyFiles', 'LeftMenuMyUsers', 'LeftMenuMyServer', 'LeftMenuRecordedEvents']; for (var ni in navLabels) { var ne = document.getElementById(navLabels[ni]); if (ne) { ne.classList.remove('nt-active'); ne.classList.remove('lbbuttonsel'); } } }
         } catch (e) { }
         var panel = ensurePanel();
-        // Start the panel to the right of the navigation rail so it never
-        // covers the menu (the rail width varies between layouts).
+        // Start the panel to the right of the navigation rail on desktop; on
+        // phones and whenever the rail is hidden, use the full viewport.
         var rail = document.getElementById('page_leftbar');
-        var left = 78;
+        var left = window.innerWidth <= 850 ? 0 : 78;
         if (rail) {
             var railRect = rail.getBoundingClientRect();
-            if (railRect && (railRect.width > 40)) { left = Math.round(railRect.right); }
+            var railStyle = window.getComputedStyle ? window.getComputedStyle(rail) : null;
+            var railHidden = !railRect || (railRect.width <= 40) || !!(railStyle && (railStyle.display === 'none' || railStyle.visibility === 'hidden'));
+            if (window.innerWidth <= 850 || railHidden) left = 0;
+            else left = Math.round(railRect.right);
         }
         panel.style.left = left + 'px';
         panel.style.display = 'block';
+        window.ntPanelIsolation.shown(panel);
+        try { if (typeof window.ntSyncActiveNav === 'function') window.ntSyncActiveNav(NAV_ID); } catch (e) { }
         if (!state.selected) state.selected = {};
         requestGlobalPolicy();
         loadPolicyGroups();
         hookServerMessages();
         renderPanel();
+        } catch (error) {
+            try { window.ntPanelIsolation.abort(); } catch (ignored) { }
+            throw error;
+        } finally { try { window.ntPanelIsolation.finish(); } catch (ignored) { } }
     }
 
     function hidePanel() {
         state.open = false;
-        try { if (typeof window.ntClearActiveNav === 'function') { window.ntClearActiveNav(); } else { var dm = document.getElementById('LeftMenuMyDevices'); if (dm) { dm.classList.add('nt-active'); } } } catch (e) { }
         var panel = document.getElementById(PANEL_ID);
+        window.ntPanelIsolation.beforeHide(panel, NAV_ID);
         if (panel) panel.style.display = 'none';
+        window.ntPanelIsolation.hidden();
+        try { if (typeof window.ntClearActiveNav === 'function') { window.ntClearActiveNav(); } else { var dm = document.getElementById('LeftMenuMyDevices'); if (dm) { dm.classList.add('nt-active'); } } } catch (e) { }
         var nav = document.getElementById(NAV_ID);
         if (nav) nav.classList.remove('is-active');
     }
+    window.ntPanelIsolation.register(PANEL_ID, function () { hidePanel(false); }, function () { state.open = false; });
 
     // Close the policy panel whenever the user navigates anywhere else. The
     // wide sidebar and the icon rail both end up calling window.go(), so wrap
@@ -4917,7 +6704,7 @@
         var origGo = window.go;
         window.go = function (panel, event) {
             try { hidePanel(); } catch (e) { }
-            return origGo.apply(this, arguments);
+            try { return origGo.apply(this, arguments); } finally { try { window.ntPanelIsolation.nativeNavigationComplete(); } catch (ignored) { } }
         };
     }
 
@@ -4943,11 +6730,11 @@
             if (!reference || !reference.parentNode) return;
             nav = document.createElement('a');
             nav.id = NAV_ID;
-            nav.className = 'nav-link text-center text-white';
+            nav.className = 'nav-link text-center text-white nt-has-nav-text';
             nav.href = '#';
             nav.title = 'Session Policy';
             nav.setAttribute('aria-label', 'Session Policy');
-            nav.innerHTML = '<i class="fa-solid fa-user-shield me-2"></i>';
+            nav.innerHTML = '<i class="fa-solid fa-user-shield me-2"></i><span class="nt-nav-text">Session Policy</span>';
             reference.parentNode.insertBefore(nav, reference.nextSibling);
         }
         if (nav.getAttribute('data-nt-policy-nav') !== '1') {
@@ -4965,7 +6752,8 @@
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installNav);
     else installNav();
-    window.setInterval(installNav, 1500);
+    if (typeof window.ntScheduleUi === 'function') window.ntScheduleUi(installNav, 1500);
+    else window.setInterval(function () { if (document.hidden) return; installNav(); }, 1500);
     // Cross-panel control (each panel hides the other when opened).
     window.ntShowSessionPolicy = showPanel;
     window.ntHideSessionPolicy = hidePanel;
@@ -5070,7 +6858,7 @@
 
     function rowsHtml() {
         if (!state.sessions.length) {
-            return '<div class="nt-live-empty"><div class="nt-live-empty-icon">&#128065;</div>' +
+            return '<div class="nt-live-empty">' +
                 '<strong>No active sessions</strong><p>When a user connects to a device, it will appear here in real time.</p></div>';
         }
         var now = state.serverTime || Date.now();
@@ -5179,7 +6967,8 @@
             panel.style.display = 'none';
             panel.innerHTML = '<header class="nt-live-head"><div><span class="nt-live-eyebrow">REAL-TIME AUDIT</span><h2>Live Sessions</h2>' +
                 '<p>' + (canDisconnect() ? 'Monitor and control active connections.' : 'Monitor active connections (read-only).') + ' Watching is silent &mdash; the user is not notified.</p></div>' +
-                '<div class="nt-live-count-wrap"><span class="nt-live-count-label">Active</span><span class="nt-live-count" data-nt-live-count>0</span></div></header>' +
+                '<div class="nt-live-head-actions"><button type="button" class="nt-vault-btn nt-vault-close" data-nt-live-close title="Close" aria-label="Close live sessions">×</button>' +
+                '<div class="nt-live-count-wrap"><span class="nt-live-count-label">Active</span><span class="nt-live-count" data-nt-live-count>0</span></div></div></header>' +
                 '<div class="nt-live-body" data-nt-live-body></div>' +
                 '<section class="nt-live-history" aria-label="Live session access history">' +
                     '<div class="nt-live-history-head"><div><span class="nt-live-history-eyebrow">AUDIT HISTORY</span><h3>Live Session Access History</h3>' +
@@ -5191,15 +6980,20 @@
             document.body.appendChild(panel);
             var refresh = panel.querySelector('.nt-live-refresh');
             if (refresh) refresh.addEventListener('click', requestSessions);
+            var closeLive = panel.querySelector('[data-nt-live-close]');
+            if (closeLive) closeLive.addEventListener('click', function () { hidePanel(false); });
         }
         try { if (typeof window.ntShieldKeyboardEvents === 'function') window.ntShieldKeyboardEvents(panel); } catch (eShield) { }
         return panel;
     }
 
     function showPanel() {
+        try {
+        window.ntPanelIsolation.begin();
         state.open = true;
         // Only one admin panel is visible at a time: the sidebar tabs switch
         // between Session Policy, Live Sessions, Credential Vault and Access Control.
+        window.ntNavigationRevision = (window.ntNavigationRevision || 0) + 1;
         try { if (typeof window.ntHideSessionPolicy === 'function') window.ntHideSessionPolicy(); } catch (e) { }
         try { if (typeof window.ntAccessHidePanel === 'function') window.ntAccessHidePanel(false); } catch (e) { }
         try { if (typeof window.ntSettingsHidePanel === 'function') window.ntSettingsHidePanel(false); } catch (e) { }
@@ -5216,27 +7010,42 @@
         } catch (e) { }
         var panel = ensurePanel();
         var rail = document.getElementById('page_leftbar');
-        var left = 78;
-        if (rail) { var r = rail.getBoundingClientRect(); if (r && r.width > 40) left = Math.round(r.right); }
+        var left = window.innerWidth <= 850 ? 0 : 78;
+        if (rail) {
+            var r = rail.getBoundingClientRect();
+            var railStyle = window.getComputedStyle ? window.getComputedStyle(rail) : null;
+            var railHidden = !r || (r.width <= 40) || !!(railStyle && (railStyle.display === 'none' || railStyle.visibility === 'hidden'));
+            if (window.innerWidth <= 850 || railHidden) left = 0;
+            else left = Math.round(r.right);
+        }
         panel.style.left = left + 'px';
         panel.style.display = 'block';
+        window.ntPanelIsolation.shown(panel);
+        try { if (typeof window.ntSyncActiveNav === 'function') window.ntSyncActiveNav(NAV_ID); } catch (e) { }
         var nav = document.getElementById(NAV_ID);
         if (nav) nav.classList.add('is-active');
         hookServerMessages();
         requestSessions();
         renderPanel();
-        if (state.ticker == null) state.ticker = setInterval(tickDuration, 1000);
-        if (state.poll == null) state.poll = setInterval(requestSessions, REFRESH_MS);
+        if (state.ticker == null) state.ticker = setInterval(function () { if (document.hidden) return; tickDuration(); }, 1000);
+        if (state.poll == null) state.poll = setInterval(function () { if (document.hidden) return; requestSessions(); }, REFRESH_MS);
+        } catch (error) {
+            try { window.ntPanelIsolation.abort(); } catch (ignored) { }
+            throw error;
+        } finally { try { window.ntPanelIsolation.finish(); } catch (ignored) { } }
     }
 
     function hidePanel() {
         state.open = false;
         var panel = document.getElementById(PANEL_ID);
+        window.ntPanelIsolation.beforeHide(panel, NAV_ID);
         if (panel) panel.style.display = 'none';
+        window.ntPanelIsolation.hidden();
         var nav = document.getElementById(NAV_ID);
         if (nav) nav.classList.remove('is-active');
         if (typeof window.ntClearActiveNav === 'function') { try { window.ntClearActiveNav(); } catch (e) { } }
     }
+    window.ntPanelIsolation.register(PANEL_ID, function () { hidePanel(false); }, function () { state.open = false; });
 
     function hookGo() {
         if ((window.__ntLiveGoHooked === true) || (typeof window.go !== 'function')) return;
@@ -5244,7 +7053,7 @@
         var origGo = window.go;
         window.go = function (panel, event) {
             try { hidePanel(); } catch (e) { }
-            return origGo.apply(this, arguments);
+            try { return origGo.apply(this, arguments); } finally { try { window.ntPanelIsolation.nativeNavigationComplete(); } catch (ignored) { } }
         };
     }
 
@@ -5259,11 +7068,11 @@
             if (!reference || !reference.parentNode) return;
             nav = document.createElement('a');
             nav.id = NAV_ID;
-            nav.className = 'nav-link text-center text-white';
+            nav.className = 'nav-link text-center text-white nt-has-nav-text';
             nav.href = '#';
             nav.title = 'Live Sessions';
             nav.setAttribute('aria-label', 'Live Sessions');
-            nav.innerHTML = '<i class="fa-solid fa-tower-broadcast me-2"></i>';
+            nav.innerHTML = '<i class="fa-solid fa-tower-broadcast me-2"></i><span class="nt-nav-text">Live Sessions</span>';
             reference.parentNode.insertBefore(nav, reference.nextSibling);
         }
         if (nav.getAttribute('data-nt-live-nav') !== '1') {
@@ -5280,7 +7089,8 @@
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installNav);
     else installNav();
-    window.setInterval(installNav, 1500);
+    if (typeof window.ntScheduleUi === 'function') window.ntScheduleUi(installNav, 1500);
+    else window.setInterval(function () { if (document.hidden) return; installNav(); }, 1500);
     // Cross-panel control (each panel hides the other when opened).
     window.ntShowLiveSessions = showPanel;
     window.ntHideLiveSessions = hidePanel;
@@ -5335,7 +7145,10 @@
     function openDialog() {
         var target = window.currentUser;
         if (!target || (typeof window.setModalContent !== 'function') || (typeof window.showModal !== 'function') || !window.ntAccessGroups) return;
+        var pending = window.ntSharedModalSnapshot();
+        if (pending.owner || !window.ntSharedModalCurrent(pending)) return;
         window.ntAccessGroups.fetchGroups(function (groups) {
+            if (!window.ntSharedModalCurrent(pending) || !window.currentUser || window.currentUser._id !== target._id) return;
             var selected = groups.filter(function (g) { return (g.users || []).indexOf(target._id) >= 0; }).map(function (g) { return g.id; });
             var html = '<p class="nt-ssh-intro">Choose the access groups for <b>' + escapeHtml(target.name || target._id) + '</b>. Membership grants access to the devices assigned to those groups and web applications shared with them.</p>';
             if (groups.length === 0) {
@@ -5356,47 +7169,34 @@
             });
             html += '</div>';
             window.setModalContent('xxAddAgent', 'Access Groups', html);
+            var owner;
             window.showModal('xxAddAgentModal', 'idx_dlgOkButton', function () {
                 var chosen = [];
                 Array.prototype.forEach.call(document.querySelectorAll('.nt-user-group-check:checked'), function (cb) { chosen.push(cb.value); });
                 window.ntAccessGroups.saveUserGroups(target, groups, chosen, function (result) {
+                    if (!window.ntSharedModalCurrent(owner)) return;
                     if (!result.ok) { window.alert('Some access group changes failed: ' + (result.errors || []).join(', ')); }
-                    window.setTimeout(function () {
-                        try { if (typeof window.gotoUser === 'function') window.gotoUser(encodeURIComponent(target._id), true); } catch (e) { }
-                    }, 350);
+                    var modal = document.getElementById('xxAddAgentModal');
+                    function afterHidden(event) {
+                        if (event.target !== modal) return;
+                        modal.removeEventListener('hidden.bs.modal', afterHidden);
+                        var closed = window.ntSharedModalSnapshot();
+                        window.setTimeout(function () {
+                            if (closed.owner || !window.ntSharedModalCurrent(closed) || !window.currentUser || window.currentUser._id !== target._id) return;
+                            try { if (typeof window.gotoUser === 'function') window.gotoUser(encodeURIComponent(target._id), true); } catch (e) { }
+                        }, 0);
+                    }
+                    modal.addEventListener('hidden.bs.modal', afterHidden);
+                    owner.owner.hide();
                 });
+                return false;
             });
-        });
-    }
-
-    function trimNativeUserPermissions() {
-        var host = document.getElementById('p30html2');
-        if (!host) return;
-        Array.prototype.forEach.call(host.querySelectorAll('button'), function (btn) {
-            var t = (btn.textContent || '').trim().toLowerCase();
-            if ((t.indexOf('add device group') === 0) || (t.indexOf('add device') === 0) || (t.indexOf('add user group') === 0)) btn.style.display = 'none';
-        });
-        Array.prototype.forEach.call(host.children, function (child) {
-            if ((child.tagName || '').toUpperCase() !== 'TABLE') return;
-            var th = child.querySelector('th');
-            var label = th ? (th.textContent || '') : '';
-            if (/common device groups|common devices/i.test(label)) child.style.display = 'none';
+            owner = window.ntSharedModalSnapshot();
         });
     }
 
     function install() {
         if (!window.ntAccessGroups || !window.ntAccessGroups.isFullAdmin()) return;
-        if (typeof window.drawUserPermissions === 'function' && !window.drawUserPermissions.__ntAccessTrimmed) {
-            var original = window.drawUserPermissions;
-            var wrapped = function () {
-                var result = original.apply(this, arguments);
-                try { trimNativeUserPermissions(); } catch (e) { }
-                return result;
-            };
-            wrapped.__ntAccessTrimmed = true;
-            window.drawUserPermissions = wrapped;
-            trimNativeUserPermissions();
-        }
         var title = document.getElementById('p30title');
         if (!title) return;
         var legacy = document.getElementById('ntAddUserDevices');
@@ -5413,19 +7213,16 @@
         title.appendChild(btn);
     }
 
-    window.setInterval(install, 1000);
+    if (typeof window.ntScheduleUi === 'function') window.ntScheduleUi(install, 1000);
+    else window.setInterval(function () { if (document.hidden) return; install(); }, 1000);
 }());
 
 /* ============================================================
-   Device page (admin only): trim the native tab strip to
-   General + Events, remove user management from General, and add
-   the "Assign Groups" action next to the device title. Regular
-   users only see their devices on the dashboard.
+   Device page: add the admin "Assign Groups" action while leaving
+   native device tabs and permissions under MeshCentral's control.
    ============================================================ */
 (function () {
     'use strict';
-
-    var HIDDEN_TABS = ['MainDevDesktop', 'MainDevTerminal', 'MainDevFiles', 'MainDevInfo', 'MainDevApps', 'MainDevAmt', 'MainDevConsole', 'MainDevPlugins'];
 
     function isFullAdmin() {
         var u = window.userinfo;
@@ -5463,18 +7260,6 @@
             }
             return;
         }
-        HIDDEN_TABS.forEach(function (id) {
-            var el = document.getElementById(id);
-            if (el && (el.style.display !== 'none')) el.style.display = 'none';
-        });
-        // "Add User" / "Add User Group" on the General tab: unused in this console.
-        var users = document.getElementById('p10html4');
-        if (users) {
-            Array.prototype.forEach.call(users.querySelectorAll('button, a'), function (el) {
-                var t = (el.textContent || '').trim().toLowerCase();
-                if (t.indexOf('add user') === 0) el.style.display = 'none';
-            });
-        }
         var title = document.getElementById('p10title');
         if (title && !document.getElementById('ntAssignDeviceGroupsButton')) {
             var btn = document.createElement('button');
@@ -5492,7 +7277,8 @@
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install);
     else install();
-    window.setInterval(install, 800);
+    if (typeof window.ntScheduleUi === 'function') window.ntScheduleUi(install, 800);
+    else window.setInterval(function () { if (document.hidden) return; install(); }, 800);
 }());
 
 /* ============================================================
@@ -5609,9 +7395,12 @@
             '<span><b>' + apps + '</b> web app' + (apps === 1 ? '' : 's') + '</span>';
     }
 
-    function openGroupManager(errorMessage) {
+    function openGroupManager(errorMessage, transitionOwner) {
         if (!isFullAdmin() || (typeof window.setModalContent !== 'function') || (typeof window.showModal !== 'function')) return;
+        var pending = transitionOwner || window.ntSharedModalSnapshot();
+        if ((!transitionOwner && pending.owner) || !window.ntSharedModalCurrent(pending)) return;
         fetchGroups(function (groups, status) {
+            if (!window.ntSharedModalCurrent(pending)) return;
             var html = '<p class="nt-ssh-intro">Access Groups bundle devices and web applications. Accounts can belong to more than one group; a device or web application can be shared with multiple groups.</p>';
             if (errorMessage) html += '<div class="nt-access-error">' + escapeHtml(errorMessage) + '</div>';
             if ((status && (status < 200 || status >= 300)) || status === 0) html += '<div class="nt-access-error">Unable to load access groups from the server.</div>';
@@ -5636,6 +7425,7 @@
             }
             window.setModalContent('xxAddAgent', 'Access Groups', html);
             window.showModal('xxAddAgentModal', 'idx_dlgOkButton', null);
+            var owner = window.ntSharedModalSnapshot();
 
             var createBtn = document.getElementById('ntCreateGroupBtn');
             var nameEl = document.getElementById('ntNewGroupName');
@@ -5649,7 +7439,7 @@
                     createBtn.disabled = true;
                     if (statusEl) statusEl.textContent = 'Creating...';
                     request({ action: 'createusergroup', name: name, desc: desc }, function (msg) {
-                        if (msg.result === 'ok') { openGroupManager(); }
+                        if (msg.result === 'ok') { if (window.ntSharedModalCurrent(owner)) openGroupManager(null, owner); }
                         else { createBtn.disabled = false; if (statusEl) statusEl.textContent = 'Create failed: ' + (msg.result || 'unknown error'); }
                     });
                 });
@@ -5664,8 +7454,8 @@
                     request({ action: 'deleteusergroup', ugrpid: gid }, function (msg) {
                         if (msg.result === 'ok') {
                             ((targetGroup && targetGroup.users) || []).forEach(function (uid) { stopUserSessions(uid); });
-                            pruneGroups(function () { openGroupManager(); });
-                        } else { openGroupManager('Delete failed: ' + (msg.result || 'unknown error')); }
+                            pruneGroups(function () { if (window.ntSharedModalCurrent(owner)) openGroupManager(null, owner); });
+                        } else if (window.ntSharedModalCurrent(owner)) { openGroupManager('Delete failed: ' + (msg.result || 'unknown error'), owner); }
                     });
                 });
             });
@@ -5723,9 +7513,12 @@
         });
     }
 
-    function openDeviceGroupsDialog(node, errorMessage) {
+    function openDeviceGroupsDialog(node, errorMessage, transitionOwner) {
         if (!isFullAdmin() || !node || (typeof window.setModalContent !== 'function') || (typeof window.showModal !== 'function')) return;
+        var pending = transitionOwner || window.ntSharedModalSnapshot();
+        if ((!transitionOwner && pending.owner) || !window.ntSharedModalCurrent(pending)) return;
         fetchGroups(function (groups, status) {
+            if (!window.ntSharedModalCurrent(pending)) return;
             var label = node.name || node.rname || node._id;
             var html = '<p class="nt-ssh-intro">Choose the access groups that can see and connect to <b>' + escapeHtml(label) + '</b>. Members of each selected group gain access; a device can belong to multiple groups.</p>';
             if (errorMessage) html += '<div class="nt-access-error">' + escapeHtml(errorMessage) + '</div>';
@@ -5746,15 +7539,19 @@
             });
             html += '</div>';
             window.setModalContent('xxAddAgent', 'Assign Groups', html);
+            var owner;
             window.showModal('xxAddAgentModal', 'idx_dlgOkButton', function () {
                 var selected = [];
                 Array.prototype.forEach.call(document.querySelectorAll('input[name="ntDeviceGroup"]:checked'), function (cb) { selected.push(cb.value); });
                 saveDeviceGroups(node, groups, selected, function (result) {
+                    if (!window.ntSharedModalCurrent(owner)) return;
                     if (!result.ok) {
-                        window.setTimeout(function () { openDeviceGroupsDialog(node, 'Some assignments failed: ' + result.errors.join(', ')); }, 80);
-                    }
+                        openDeviceGroupsDialog(node, 'Some assignments failed: ' + result.errors.join(', '), owner);
+                    } else owner.owner.hide();
                 });
+                return false;
             });
+            owner = window.ntSharedModalSnapshot();
         });
     }
 
@@ -5995,17 +7792,8 @@
         generateCreateAccountMfa();
     }
 
-    function closeCreateAccountDialog() {
-        try {
-            if (window.xxModal && typeof window.xxModal.hide === 'function') { window.xxModal.hide(); return; }
-        } catch (e) { }
-        try {
-            var modalEl = document.getElementById('xxAddAgentModal');
-            if (window.bootstrap && window.bootstrap.Modal && modalEl) {
-                var inst = window.bootstrap.Modal.getInstance(modalEl);
-                if (inst) inst.hide();
-            }
-        } catch (e2) { }
+    function closeCreateAccountDialog(owner) {
+        if (owner && owner.owner && window.ntSharedModalCurrent(owner)) owner.owner.hide();
     }
 
     function injectCreateAccountGroups(groups) {
@@ -6138,8 +7926,10 @@
             }
             var okBtn = document.getElementById('idx_dlgOkButton');
             if (okBtn) okBtn.disabled = true;
+            var owner = window.ntSharedModalSnapshot();
             request(cmd, function (msg) {
                 if (!msg || msg.result !== 'ok') {
+                    if (!window.ntSharedModalCurrent(owner)) return;
                     var reason = (msg && msg.result) || 'unknown error';
                     var text = 'Account creation failed: ' + reason;
                     if (reason === 'InvalidMfaCode') text = 'Invalid MFA code. Account was not created. Enter the current 6-digit code from the authenticator app and try again.';
@@ -6151,7 +7941,7 @@
                     if (typeof window.showCreateNewAccountDialogValidate === 'function') window.showCreateNewAccountDialogValidate();
                     return;
                 }
-                closeCreateAccountDialog();
+                closeCreateAccountDialog(owner);
                 if (selectedGroups.length === 0) return;
                 var remaining = selectedGroups.length, errors = [];
                 selectedGroups.forEach(function (gid) {
@@ -6174,7 +7964,8 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installAccessGroupsUi);
     else installAccessGroupsUi();
     window.setTimeout(installAccessGroupsUi, 500);
-    window.setInterval(installAccessGroupsUi, 1000);
+    if (typeof window.ntScheduleUi === 'function') window.ntScheduleUi(installAccessGroupsUi, 1000);
+    else window.setInterval(function () { if (document.hidden) return; installAccessGroupsUi(); }, 1000);
 }());
 
 /* ============================================================
@@ -6205,6 +7996,14 @@
     }
 
     function ensureEventsSubMenu() {
+        var subSpan = document.getElementById('EventsSubMenuSpan');
+        if (subSpan) {
+            if (subSpan.classList) {
+                if (!subSpan.classList.contains('nt-summary-subtabs')) subSpan.classList.add('nt-summary-subtabs');
+            } else if (String(subSpan.className || '').indexOf('nt-summary-subtabs') < 0) subSpan.className = (subSpan.className ? subSpan.className + ' ' : '') + 'nt-summary-subtabs';
+            var column = document.getElementById('column_l');
+            if (column && subSpan.parentNode !== column) column.insertBefore(subSpan, column.firstChild);
+        }
         var sub = document.getElementById('EventsSubMenu');
         if (!sub) return;
         var row = sub.querySelector('tr') || sub;
@@ -6215,26 +8014,44 @@
             summaryTab.className = 'topbar_td style3x';
             summaryTab.tabIndex = 0;
             summaryTab.textContent = 'Summary';
-            summaryTab.addEventListener('mouseup', function (event) { if (typeof window.go === 'function') window.go(SUMMARY_VIEW, event); });
             summaryTab.addEventListener('click', function (event) { if (typeof window.go === 'function') window.go(SUMMARY_VIEW, event); });
-            summaryTab.addEventListener('keypress', function (event) { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); if (typeof window.go === 'function') window.go(SUMMARY_VIEW); } });
+            summaryTab.addEventListener('keydown', function (event) {
+                if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    if (event.key === 'Enter' && !event.repeat) summaryTab.click();
+                }
+            });
+            summaryTab.addEventListener('keyup', function (event) {
+                if (event.key === ' ') { event.preventDefault(); summaryTab.click(); }
+            });
             row.insertBefore(summaryTab, row.firstChild);
         }
+        if (summaryTab.getAttribute('role') !== 'tab') summaryTab.setAttribute('role', 'tab');
+        if (!summaryTab.getAttribute('aria-selected')) summaryTab.setAttribute('aria-selected', 'false');
         var live = document.getElementById('EventsLive');
-        if (live) live.textContent = 'Events';
+        if (live) {
+            if (live.textContent !== 'Events') live.textContent = 'Events';
+            if (live.getAttribute('role') !== 'tab') live.setAttribute('role', 'tab');
+            if (!live.getAttribute('aria-selected')) live.setAttribute('aria-selected', 'false');
+        }
         var report = document.getElementById('EventsReport');
-        if (report) report.textContent = 'Report';
+        if (report) {
+            if (report.textContent !== 'Report') report.textContent = 'Report';
+            if (report.getAttribute('role') !== 'tab') report.setAttribute('role', 'tab');
+            if (!report.getAttribute('aria-selected')) report.setAttribute('aria-selected', 'false');
+        }
     }
 
     function ensureNavLabels() {
         var left = document.getElementById(NAV_ID);
         if (left) {
-            left.title = 'Summary';
-            left.setAttribute('aria-label', 'Summary');
-            left.setAttribute('data-target', 'summary');
+            if (left.title !== 'Summary') left.title = 'Summary';
+            if (left.getAttribute('aria-label') !== 'Summary') left.setAttribute('aria-label', 'Summary');
+            if (left.getAttribute('data-target') !== 'summary') left.setAttribute('data-target', 'summary');
             if (!left.querySelector('.fa-chart-pie')) {
-                left.innerHTML = '<i class="fa-solid fa-chart-pie me-2"></i>';
+                left.innerHTML = '<i class="fa-solid fa-chart-pie me-2"></i><span class="nt-nav-text">Summary</span>';
             }
+            if (left.classList && !left.classList.contains('nt-has-nav-text')) left.classList.add('nt-has-nav-text');
             if (left.getAttribute('data-nt-summary-nav') !== '1') {
                 left.setAttribute('data-nt-summary-nav', '1');
                 left.onclick = function (event) { if (event) event.preventDefault(); if (typeof window.go === 'function') window.go(SUMMARY_VIEW, event); return false; };
@@ -6243,9 +8060,9 @@
         }
         var top = document.getElementById(MAIN_NAV_ID);
         if (top) {
-            top.textContent = 'Summary';
-            top.title = 'Summary';
-            top.setAttribute('aria-label', 'Summary');
+            if (top.textContent !== 'Summary') top.textContent = 'Summary';
+            if (top.title !== 'Summary') top.title = 'Summary';
+            if (top.getAttribute('aria-label') !== 'Summary') top.setAttribute('aria-label', 'Summary');
             if (top.getAttribute('data-nt-summary-nav') !== '1') {
                 top.setAttribute('data-nt-summary-nav', '1');
                 top.onmouseup = function (event) { if (typeof window.go === 'function') window.go(SUMMARY_VIEW, event); return false; };
@@ -6253,41 +8070,88 @@
             }
         }
         var t3 = document.querySelector('#p3title .fs-4');
-        if (t3) t3.textContent = 'Events';
+        if (t3 && t3.textContent !== 'Events') t3.textContent = 'Events';
         var t60 = document.querySelector('#p60title .fs-4');
-        if (t60) t60.textContent = 'Report';
+        if (t60 && t60.textContent !== 'Report') t60.textContent = 'Report';
     }
 
-    function syncSummaryView(forcedView) {
-        ensureSummaryPanel();
+    function currentSummaryView(forcedView) {
+        return (typeof forcedView === 'number') ? forcedView : (typeof window.xxcurrentView === 'number' ? window.xxcurrentView : 0);
+    }
+
+    function syncSummaryTabs(view) {
         ensureEventsSubMenu();
-        ensureNavLabels();
-        var view = (typeof forcedView === 'number') ? forcedView : (typeof window.xxcurrentView === 'number' ? window.xxcurrentView : 0);
         var inSummary = (view === SUMMARY_VIEW) || (view === 3) || (view === 60);
         var subSpan = document.getElementById('EventsSubMenuSpan');
-        if (subSpan) subSpan.style.display = inSummary ? '' : 'none';
+        if (subSpan) {
+            var nextDisplay = inSummary ? '' : 'none';
+            if (subSpan.style.display !== nextDisplay) subSpan.style.display = nextDisplay;
+        }
         var summaryTab = document.getElementById('EventsSummary');
         var eventsTab = document.getElementById('EventsLive');
         var reportTab = document.getElementById('EventsReport');
         function setTabState(el, active) {
             if (!el) return;
-            el.classList.toggle('style3sel', !!active);
-            el.classList.toggle('style3x', !active);
+            var selected = !!active;
+            if (el.classList.contains('style3sel') !== selected) el.classList.toggle('style3sel', selected);
+            if (el.classList.contains('style3x') !== !selected) el.classList.toggle('style3x', !selected);
+            if (el.getAttribute('aria-selected') !== (selected ? 'true' : 'false')) el.setAttribute('aria-selected', selected ? 'true' : 'false');
         }
         if (view === SUMMARY_VIEW) {
             setTabState(summaryTab, true);
             setTabState(eventsTab, false);
             setTabState(reportTab, false);
-            var mainNav = document.getElementById(MAIN_NAV_ID);
-            if (mainNav) { mainNav.classList.remove('semiselect'); mainNav.classList.add('fullselect'); }
-            var leftNav = document.getElementById(NAV_ID);
-            if (leftNav) { leftNav.classList.add('lbbuttonsel'); leftNav.classList.add('lbbuttonsel2'); leftNav.classList.add('nt-active'); }
-        } else if ((view === 3) || (view === 60)) {
+        } else if (view === 3) {
             setTabState(summaryTab, false);
+            setTabState(eventsTab, true);
+            setTabState(reportTab, false);
+        } else if (view === 60) {
+            setTabState(summaryTab, false);
+            setTabState(eventsTab, false);
+            setTabState(reportTab, true);
+        } else {
+            setTabState(summaryTab, false);
+            setTabState(eventsTab, false);
+            setTabState(reportTab, false);
         }
-        if (view !== SUMMARY_VIEW) return;
+        var summaryPanel = document.getElementById(PANEL_ID);
+        if (view !== SUMMARY_VIEW && summaryPanel && summaryPanel.style.display !== 'none') summaryPanel.style.display = 'none';
+    }
+
+    window.ntSyncSummaryTabs = function (forcedView) {
+        try { syncSummaryTabs(currentSummaryView(forcedView)); } catch (e) { }
+    };
+
+    function syncSummaryView(forcedView) {
+        ensureSummaryPanel();
+        ensureEventsSubMenu();
+        ensureNavLabels();
+        var view = currentSummaryView(forcedView);
+        syncSummaryTabs(view);
         var panel = document.getElementById(PANEL_ID);
-        if (panel) panel.style.display = 'block';
+        if (view !== SUMMARY_VIEW) {
+            if (panel && panel.style.display !== 'none') panel.style.display = 'none';
+            if (typeof window.ntSyncTopbarVisibility === 'function') { try { window.ntSyncTopbarVisibility(); } catch (e) { } }
+            return;
+        }
+        var mainNav = document.getElementById(MAIN_NAV_ID);
+        if (mainNav && !mainNav.classList.contains('fullselect')) { mainNav.classList.remove('semiselect'); mainNav.classList.add('fullselect'); }
+        var overlayOpen = ['ntSessionPolicyPanel', 'ntLiveSessionsPanel', 'ntVaultPanel', 'ntAccessPanel', 'ntSettingsPanel'].some(function (id) {
+            var overlay = document.getElementById(id);
+            return typeof window.ntNavPanelVisible === 'function' && window.ntNavPanelVisible(overlay);
+        });
+        var leftNav = document.getElementById(NAV_ID);
+        if (leftNav && !overlayOpen) {
+            // The custom Summary entry owns its active state through nt-active;
+            // do not stamp native lbbuttonsel* classes onto it, or later native
+            // view changes will treat the stale Summary entry as selected.
+            ['lbbuttonsel', 'lbbuttonsel2'].forEach(function (cls) {
+                if (leftNav.classList.contains(cls)) leftNav.classList.remove(cls);
+            });
+            if (!leftNav.classList.contains('nt-active')) leftNav.classList.add('nt-active');
+        }
+        if (typeof window.ntSyncTopbarVisibility === 'function') { try { window.ntSyncTopbarVisibility(); } catch (e) { } }
+        if (panel && panel.style.display !== 'block') panel.style.display = 'block';
         var root = document.getElementById('ntSummaryViewRoot');
         var api = window.ntSummaryStandalone;
         if (!root || !api) return;
@@ -6298,7 +8162,13 @@
             root.textContent = '';
             api.renderInto(root);
         }
+        if (typeof window.ntSyncTopbarVisibility === 'function') { try { window.ntSyncTopbarVisibility(); } catch (e) { } }
     }
+
+    window.ntSyncSummaryView = function (forcedView) {
+        if (document.hidden) return;
+        try { syncSummaryView(forcedView); } catch (e) { }
+    };
 
     function installSummaryGoHook() {
         if (typeof window.go !== 'function' || window.__ntSummaryGoHooked === true) return;
@@ -6306,7 +8176,8 @@
         var originalGo = window.go;
         window.go = function (x, event) {
             var result = originalGo.apply(this, arguments);
-            try { syncSummaryView(x); } catch (e) { }
+            var actualView = (typeof window.xxcurrentView === 'number') ? window.xxcurrentView : x;
+            try { syncSummaryView(actualView); } catch (e) { }
             return result;
         };
     }
@@ -6318,13 +8189,18 @@
         ensureNavLabels();
         installSummaryGoHook();
         var view = (typeof window.xxcurrentView === 'number') ? window.xxcurrentView : 0;
-        if (view === SUMMARY_VIEW || view === 3 || view === 60) syncSummaryView(view);
+        syncSummaryView(view);
     }
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installSummaryView);
     else installSummaryView();
     window.setTimeout(installSummaryView, 500);
-    window.setInterval(installSummaryView, 500);
+    if (typeof window.ntScheduleUi === 'function') {
+        window.ntScheduleUi(installSummaryGoHook, 500);
+        document.addEventListener('visibilitychange', function () { if (!document.hidden) { try { installSummaryView(); } catch (ignore) { } } });
+    } else {
+        window.setInterval(function () { if (document.hidden) return; installSummaryView(); }, 500);
+    }
 }());
 
 /* Hide top navigation tabs/sub-tabs on focus views so Session Audit,
@@ -6342,16 +8218,95 @@
         return !!(el && (el.style.display === 'block' || el.style.display === 'flex'));
     }
 
+    var autoHiddenTopbar = false;
+
+    function topbarElementVisible(el, topbar) {
+        if (!el) return false;
+        for (var node = el; node && node !== topbar; node = node.parentElement) {
+            if (node.hidden) return false;
+            var style = (typeof window.getComputedStyle === 'function') ? window.getComputedStyle(node) : (node.style || null);
+            if (style && (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse')) return false;
+            if (node.style && (node.style.display === 'none' || node.style.visibility === 'hidden')) return false;
+        }
+        return true;
+    }
+
+    function topbarHasVisibleContent(topbar) {
+        var cells = topbar.querySelectorAll ? topbar.querySelectorAll('.topbar_td') : [];
+        for (var i = 0; i < cells.length; i++) {
+            if (topbarElementVisible(cells[i], topbar)) return true;
+        }
+        var controls = topbar.querySelectorAll ? topbar.querySelectorAll('a, button, input, select, textarea, [role="tab"], [role="button"]') : [];
+        for (var j = 0; j < controls.length; j++) {
+            if (topbarElementVisible(controls[j], topbar)) return true;
+        }
+        var logout = document.getElementById('logoutControlSpan2');
+        if (logout && topbar.contains(logout) && String(logout.textContent || '').trim() && topbarElementVisible(logout, topbar)) return true;
+        return false;
+    }
+
+    function ensureTopbarEmptyStyle() {
+        if (document.getElementById('ntTopbarEmptyStyle')) return;
+        var style = document.createElement('style');
+        style.id = 'ntTopbarEmptyStyle';
+        style.textContent =
+            'body.nt-topbar-empty.nt-full-admin.fullscreen:not(.login):has(#page_leftbar nav) #container{grid-template-rows:65px 0px auto 32px !important}' +
+            'body.nt-topbar-empty.nt-full-admin.fullscreen.nofooter:not(.login):has(#page_leftbar nav) #container{grid-template-rows:65px 0px auto 0 !important}' +
+            '@media (max-width:850px){' +
+            'body.nt-topbar-empty.nt-full-admin.fullscreen.nt-admin-drawer-ready:not(.login):has(#page_leftbar nav) #container{grid-template-rows:56px 0px auto minmax(44px,auto) !important}' +
+            'body.nt-topbar-empty.nt-full-admin.fullscreen.nofooter.nt-admin-drawer-ready:not(.login):has(#page_leftbar nav) #container{grid-template-rows:56px 0px auto 0 !important}' +
+            '}' +
+            '@media (min-width:851px){body.nt-topbar-empty:not(.login):not(.nt-full-admin).fullscreen #container{grid-template-rows:46px 0px auto 32px !important}}';
+        (document.head || document.documentElement).appendChild(style);
+    }
+
+    /* The Connect shell already has a primary sidebar; hide the extra 38px
+       #topbar band on views with no visible tabs/controls (e.g. All Devices)
+       while Summary/Events/Report keep their tab strip. */
+    function syncTopbarVisibility() {
+        if (!document.body || document.body.classList.contains('login')) return;
+        var topbar = document.getElementById('topbar');
+        if (!topbar) return;
+        var contentVisible = topbarHasVisibleContent(topbar);
+        if (!contentVisible) {
+            autoHiddenTopbar = true;
+            if (topbar.hidden !== true) topbar.hidden = true;
+            if (topbar.style.display !== 'none') topbar.style.display = 'none';
+            if (topbar.getAttribute('data-nt-topbar-empty') !== 'true') topbar.setAttribute('data-nt-topbar-empty', 'true');
+            if (document.body.classList && !document.body.classList.contains('nt-topbar-empty')) document.body.classList.add('nt-topbar-empty');
+            ensureTopbarEmptyStyle();
+            return;
+        }
+        if (!autoHiddenTopbar) return;
+        if (Number(window.xxcurrentView) === 0) {
+            if (topbar.hidden !== false) topbar.hidden = false;
+            if (topbar.style.display !== 'none') topbar.style.display = 'none';
+            return;
+        }
+        autoHiddenTopbar = false;
+        if (topbar.getAttribute('data-nt-topbar-empty') !== null) topbar.removeAttribute('data-nt-topbar-empty');
+        if (document.body.classList && document.body.classList.contains('nt-topbar-empty')) document.body.classList.remove('nt-topbar-empty');
+        if (topbar.hidden !== false) topbar.hidden = false;
+        if (topbar.style.display !== '') topbar.style.display = '';
+    }
+
+    function syncTopNavAll() {
+        installTopNavGoHook();
+        syncTopNavFocus();
+        syncTopbarVisibility();
+    }
+
     function syncTopNavFocus() {
         if (!document.body || document.body.classList.contains('login')) {
-            if (document.body) document.body.classList.remove('nt-topnav-hidden');
+            if (document.body && document.body.classList.contains('nt-topnav-hidden')) document.body.classList.remove('nt-topnav-hidden');
             return;
         }
         var view = Number(window.xxcurrentView || 0);
         var hide = viewHidesTopNav(view) ||
             panelIsOpen('ntSessionPolicyPanel') ||
             panelIsOpen('ntLiveSessionsPanel');
-        document.body.classList.toggle('nt-topnav-hidden', hide);
+        if (document.body.classList.contains('nt-topnav-hidden') !== hide) document.body.classList.toggle('nt-topnav-hidden', hide);
+        try { syncTopbarVisibility(); } catch (e) { }
     }
 
     function installTopNavGoHook() {
@@ -6360,23 +8315,24 @@
         var origGo = window.go;
         window.go = function (x, event) {
             var result = origGo.apply(this, arguments);
-            try { syncTopNavFocus(); } catch (e) { }
+            try { syncTopNavAll(); } catch (e) { }
             return result;
         };
     }
 
     window.ntSyncTopNavFocus = syncTopNavFocus;
+    window.ntSyncTopbarVisibility = syncTopbarVisibility;
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', function () { syncTopNavFocus(); installTopNavGoHook(); });
+        document.addEventListener('DOMContentLoaded', syncTopNavAll);
     } else {
-        syncTopNavFocus();
-        installTopNavGoHook();
+        syncTopNavAll();
     }
     // Native navigation uses inline onclick/onmouseup handlers, so run after
     // them (bubble phase) and hide the old top tabs in the same frame.
-    document.addEventListener('click', function () { try { syncTopNavFocus(); } catch (e) { } }, false);
-    document.addEventListener('mouseup', function () { try { syncTopNavFocus(); } catch (e) { } }, false);
-    window.setInterval(function () { installTopNavGoHook(); syncTopNavFocus(); }, 250);
+    document.addEventListener('click', function () { try { syncTopNavAll(); } catch (e) { } }, false);
+    document.addEventListener('mouseup', function () { try { syncTopNavAll(); } catch (e) { } }, false);
+    if (typeof window.ntScheduleUi === 'function') window.ntScheduleUi(syncTopNavAll, 250);
+    else window.setInterval(function () { if (document.hidden) return; syncTopNavAll(); }, 250);
 }());
 
 /* ============================================================
@@ -6430,18 +8386,22 @@
     function kindLabel(k) { return ({ node_rdp: 'RDP', node_ssh: 'SSH', node_root: 'Root', webapp_basic: 'Web App' })[k] || k || 'Binding'; }
     function triggerLabel(t) { return ({ manual: 'Manual', schedule: 'Schedule', 'post-use': 'After use', cli: 'CLI' })[t] || t || '—'; }
     function statusLabel(s) { return ({ success: 'Success', failed: 'Failed', 'rolled-back': 'Rolled back', 'rollback-failed': 'Rollback failed', skipped: 'Skipped', manual: 'Manual', 'dry-run': 'Dry run', running: 'Running' })[s] || s || '—'; }
+    function principalLabel(value) {
+        var raw = String(value == null ? '' : value);
+        if (raw.indexOf('user/') === 0 || raw.indexOf('ugrp/') === 0) {
+            var parts = raw.split('/').filter(function (part) { return part !== ''; });
+            if (parts.length > 1) return parts[parts.length - 1];
+        }
+        return raw;
+    }
     function principalName(principal, users, groups) {
         var list = (String(principal).indexOf('ugrp') === 0) ? groups : users;
         for (var i = 0; i < (list || []).length; i++) { if (list[i].id === principal) return list[i].name + ((list[i].admin) ? ' (admin)' : ''); }
-        return principal;
+        return principalLabel(principal);
     }
-    function closeAddModal() {
+    function closeAddModal(owner) {
         try {
-            var el = document.getElementById('xxAddAgentModal');
-            if (window.bootstrap && window.bootstrap.Modal && el) {
-                var m = window.bootstrap.Modal.getInstance(el);
-                if (m) m.hide();
-            }
+            if (owner && owner.owner && window.ntSharedModalCurrent(owner)) owner.owner.hide();
         } catch (e) { }
     }
     function api(method, body, cb) {
@@ -6553,14 +8513,15 @@
 
         // ---- tabs ----
         var unv = (disc.summary && disc.summary.unvaulted) || 0;
-        var tabsHtml = '<div class="nt-vault-tabs">' +
+        var tabsHtml = '<div class="nt-vault-tabs" role="tablist" aria-label="Credential Vault sections">' +
             tabBtn('credentials', 'Credentials', (d.secrets || []).length) +
             tabBtn('history', 'Rotation History', runs.length) +
             tabBtn('discovery', 'Account Discovery' + (disc.running ? ' <i class="fa-solid fa-spinner fa-spin"></i>' : ''), unv) +
             (state.notice ? ('<span class="nt-vault-notice ' + esc(state.noticeType) + '">' + esc(state.notice) + '</span>') : '') +
             '</div>';
         function tabBtn(id, label, badge) {
-            return '<button type="button" class="nt-vault-tab' + (state.tab === id ? ' is-active' : '') + '" data-nt-vault="tab" data-tab="' + id + '">' + label +
+            var selected = state.tab === id;
+            return '<button type="button" role="tab" id="ntVaultTab-' + id + '" aria-selected="' + (selected ? 'true' : 'false') + '" aria-controls="ntVaultTabPanel" class="nt-vault-tab' + (selected ? ' is-active' : '') + '" data-nt-vault="tab" data-tab="' + id + '">' + label +
                 (badge ? (' <span class="nt-vault-tab-badge">' + badge + '</span>') : '') + '</button>';
         }
 
@@ -6573,7 +8534,7 @@
         } else {
             mainHtml = renderDiscoveryMain(d, disc);
         }
-        body.innerHTML = healthHtml + tabsHtml + '<div class="nt-vault-grid' + ((state.tab !== 'credentials') ? ' is-wide' : '') + '">' + mainHtml + sideHtml + '</div>';
+        body.innerHTML = healthHtml + tabsHtml + '<div id="ntVaultTabPanel" role="tabpanel" aria-labelledby="ntVaultTab-' + esc(state.tab) + '" class="nt-vault-grid' + ((state.tab !== 'credentials') ? ' is-wide' : '') + '">' + mainHtml + sideHtml + '</div>';
 
         var searchEl = document.getElementById('ntVaultSearch');
         if (searchEl) {
@@ -6607,7 +8568,7 @@
                 if (!binds) binds = '<span class="nt-vault-badge is-unbound">Unbound</span>';
                 var grants = (s.grants || []).map(function (g) { return principalName(g.principal, d.users, d.groups); });
                 var grantText = grants.length ? ('Restricted to: ' + esc(grants.join(', '))) : 'No grants — any operator with device/app access can use it';
-                var usage = s.lastUsedAt ? ('last used ' + ageLabel(s.lastUsedAt) + (s.lastUsedBy ? ' by ' + esc(s.lastUsedBy) : '') + ' · ' + (s.useCount || 0) + ' use' + ((s.useCount || 0) === 1 ? '' : 's')) : 'never used';
+                var usage = s.lastUsedAt ? ('last used ' + ageLabel(s.lastUsedAt) + (s.lastUsedBy ? ' by ' + esc(principalLabel(s.lastUsedBy)) : '') + ' · ' + (s.useCount || 0) + ' use' + ((s.useCount || 0) === 1 ? '' : 's')) : 'never used';
                 var lastRunTxt = '';
                 if (ps && ps.lastRun) {
                     var lr = ps.lastRun;
@@ -6642,7 +8603,7 @@
         }
         return '<div class="nt-vault-main">' +
             '<div class="nt-vault-toolbar">' +
-            '<label class="nt-vault-search"><i class="fa-solid fa-magnifying-glass"></i><input id="ntVaultSearch" type="search" autocomplete="off" placeholder="Search credentials, users, devices..." value="' + esc(state.search) + '"></label>' +
+            '<label class="nt-vault-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input id="ntVaultSearch" type="search" aria-label="Search credentials" autocomplete="off" placeholder="Search credentials, users, devices..." value="' + esc(state.search) + '"></label>' +
             '<span class="nt-vault-count">' + secrets.length + ' of ' + (d.secrets || []).length + ' shown</span>' +
             '</div>' +
             '<div class="nt-vault-list">' + listHtml + '</div>' +
@@ -6666,7 +8627,7 @@
             var cls = 'is-' + String(a.action || '').replace(/[^a-z-]/g, '');
             auditHtml += '<tr><td class="nt-vault-audit-time" title="' + esc(fmtTime(a.ts)) + '">' + esc(fmtShort(a.ts)) + '</td>' +
                 '<td><span class="nt-vault-action ' + cls + '">' + esc(a.action) + '</span></td>' +
-                '<td>' + esc(a.actorName || a.actor || '—') + '</td>' +
+                '<td>' + esc(principalLabel(a.actorName || a.actor) || '—') + '</td>' +
                 '<td>' + esc(a.secretName || a.secretId || '—') + '</td>' +
                 '<td>' + target + '</td>' +
                 '<td class="nt-vault-audit-detail">' + esc(detail) + (a.ip ? ' <span class="nt-vault-audit-ip">' + esc(a.ip) + '</span>' : '') + '</td></tr>';
@@ -6688,7 +8649,7 @@
                 '<td>' + esc(r.secretName || r.secretId) + '</td>' +
                 '<td><span class="nt-vault-badge">' + esc(triggerLabel(r.trigger)) + '</span></td>' +
                 '<td><span class="nt-vault-action is-rot-' + esc(r.status) + '">' + esc(statusLabel(r.status)) + '</span></td>' +
-                '<td>' + esc(r.actorName || r.actor || '—') + '</td>' +
+                '<td>' + esc(principalLabel(r.actorName || r.actor) || '—') + '</td>' +
                 '<td>' + (r.durationMs != null ? esc((Math.round(r.durationMs / 100) / 10) + 's') : '—') + '</td>' +
                 '<td class="nt-vault-audit-detail">' + esc(String(msg).substring(0, 220)) + '</td>' +
                 '</tr>';
@@ -6859,9 +8820,10 @@
             var payload = editing
                 ? { action: 'update', id: secret.id, secret: secretPayload, binding: bindingObj, grants: grants, rule: rule }
                 : { action: 'create', secret: secretPayload, binding: bindingObj, grants: grants, rule: rule };
+            var owner = window.ntSharedModalSnapshot();
             api('POST', payload, function (err) {
                 if (err) { if (statusEl) { statusEl.textContent = 'Save failed: ' + err; statusEl.className = 'nt-vault-editor-status is-error'; } return; }
-                closeAddModal();
+                closeAddModal(owner);
                 setNotice(editing ? 'Credential updated.' : 'Credential saved to the vault.', 'is-ok');
                 load(true);
             });
@@ -6894,9 +8856,10 @@
                 discoveryIntervalHours: discH
             };
             if (statusEl) { statusEl.textContent = 'Saving...'; statusEl.className = 'nt-vault-editor-status'; }
+            var owner = window.ntSharedModalSnapshot();
             api('POST', { action: 'set-global-rule', rule: rule }, function (err) {
                 if (err) { if (statusEl) { statusEl.textContent = 'Save failed: ' + err; statusEl.className = 'nt-vault-editor-status is-error'; } return; }
-                closeAddModal();
+                closeAddModal(owner);
                 setNotice('Rotation policy updated.', 'is-ok');
                 load(true);
             });
@@ -6906,7 +8869,10 @@
 
     function showReveal(secret) {
         if (typeof window.setModalContent !== 'function' || typeof window.showModal !== 'function') return;
+        var pending = window.ntSharedModalSnapshot();
+        if (pending.owner || !window.ntSharedModalCurrent(pending)) return;
         api('POST', { action: 'reveal', id: secret.id }, function (err, res) {
+            if (!window.ntSharedModalCurrent(pending)) return;
             if (err || !res || !res.secret) { window.alert('Reveal failed: ' + (err || 'unknown error')); return; }
             var s = res.secret;
             var html = '<p class="nt-ssh-intro">This reveal was recorded in the vault audit trail. Close this dialog when you are done.</p><div class="nt-vault-reveal-grid">';
@@ -6944,6 +8910,7 @@
     function pollDiscovery() {
         if (state.poll) { clearInterval(state.poll); state.poll = null; }
         state.poll = window.setInterval(function () {
+            if (document.hidden) return;
             if (!state.open) { clearInterval(state.poll); state.poll = null; return; }
             api('GET', null, function (err, data) {
                 if (err) return;
@@ -7053,7 +9020,7 @@
                             '<button type="button" class="nt-vault-btn" data-nt-vault="policy"><i class="fa-solid fa-sliders"></i> Rotation Policy</button>' +
                             '<button type="button" class="nt-vault-btn" data-nt-vault="run-discovery"><i class="fa-solid fa-magnifying-glass"></i> Run Discovery</button>' +
                             '<button type="button" class="nt-vault-btn is-primary" data-nt-vault="add"><i class="fa-solid fa-plus"></i> Add Credential</button>' +
-                            '<button type="button" class="nt-vault-btn nt-vault-close" data-nt-vault="close" title="Close">×</button>' +
+                            '<button type="button" class="nt-vault-btn nt-vault-close" data-nt-vault="close" title="Close" aria-label="Close credential vault">×</button>' +
                         '</div>' +
                     '</div>' +
                 '</header>' +
@@ -7066,31 +9033,47 @@
     }
 
     function showPanel() {
+        try {
+        window.ntPanelIsolation.begin();
         state.open = true;
+        window.ntNavigationRevision = (window.ntNavigationRevision || 0) + 1;
         try { if (typeof window.ntAccessHidePanel === 'function') window.ntAccessHidePanel(false); } catch (e) { }
         var pol = document.getElementById('ntSessionPolicyPanel'); if (pol) pol.style.display = 'none';
         try { if (typeof window.ntHideLiveSessions === 'function') window.ntHideLiveSessions(); } catch (e) { }
         try { if (typeof window.ntSettingsHidePanel === 'function') window.ntSettingsHidePanel(false); } catch (e) { }
         var navs = ['LeftMenuMyDevices', 'LeftMenuMyAccount', 'LeftMenuMyEvents', 'LeftMenuMyFiles', 'LeftMenuMyUsers', 'LeftMenuMyServer', 'LeftMenuRecordedEvents', 'LeftMenuSessionPolicy', 'LeftMenuLiveSessions', 'LeftMenuAccess', 'LeftMenuSettings'];
-        navs.forEach(function (id) { var n = document.getElementById(id); if (n) { n.classList.remove('nt-active', 'is-active', 'lbbuttonsel', 'lbbuttonsel2'); } });
+        navs.forEach(function (id) { var n = document.getElementById(id); if (n) { n.classList.remove('nt-active', 'is-active'); } });
         var nav = document.getElementById(NAV_ID);
         if (nav) { nav.classList.add('nt-active', 'is-active'); }
         var panel = ensurePanel();
         var rail = document.getElementById('page_leftbar');
-        var left = 78;
-        if (rail) { var rr = rail.getBoundingClientRect(); if (rr && (rr.width > 40)) left = Math.round(rr.right); }
+        var left = window.innerWidth <= 850 ? 0 : 78;
+        if (rail) {
+            var rr = rail.getBoundingClientRect();
+            var railStyle = window.getComputedStyle ? window.getComputedStyle(rail) : null;
+            var railHidden = !rr || (rr.width <= 40) || !!(railStyle && (railStyle.display === 'none' || railStyle.visibility === 'hidden'));
+            if (window.innerWidth <= 850 || railHidden) left = 0;
+            else left = Math.round(rr.right);
+        }
         panel.style.left = left + 'px';
         panel.style.display = 'flex';
+        window.ntPanelIsolation.shown(panel);
         load(false);
         var disc = rotationsData(state.data || {}).discovery;
         if (disc && disc.running) pollDiscovery();
+        } catch (error) {
+            try { window.ntPanelIsolation.abort(); } catch (ignored) { }
+            throw error;
+        } finally { try { window.ntPanelIsolation.finish(); } catch (ignored) { } }
     }
 
     function hidePanel(clearNav) {
         state.open = false;
         if (state.poll) { clearInterval(state.poll); state.poll = null; }
         var panel = document.getElementById(PANEL_ID);
+        window.ntPanelIsolation.beforeHide(panel, NAV_ID);
         if (panel) panel.style.display = 'none';
+        window.ntPanelIsolation.hidden();
         var nav = document.getElementById(NAV_ID);
         if (nav) nav.classList.remove('nt-active', 'is-active', 'lbbuttonsel', 'lbbuttonsel2');
         if (clearNav === true) {
@@ -7098,6 +9081,7 @@
             try { if (typeof window.ntSyncActiveNav === 'function') window.ntSyncActiveNav('LeftMenuMyDevices'); } catch (e) { }
         }
     }
+    window.ntPanelIsolation.register(PANEL_ID, function () { hidePanel(false); }, function () { state.open = false; });
 
     function hookGo() {
         if ((window.__ntVaultGoHooked === true) || (typeof window.go !== 'function')) return;
@@ -7105,7 +9089,7 @@
         var prev = window.go;
         window.go = function (panel, event) {
             try { hidePanel(false); } catch (e) { }
-            return prev.apply(this, arguments);
+            try { return prev.apply(this, arguments); } finally { try { window.ntPanelIsolation.nativeNavigationComplete(); } catch (ignored) { } }
         };
     }
 
@@ -7127,11 +9111,11 @@
             if (!ref || !ref.parentNode) return;
             nav = document.createElement('a');
             nav.id = NAV_ID;
-            nav.className = 'nav-link text-center text-white';
+            nav.className = 'nav-link text-center text-white nt-has-nav-text';
             nav.href = '#';
             nav.title = 'Credential Vault';
             nav.setAttribute('aria-label', 'Credential Vault');
-            nav.innerHTML = '<i class="fa-solid fa-key me-2"></i>';
+            nav.innerHTML = '<i class="fa-solid fa-key me-2"></i><span class="nt-nav-text">Credential Vault</span>';
             ref.parentNode.insertBefore(nav, ref.nextSibling);
         }
         if (nav.getAttribute('data-nt-vault-bound') !== '1') {
@@ -7144,7 +9128,8 @@
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install);
     else install();
-    window.setInterval(install, 1000);
+    if (typeof window.ntScheduleUi === 'function') window.ntScheduleUi(install, 1000);
+    else window.setInterval(function () { if (document.hidden) return; install(); }, 1000);
 }());
 
 /* ============================================================
@@ -7158,7 +9143,7 @@
     'use strict';
     var PANEL_ID = 'ntAccessPanel';
     var NAV_ID = 'LeftMenuAccess';
-    var state = { open: false, data: null, error: '', tab: 'mine', notice: '', noticeType: '', loading: false, pending: false, poll: null, busy: {} };
+    var state = { open: false, data: null, error: '', tab: 'mine', notice: '', noticeType: '', loading: false, pending: false, refreshAfterMutation: false, poll: null, busy: {} };
 
     function isFullAdmin() {
         return (window.userinfo != null) && (window.userinfo.siteadmin != null) && (Number(window.userinfo.siteadmin) === 0xFFFFFFFF);
@@ -7167,6 +9152,14 @@
         return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
             return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
         });
+    }
+    function principalLabel(value) {
+        var raw = String(value == null ? '' : value);
+        if (raw.indexOf('user/') === 0 || raw.indexOf('ugrp/') === 0) {
+            var parts = raw.split('/').filter(function (part) { return part !== ''; });
+            if (parts.length > 1) return parts[parts.length - 1];
+        }
+        return raw;
     }
     function apiUrl() { return (window.domainurl || '/') + 'ntaccess.ashx'; }
     function fmtTime(ms) { if (!ms) return '—'; try { return new Date(Number(ms)).toLocaleString(); } catch (e) { return String(ms); } }
@@ -7198,10 +9191,9 @@
     function grantTypeLabel(t) { return ({ 'approval': 'Approved', 'break-glass': 'Break-glass', 'auto': 'Auto-approved' })[t] || t || 'Grant'; }
     function reqStatusLabel(s) { return ({ pending: 'Pending', approved: 'Approved', denied: 'Denied', cancelled: 'Cancelled', expired: 'Expired', revoked: 'Revoked' })[s] || s || '—'; }
     function setNotice(text, type) { state.notice = text || ''; state.noticeType = type || ''; }
-    function closeAddModal() {
+    function closeAddModal(owner) {
         try {
-            var el = document.getElementById('xxAddAgentModal');
-            if (window.bootstrap && window.bootstrap.Modal && el) { var m = window.bootstrap.Modal.getInstance(el); if (m) m.hide(); }
+            if (owner && owner.owner && window.ntSharedModalCurrent(owner)) owner.owner.hide();
         } catch (e) { }
     }
     function api(method, query, body, cb) {
@@ -7218,13 +9210,24 @@
         xhr.ontimeout = function () { cb('Request timed out'); };
         xhr.send(body ? JSON.stringify(body) : null);
     }
-    function load(silent) {
+    function load(silent, afterMutation, polling) {
+        if (afterMutation) {
+            state.error = '';
+            render();
+            if (state.pending) { state.refreshAfterMutation = true; return; }
+        }
         if (state.pending) return;
         state.pending = true;
         if (!silent) { state.loading = true; render(); }
         api('GET', '', null, function (err, data) {
             state.pending = false; state.loading = false;
-            if (err) state.error = err; else { state.error = ''; state.data = data; }
+            if (state.refreshAfterMutation) {
+                state.refreshAfterMutation = false;
+                load(true);
+                return;
+            }
+            if (err) { if (!polling) state.error = err; }
+            else { state.error = ''; state.data = data; }
             render();
         });
     }
@@ -7236,13 +9239,36 @@
     function checkAccess(kind, ref, callback) {
         api('GET', '?check=1&kind=' + encodeURIComponent(kind) + '&ref=' + encodeURIComponent(ref), null, callback);
     }
-    function gateConnect(kind, ref, name, onAllowed, onChecked) {
+    function gateConnect(kind, ref, name, onAllowed, onChecked, shouldContinue, canOpenRequestModal) {
+        var pending = window.ntSharedModalSnapshot();
         checkAccess(kind, ref, function (err, res) {
-            if (typeof onChecked === 'function') onChecked();
+            if (typeof shouldContinue === 'function' && !shouldContinue()) return;
+            if (!window.ntSharedModalCurrent(pending)) {
+                // Let preview callers release their interactive token without connecting.
+                if (typeof onChecked === 'function') onChecked('Access check superseded');
+                return;
+            }
+            if (typeof onChecked === 'function') onChecked(err, res);
+            if (!window.ntSharedModalCurrent(pending)) {
+                if (typeof onChecked === 'function') onChecked('Access check superseded');
+                return;
+            }
             if (err || !res) { window.alert('Access check failed: ' + (err || 'unknown error')); return; }
             if (res.allowed === true) { onAllowed(); return; }
             if (!res.gated) { window.alert(res.message || 'You do not have access to this target.'); return; }
-            openRequestModal(res, onAllowed);
+            if (typeof canOpenRequestModal === 'function') {
+                try {
+                    if (canOpenRequestModal() !== true || document.querySelector('.modal-backdrop')) return;
+                    var modals = document.querySelectorAll('.modal');
+                    for (var i = 0; i < modals.length; i++) {
+                        var modal = modals[i];
+                        var instance = window.bootstrap && window.bootstrap.Modal && window.bootstrap.Modal.getInstance(modal);
+                        if (modal.classList.contains('show') || modal.classList.contains('showing') || modal.classList.contains('hiding') ||
+                            modal.style.display === 'block' || (instance && (instance._isShown || instance._isTransitioning))) return;
+                    }
+                } catch (e) { return; }
+            }
+            openRequestModal(res, onAllowed, typeof shouldContinue === 'function', shouldContinue);
         });
     }
 
@@ -7255,7 +9281,7 @@
         return parts.join(' · ');
     }
 
-    function openRequestModal(res, onAllowed) {
+    function openRequestModal(res, onAllowed, allowBeforeClose, shouldContinue) {
         if (typeof window.setModalContent !== 'function' || typeof window.showModal !== 'function') return;
         var t = res.target || {}, p = res.policy || {};
         var html = '<div class="nt-access-editor">';
@@ -7269,12 +9295,13 @@
             html += '<div id="ntAccReqStatus" class="nt-vault-editor-status" role="status" aria-live="polite"></div></div>';
             window.setModalContent('xxAddAgent', esc('Access required — ' + (t.name || '')), html);
             window.showModal('xxAddAgentModal', 'idx_dlgOkButton', null);
+            var pendingOwner = window.ntSharedModalSnapshot();
             var cb = document.getElementById('ntAccCancelPending');
             if (cb) cb.addEventListener('click', function () {
                 var st = document.getElementById('ntAccReqStatus'); if (st) { st.textContent = 'Cancelling...'; }
                 api('POST', '', { action: 'cancel', id: pe.id }, function (e2) {
-                    if (e2) { if (st) { st.textContent = e2; st.className = 'nt-vault-editor-status is-error'; } return; }
-                    closeAddModal(); setNotice('Access request #' + pe.id + ' cancelled.', 'is-ok'); load(true);
+                    if (e2) { if (st && window.ntSharedModalCurrent(pendingOwner)) { st.textContent = e2; st.className = 'nt-vault-editor-status is-error'; } return; }
+                    closeAddModal(pendingOwner); setNotice('Access request #' + pe.id + ' cancelled.', 'is-ok'); load(true, true);
                 });
             });
             return;
@@ -7296,6 +9323,7 @@
         }
         html += '</div>';
         window.setModalContent('xxAddAgent', esc('Request Access — ' + (t.name || '')), html);
+        var owner;
         window.showModal('xxAddAgentModal', 'idx_dlgOkButton', function () {
             var statusEl = document.getElementById('ntAccReqStatus');
             function fail(msg) { if (statusEl) { statusEl.textContent = msg; statusEl.className = 'nt-vault-editor-status is-error'; } return false; }
@@ -7307,20 +9335,23 @@
             if (p.ticketRequired && ticket === '') return fail('A ticket reference is required.');
             if (statusEl) { statusEl.textContent = 'Submitting...'; statusEl.className = 'nt-vault-editor-status'; }
             api('POST', '', { action: 'request', targetKind: t.kind, targetRef: t.ref, durationMinutes: dur, reason: reason, ticket: ticket }, function (err, out) {
-                if (err) { fail('Request failed: ' + err); return; }
-                closeAddModal();
+                if (err) { if (window.ntSharedModalCurrent(owner)) fail('Request failed: ' + err); return; }
+                var current = window.ntSharedModalCurrent(owner) && (typeof shouldContinue !== 'function' || shouldContinue());
+                if (current && allowBeforeClose && out && out.autoApproved && out.grant && typeof onAllowed === 'function') onAllowed();
+                closeAddModal(owner);
                 if (out && out.autoApproved && out.grant) {
                     setNotice('Access auto-approved until ' + fmtShort(out.grant.expiresAt) + '.', 'is-ok');
-                    if (typeof onAllowed === 'function') onAllowed();
+                    if (current && !allowBeforeClose && typeof onAllowed === 'function') onAllowed();
                 } else {
                     var rid = (out && out.request) ? out.request.id : '?';
                     setNotice('Access request #' + rid + ' submitted — awaiting administrator approval.', '');
-                    window.alert('Access request #' + rid + ' submitted.\n\nAn NTCD administrator must approve it. Once approved, click Connect again.');
+                    if (current) window.alert('Access request #' + rid + ' submitted.\n\nAn NTCD administrator must approve it. Once approved, click Connect again.');
                 }
-                load(true);
+                load(true, true);
             });
             return false;
         });
+        owner = window.ntSharedModalSnapshot();
         var bgBtn = document.getElementById('ntAccBreakGlass');
         if (bgBtn) bgBtn.addEventListener('click', function () {
             var statusEl = document.getElementById('ntAccReqStatus');
@@ -7329,11 +9360,13 @@
             if (!window.confirm('Use emergency break-glass access on "' + (t.name || '') + '"?\n\nThis grants immediate 30-minute access, is recorded in the audit trail, and requires post-hoc review by another administrator.')) return;
             if (statusEl) { statusEl.textContent = 'Creating break-glass grant...'; statusEl.className = 'nt-vault-editor-status'; }
             api('POST', '', { action: 'break-glass', targetKind: t.kind, targetRef: t.ref, durationMinutes: 30, reason: reason }, function (err, out) {
-                if (err) { if (statusEl) { statusEl.textContent = 'Break-glass failed: ' + err; statusEl.className = 'nt-vault-editor-status is-error'; } return; }
-                closeAddModal();
+                if (err) { if (statusEl && window.ntSharedModalCurrent(owner)) { statusEl.textContent = 'Break-glass failed: ' + err; statusEl.className = 'nt-vault-editor-status is-error'; } return; }
+                var current = window.ntSharedModalCurrent(owner) && (typeof shouldContinue !== 'function' || shouldContinue());
+                if (current && allowBeforeClose && typeof onAllowed === 'function') onAllowed();
+                closeAddModal(owner);
                 setNotice('Break-glass grant #' + (out.grant ? out.grant.id : '?') + ' active until ' + fmtShort(out.grant && out.grant.expiresAt) + '.', 'is-warn');
-                if (typeof onAllowed === 'function') onAllowed();
-                load(true);
+                if (current && !allowBeforeClose && typeof onAllowed === 'function') onAllowed();
+                load(true, true);
             });
         });
     }
@@ -7343,7 +9376,8 @@
     // Rendering
     // =====================================================================
     function tabBtn(id, label, badge) {
-        return '<button type="button" class="nt-vault-tab' + (state.tab === id ? ' is-active' : '') + '" data-nt-access="tab" data-tab="' + id + '">' + label +
+        var selected = state.tab === id;
+        return '<button type="button" role="tab" id="ntAccTab-' + id + '" aria-selected="' + (selected ? 'true' : 'false') + '" aria-controls="ntAccTabPanel" class="nt-vault-tab' + (selected ? ' is-active' : '') + '" data-nt-access="tab" data-tab="' + id + '">' + label +
             (badge ? (' <span class="nt-vault-tab-badge">' + badge + '</span>') : '') + '</button>';
     }
     function rowStatusBadge(s) {
@@ -7380,12 +9414,14 @@
         if (admin) {
             tabs += tabBtn('approvals', 'Approvals', pendingCount) + tabBtn('grants', 'Active Grants', activeGrants) + tabBtn('reviews', 'Break-glass Reviews', unreviewed) + tabBtn('policies', 'JIT Policies', policyCount);
         }
-        var html = '<div class="nt-vault-tabs">' + tabs + (state.notice ? ('<span class="nt-vault-notice ' + esc(state.noticeType) + '">' + esc(state.notice) + '</span>') : '') + '</div>';
-        if (state.tab === 'mine') html += renderMine(d);
-        else if (state.tab === 'approvals') html += renderApprovals(d);
-        else if (state.tab === 'grants') html += renderGrants(d);
-        else if (state.tab === 'reviews') html += renderReviews(d);
-        else if (state.tab === 'policies') html += renderPolicies(d);
+        var html = '<div class="nt-vault-tabs" role="tablist" aria-label="Access control sections">' + tabs + (state.notice ? ('<span class="nt-vault-notice ' + esc(state.noticeType) + '">' + esc(state.notice) + '</span>') : '') + '</div>';
+        var tabContent = '';
+        if (state.tab === 'mine') tabContent = renderMine(d);
+        else if (state.tab === 'approvals') tabContent = renderApprovals(d);
+        else if (state.tab === 'grants') tabContent = renderGrants(d);
+        else if (state.tab === 'reviews') tabContent = renderReviews(d);
+        else if (state.tab === 'policies') tabContent = renderPolicies(d);
+        html += '<div id="ntAccTabPanel" role="tabpanel" aria-labelledby="ntAccTab-' + esc(state.tab) + '" style="display:flex;flex-direction:column;gap:12px;min-height:0;flex:1 1 auto">' + tabContent + '</div>';
         body.innerHTML = html;
     }
 
@@ -7401,7 +9437,7 @@
                 '<td>' + esc(grantTypeLabel(g.grantType)) + '</td>' +
                 '<td>' + (active ? ('<span class="nt-vault-badge is-ok">' + esc(leftLabel(g.expiresAt)) + ' left</span>') : '<span class="nt-vault-badge is-unbound">ended</span>') + '</td>' +
                 '<td title="' + esc(fmtTime(g.expiresAt)) + '">' + esc(fmtShort(g.expiresAt)) + '</td>' +
-                '<td>' + esc(g.grantedByName || g.grantedBy || '—') + '</td>' +
+                '<td>' + esc(principalLabel(g.grantedByName || g.grantedBy) || '—') + '</td>' +
                 '<td class="nt-vault-audit-detail">' + esc(g.reason || '') + '</td></tr>';
         });
         var rHtml = '';
@@ -7442,7 +9478,7 @@
             else actions = '<button type="button" class="nt-vault-btn is-primary" data-nt-access="approve" data-id="' + esc(r.id) + '"><i class="fa-solid fa-check"></i> Approve</button> <button type="button" class="nt-vault-btn is-danger" data-nt-access="deny" data-id="' + esc(r.id) + '"><i class="fa-solid fa-xmark"></i> Deny</button>';
             rows += '<tr>' +
                 '<td>#' + esc(r.id) + '</td>' +
-                '<td><b>' + esc(r.userName || r.userId) + '</b></td>' +
+                '<td><b>' + esc(principalLabel(r.userName || r.userId)) + '</b></td>' +
                 '<td><span class="nt-vault-badge">' + esc(kindLabel(r.targetKind)) + '</span> ' + esc(r.targetName || r.targetRef) + '</td>' +
                 '<td>' + esc(durLabel(r.durationMinutes)) + '</td>' +
                 '<td>' + esc(ageLabel(r.createdAt)) + '</td>' +
@@ -7460,14 +9496,14 @@
         list.forEach(function (g) {
             var active = g.active === true;
             var why = '';
-            if (!active) { why = g.revokedAt ? ('Ended ' + ageLabel(g.revokedAt) + (g.revokedBy ? (' by ' + g.revokedBy) : '')) : 'Ended'; }
+            if (!active) { why = g.revokedAt ? ('Ended ' + ageLabel(g.revokedAt) + (g.revokedBy ? (' by ' + principalLabel(g.revokedBy)) : '')) : 'Ended'; }
             rows += '<tr>' +
                 '<td>#' + esc(g.id) + '</td>' +
-                '<td><b>' + esc(g.userName || g.userId) + '</b></td>' +
+                '<td><b>' + esc(principalLabel(g.userName || g.userId)) + '</b></td>' +
                 '<td><span class="nt-vault-badge">' + esc(kindLabel(g.targetKind)) + '</span> ' + esc(g.targetName || g.targetRef) + '</td>' +
                 '<td><span class="nt-vault-badge ' + (g.grantType === 'break-glass' ? 'is-danger' : (g.grantType === 'auto' ? 'is-manual' : 'is-ok')) + '">' + esc(grantTypeLabel(g.grantType)) + '</span></td>' +
                 '<td>' + (active ? ('<span class="nt-vault-badge is-ok">' + esc(leftLabel(g.expiresAt)) + ' left</span>') : '<span class="nt-vault-badge is-unbound">inactive</span>') + '<div class="nt-access-hint">' + esc(why) + '</div></td>' +
-                '<td class="nt-vault-audit-detail">' + esc(g.reason || '') + ' <span class="nt-access-hint">by ' + esc(g.grantedByName || g.grantedBy || '—') + '</span></td>' +
+                '<td class="nt-vault-audit-detail">' + esc(g.reason || '') + ' <span class="nt-access-hint">by ' + esc(principalLabel(g.grantedByName || g.grantedBy) || '—') + '</span></td>' +
                 '<td>' + (active ? ('<button type="button" class="nt-vault-btn is-danger" data-nt-access="revoke" data-id="' + esc(g.id) + '"><i class="fa-solid fa-ban"></i> Revoke</button>') : '') + '</td></tr>';
         });
         return '<div class="nt-vault-table-wrap"><div class="nt-vault-section-head"><b>Access grants</b><span>' + list.filter(function (g) { return g.active; }).length + ' active · ' + list.length + ' recent</span></div>' +
@@ -7485,7 +9521,7 @@
             var overdue = (g.reviewDueAt != null) && (Date.now() > g.reviewDueAt);
             rows += '<tr>' +
                 '<td>#' + esc(g.id) + '</td>' +
-                '<td><b>' + esc(g.userName || g.userId) + '</b></td>' +
+                '<td><b>' + esc(principalLabel(g.userName || g.userId)) + '</b></td>' +
                 '<td><span class="nt-vault-badge">' + esc(kindLabel(g.targetKind)) + '</span> ' + esc(g.targetName || g.targetRef) + '</td>' +
                 '<td>' + esc(durLabel(Math.round((g.expiresAt - g.createdAt) / 60000))) + ' at ' + esc(fmtShort(g.createdAt)) + '</td>' +
                 '<td class="nt-vault-audit-detail">' + esc(g.reason || '') + '</td>' +
@@ -7512,8 +9548,8 @@
             return null;
         }
         function policyCells(p) {
-            if (!p) return '<span class="nt-vault-badge is-unbound">not configured</span><span class="nt-access-hint"> off (current behaviour: access via Access Group only)</span>';
-            if (!p.enabled) return '<span class="nt-vault-badge is-unbound">disabled</span><span class="nt-access-hint"> access via Access Group only</span>';
+            if (!p) return '<span class="nt-vault-badge is-unbound">Not configured</span><span class="nt-access-hint"> JIT is off for this scope; access is controlled by Access Groups only.</span>';
+            if (!p.enabled) return '<span class="nt-vault-badge is-unbound">Disabled</span><span class="nt-access-hint"> JIT is disabled for this scope; access is controlled by Access Groups only.</span>';
             return '<span class="nt-vault-badge is-ok">JIT enabled</span> <span class="nt-vault-badge">' + (p.approvalMode === 'dual' ? '2 approvers' : '1 approver') + '</span>' +
                 '<div class="nt-access-hint">max ' + esc(durLabel(p.maxDurationMinutes)) + ' · options ' + esc((p.durations || []).map(durLabel).join(', ')) + (p.autoApprove ? (' · auto ≤ ' + esc(durLabel(p.autoApproveMaxMinutes))) : '') + (p.breakGlass ? (' · break-glass (' + esc(String(p.reviewHours)) + 'h review)') : ' · break-glass off') + '</div>';
         }
@@ -7544,14 +9580,19 @@
         return html;
     }
 
-    function removePolicy(scope, ref, label) {
+    function removePolicy(scope, ref, label, owner) {
         var scopeLabel = (scope === 'group') ? 'Access Group' : (scope === 'device' ? 'device' : (scope === 'webapp' ? 'web app' : 'global'));
         if (!window.confirm('Remove the JIT policy for this ' + scopeLabel + ': "' + (label || ref) + '"?\n\nThe target will return to normal Access Group behaviour.')) return;
+        var operationOwner = owner || window.ntSharedModalSnapshot();
         api('POST', '', { action: 'delete-policy', scope: scope, ref: ref }, function (err) {
-            if (err) { window.alert('Remove policy failed: ' + err); return; }
-            closeAddModal();
+            if (err) {
+                if (window.ntSharedModalCurrent(operationOwner)) window.alert('Remove policy failed: ' + err);
+                else { setNotice('Remove policy failed: ' + err, 'is-error'); render(); }
+                return;
+            }
+            closeAddModal(owner);
             setNotice('JIT policy removed for ' + (label || ref) + '.', 'is-ok');
-            load(true);
+            load(true, true);
         });
     }
 
@@ -7573,7 +9614,7 @@
             targetName = ((dir.apps || []).filter(function (a) { return a.id === ref; })[0] || {}).name || ref || 'Web App';
         }
         var html = '<div class="nt-vault-editor nt-access-policy-editor">';
-        html += '<div class="nt-access-target nt-access-policy-target"><span class="nt-access-badge">' + esc(scopeLabel) + '</span> <b>' + esc(targetName) + '</b></div>';
+        html += '<div class="nt-access-target nt-access-policy-target">' + (scope === 'global' ? '' : '<span class="nt-access-badge">' + esc(scopeLabel) + '</span> ') + '<b>' + esc(targetName) + '</b></div>';
         html += '<p class="nt-ssh-intro">' + (scope === 'global' ? 'Global default JIT policy.' : ('JIT access policy for this ' + (scope === 'group' ? 'Access Group' : (scope === 'device' ? 'device' : 'web application')) + '.')) + ' When enabled, users (including administrators) must hold an approved, time-bound grant to connect to matching targets.</p>';
         html += '<label class="nt-vault-grant"><input type="checkbox" id="ntAccPolEnabled"' + (p.enabled ? ' checked' : '') + '> <span><b>Require approved access (deny-by-default / JIT)</b></span></label>';
         html += '<div class="nt-vault-editor-grid">' +
@@ -7591,7 +9632,8 @@
         html += '<div id="ntAccPolStatus" class="nt-vault-editor-status"></div></div>';
         window.setModalContent('xxAddAgent', esc('Access Policy — ' + targetName), html);
         var delBtn = document.getElementById('ntAccPolDelete');
-        if (delBtn) delBtn.addEventListener('click', function () { removePolicy(scope, ref, targetName); });
+        var owner;
+        if (delBtn) delBtn.addEventListener('click', function () { removePolicy(scope, ref, targetName, owner); });
         window.showModal('xxAddAgentModal', 'idx_dlgOkButton', function () {
             var statusEl = document.getElementById('ntAccPolStatus');
             function fail(m) { if (statusEl) { statusEl.textContent = m; statusEl.className = 'nt-vault-editor-status is-error'; } return false; }
@@ -7611,11 +9653,12 @@
             if (isNaN(rule.reviewHours)) return fail('Review hours must be a number.');
             if (statusEl) { statusEl.textContent = 'Saving...'; statusEl.className = 'nt-vault-editor-status'; }
             api('POST', '', { action: 'set-policy', scope: scope, ref: ref, rule: rule }, function (err) {
-                if (err) { fail('Save failed: ' + err); return; }
-                closeAddModal(); setNotice('Access policy saved.', 'is-ok'); load(true);
+                if (err) { if (window.ntSharedModalCurrent(owner)) fail('Save failed: ' + err); return; }
+                closeAddModal(owner); setNotice('Access policy saved.', 'is-ok'); load(true, true);
             });
             return false;
         });
+        owner = window.ntSharedModalSnapshot();
     }
 
     function openOverrideChooser() {
@@ -7628,6 +9671,7 @@
         (dir.apps || []).forEach(function (a) { html += '<option value="webapp|' + esc(a.id) + '">Web App — ' + esc(a.name) + '</option>'; });
         html += '</optgroup></select></label></div>';
         window.setModalContent('xxAddAgent', 'Add target policy override', html);
+        var owner;
         window.showModal('xxAddAgentModal', 'idx_dlgOkButton', function () {
             var v = String((document.getElementById('ntAccOvTarget') || {}).value || '');
             var sep = v.indexOf('|');
@@ -7639,19 +9683,87 @@
             var opened = false;
             function openSelected() {
                 if (opened) return;
+                var closed = window.ntSharedModalSnapshot();
+                if (closed.owner || closed.revision !== owner.revision + 1 || closed.navigation !== owner.navigation || !window.ntSharedModalCurrent(closed)) return;
                 opened = true;
-                window.setTimeout(function () { openPolicyEditor(scope, ref); }, 60);
+                window.setTimeout(function () { if (window.ntSharedModalCurrent(closed)) openPolicyEditor(scope, ref); }, 60);
             }
             if (modalEl) modalEl.addEventListener('hidden.bs.modal', openSelected, { once: true });
             window.setTimeout(openSelected, 800); // fallback if hidden event does not fire
-            closeAddModal();
+            closeAddModal(owner);
             return true;
         });
+        owner = window.ntSharedModalSnapshot();
     }
 
     // =====================================================================
     // Panel actions
     // =====================================================================
+    function openPanelAction(action, id, opener) {
+        var key = (action === 'approve' || action === 'deny' ? 'req' : action) + id;
+        if (state.busy[key] || document.getElementById('ntAccActionDialog')) return;
+        // Never stack this dialog on top of an editor using the shared modal.
+        if (document.querySelector('#xxAddAgentModal.show, .modal-backdrop')) return;
+        var verb = ({ 'cancel-req': 'Cancel', approve: 'Approve', deny: 'Deny', revoke: 'Revoke', review: 'Review' })[action];
+        var title = action === 'review' ? 'Post-hoc review of break-glass grant #' + id :
+            verb + (action === 'revoke' ? ' grant #' : ' access request #') + id;
+        var label = action === 'review' ? 'Note (required)' : (action === 'deny' || action === 'revoke' ? 'Reason (optional)' : 'Comment (optional)');
+        var dialog = document.createElement('dialog');
+        dialog.id = 'ntAccActionDialog';
+        dialog.setAttribute('aria-labelledby', 'ntAccActionTitle');
+        dialog.innerHTML = '<form method="dialog" class="nt-vault-editor">' +
+            '<h2 id="ntAccActionTitle">' + esc(title) + '</h2>' +
+            (action === 'cancel-req' ? '<p>Cancel this access request?</p>' :
+                '<label class="nt-ssh-field" for="ntAccActionValue">' + label + '</label>' +
+                '<textarea id="ntAccActionValue" class="form-control" rows="3"' + (action === 'review' ? ' aria-required="true" aria-describedby="ntAccActionStatus"' : '') + '></textarea>') +
+            '<div id="ntAccActionStatus" class="nt-vault-editor-status" role="alert"></div>' +
+            '<div><button type="button" class="nt-vault-btn" id="ntAccActionCancel">Cancel</button> ' +
+            '<button type="submit" class="nt-vault-btn is-primary" id="ntAccActionSubmit">' + esc(verb) + '</button></div></form>';
+        document.body.appendChild(dialog);
+        var form = dialog.querySelector('form'), value = dialog.querySelector('#ntAccActionValue');
+        var status = dialog.querySelector('#ntAccActionStatus'), submit = dialog.querySelector('#ntAccActionSubmit');
+        var cancel = dialog.querySelector('#ntAccActionCancel'), submitting = false, succeeded = false;
+        dialog.addEventListener('cancel', function (event) { if (submitting) event.preventDefault(); });
+        dialog.addEventListener('close', function () {
+            dialog.remove();
+            var panel = document.getElementById(PANEL_ID);
+            var fallback = panel && panel.querySelector('[data-nt-access="refresh"]');
+            var target = !succeeded && opener && opener.isConnected ? opener : fallback;
+            if (target && typeof target.focus === 'function' && window.ntPanelIsolation.canRestore(panel, target)) target.focus();
+            window.ntPanelIsolation.dialogClosed();
+        });
+        cancel.addEventListener('click', function () { if (!submitting) dialog.close(); });
+        form.addEventListener('submit', function (event) {
+            event.preventDefault();
+            if (submitting || state.busy[key]) return;
+            var text = value ? value.value : '';
+            if (action === 'review' && String(text).trim() === '') {
+                status.textContent = 'A review note is required.'; value.focus(); return;
+            }
+            var body = action === 'cancel-req' ? { action: 'cancel', id: Number(id) } :
+                (action === 'approve' || action === 'deny' ? { action: action, id: Number(id), comment: text } :
+                    (action === 'revoke' ? { action: action, grantId: Number(id), reason: text } : { action: action, grantId: Number(id), note: text }));
+            submitting = true; state.busy[key] = true; submit.disabled = true; cancel.disabled = true;
+            status.textContent = 'Submitting...';
+            api('POST', '', body, function (err, out) {
+                submitting = false; delete state.busy[key]; submit.disabled = false; cancel.disabled = false;
+                if (err) { status.textContent = verb + ' failed: ' + err; return; }
+                succeeded = true;
+                dialog.close();
+                if (action === 'approve' && out && out.status === 'pending') setNotice('Approval recorded for request #' + id + ' — awaiting a second administrator.', '');
+                else if (action === 'approve' || action === 'deny') setNotice((action === 'approve' ? 'Approved' : 'Denied') + ' request #' + id + '.', 'is-ok');
+                else if (action === 'revoke') setNotice('Grant #' + id + ' revoked' + (out && out.kicked ? (' — ' + out.kicked + ' live session(s) disconnected') : '') + '.', 'is-ok');
+                else if (action === 'review') setNotice('Break-glass grant #' + id + ' reviewed.', 'is-ok');
+                else setNotice('Request #' + id + ' cancelled.', 'is-ok');
+                load(true, true);
+            });
+        });
+        if (typeof dialog.showModal !== 'function') {
+            dialog.remove(); setNotice('This browser cannot open the action dialog.', 'is-error'); render(); return;
+        }
+        try { dialog.showModal(); (value || cancel).focus(); }
+        catch (e) { dialog.remove(); setNotice('Unable to open the action dialog.', 'is-error'); render(); }
+    }
     function onPanelClick(event) {
         var el = event.target;
         while (el && el !== event.currentTarget) { if (el.getAttribute && el.getAttribute('data-nt-access')) break; el = el.parentNode; }
@@ -7663,48 +9775,7 @@
         if (action === 'edit-policy') { openPolicyEditor(el.getAttribute('data-scope'), el.getAttribute('data-ref') || ''); return; }
         if (action === 'delete-policy') { removePolicy(el.getAttribute('data-scope'), el.getAttribute('data-ref') || '', el.getAttribute('data-name') || ''); return; }
         if (action === 'add-override') { openOverrideChooser(); return; }
-        if (action === 'cancel-req') {
-            if (!window.confirm('Cancel access request #' + id + '?')) return;
-            api('POST', '', { action: 'cancel', id: Number(id) }, function (err) {
-                if (err) { window.alert('Cancel failed: ' + err); return; }
-                setNotice('Request #' + id + ' cancelled.', 'is-ok'); load(true);
-            });
-            return;
-        }
-        if (action === 'approve' || action === 'deny') {
-            var verb = (action === 'approve') ? 'Approve' : 'Deny';
-            var comment = window.prompt(verb + ' access request #' + id + (action === 'deny' ? ' — reason (optional):' : ' — comment (optional):'), '');
-            if (comment === null) return;
-            state.busy['req' + id] = true;
-            api('POST', '', { action: action, id: Number(id), comment: comment }, function (err, out) {
-                delete state.busy['req' + id];
-                if (err) { setNotice(verb + ' failed: ' + err, 'is-error'); render(); return; }
-                if (action === 'approve' && out && out.status === 'pending') setNotice('Approval recorded for request #' + id + ' — awaiting a second administrator.', '');
-                else setNotice((action === 'approve' ? 'Approved' : 'Denied') + ' request #' + id + '.', 'is-ok');
-                load(true);
-            });
-            return;
-        }
-        if (action === 'revoke') {
-            var rs = window.prompt('Revoke grant #' + id + ' — reason (optional):', '');
-            if (rs === null) return;
-            api('POST', '', { action: 'revoke', grantId: Number(id), reason: rs }, function (err, out) {
-                if (err) { window.alert('Revoke failed: ' + err); return; }
-                setNotice('Grant #' + id + ' revoked' + (out && out.kicked ? (' — ' + out.kicked + ' live session(s) disconnected') : '') + '.', 'is-ok');
-                load(true);
-            });
-            return;
-        }
-        if (action === 'review') {
-            var note = window.prompt('Post-hoc review of break-glass grant #' + id + ' — note (required):', '');
-            if (note === null) return;
-            if (String(note).trim() === '') { window.alert('A review note is required.'); return; }
-            api('POST', '', { action: 'review', grantId: Number(id), note: note }, function (err) {
-                if (err) { window.alert('Review failed: ' + err); return; }
-                setNotice('Break-glass grant #' + id + ' reviewed.', 'is-ok'); load(true);
-            });
-            return;
-        }
+        if (action === 'cancel-req' || action === 'approve' || action === 'deny' || action === 'revoke' || action === 'review') openPanelAction(action, id, el);
     }
 
     function ensurePanel() {
@@ -7720,6 +9791,7 @@
                     '<div id="ntAccStats" class="nt-vault-keyinfo"></div></div>' +
                     '<div class="nt-vault-head-right"><div class="nt-vault-head-actions">' +
                         '<button type="button" class="nt-vault-btn" data-nt-access="refresh"><i class="fa-solid fa-rotate"></i> Refresh</button>' +
+                        '<button type="button" class="nt-vault-btn nt-vault-close" data-nt-access="close" title="Close" aria-label="Close access control">×</button>' +
                     '</div></div>' +
                 '</header>' +
                 '<div id="ntAccBody" class="nt-vault-body"></div>';
@@ -7731,7 +9803,10 @@
     }
 
     function showPanel(tab) {
+        try {
+        window.ntPanelIsolation.begin();
         state.open = true;
+        window.ntNavigationRevision = (window.ntNavigationRevision || 0) + 1;
         if (tab) state.tab = tab;
         try { if (tab === 'approvals' || tab === 'reviews') { state.tab = tab; } } catch (e) { }
         var vp = document.getElementById('ntVaultPanel'); if (vp) vp.style.display = 'none';
@@ -7739,28 +9814,43 @@
         try { if (typeof window.ntHideLiveSessions === 'function') window.ntHideLiveSessions(); } catch (e) { }
         try { if (typeof window.ntSettingsHidePanel === 'function') window.ntSettingsHidePanel(false); } catch (e) { }
         var navs = ['LeftMenuMyDevices', 'LeftMenuMyAccount', 'LeftMenuMyEvents', 'LeftMenuMyFiles', 'LeftMenuMyUsers', 'LeftMenuMyServer', 'LeftMenuRecordedEvents', 'LeftMenuSessionPolicy', 'LeftMenuLiveSessions', 'LeftMenuVault', 'LeftMenuSettings'];
-        navs.forEach(function (id) { var n = document.getElementById(id); if (n) n.classList.remove('nt-active', 'is-active', 'lbbuttonsel', 'lbbuttonsel2'); });
+        navs.forEach(function (id) { var n = document.getElementById(id); if (n) n.classList.remove('nt-active', 'is-active'); });
         var nav = document.getElementById(NAV_ID); if (nav) { nav.classList.add('nt-active', 'is-active'); }
         var panel = ensurePanel();
         var rail = document.getElementById('page_leftbar');
-        var left = 78;
-        if (rail) { var rr = rail.getBoundingClientRect(); if (rr && (rr.width > 40)) left = Math.round(rr.right); }
+        var left = window.innerWidth <= 850 ? 0 : 78;
+        if (rail) {
+            var rr = rail.getBoundingClientRect();
+            var railStyle = window.getComputedStyle ? window.getComputedStyle(rail) : null;
+            var railHidden = !rr || (rr.width <= 40) || !!(railStyle && (railStyle.display === 'none' || railStyle.visibility === 'hidden'));
+            if (window.innerWidth <= 850 || railHidden) left = 0;
+            else left = Math.round(rr.right);
+        }
         panel.style.left = left + 'px';
         panel.style.display = 'flex';
+        window.ntPanelIsolation.shown(panel);
         load(false);
         if (state.poll) clearInterval(state.poll);
         state.poll = window.setInterval(function () {
+            if (document.hidden) return;
             if (!state.open) { clearInterval(state.poll); state.poll = null; return; }
-            api('GET', '', null, function (err, data) { if (!err && data) { state.data = data; render(); } });
+            load(true, false, true);
         }, 5000);
+        } catch (error) {
+            try { window.ntPanelIsolation.abort(); } catch (ignored) { }
+            throw error;
+        } finally { try { window.ntPanelIsolation.finish(); } catch (ignored) { } }
     }
     function hidePanel(clearNav) {
         state.open = false;
         if (state.poll) { clearInterval(state.poll); state.poll = null; }
-        var panel = document.getElementById(PANEL_ID); if (panel) panel.style.display = 'none';
+        var panel = document.getElementById(PANEL_ID); window.ntPanelIsolation.beforeHide(panel, NAV_ID);
+        if (panel) panel.style.display = 'none';
+        window.ntPanelIsolation.hidden();
         var nav = document.getElementById(NAV_ID); if (nav) nav.classList.remove('nt-active', 'is-active', 'lbbuttonsel', 'lbbuttonsel2');
         if (clearNav === true) { try { if (typeof window.ntClearActiveNav === 'function') window.ntClearActiveNav(); } catch (e) { } }
     }
+    window.ntPanelIsolation.register(PANEL_ID, function () { hidePanel(false); }, function () { state.open = false; });
     window.ntAccessShowPanel = showPanel;
     window.ntAccessHidePanel = hidePanel;
     window.ntAccessOpenApprovals = function () { showPanel('approvals'); };
@@ -7769,7 +9859,7 @@
         if ((window.__ntAccessGoHooked === true) || (typeof window.go !== 'function')) return;
         window.__ntAccessGoHooked = true;
         var prev = window.go;
-        window.go = function (panel, event) { try { hidePanel(false); } catch (e) { } return prev.apply(this, arguments); };
+        window.go = function (panel, event) { try { hidePanel(false); } catch (e) { } try { return prev.apply(this, arguments); } finally { try { window.ntPanelIsolation.nativeNavigationComplete(); } catch (ignored) { } } };
     }
     function bindCloseOn(id) {
         var el = document.getElementById(id);
@@ -7780,19 +9870,20 @@
     }
     function install() {
         if (!document.body || document.body.classList.contains('login')) return;
-        if (!isFullAdmin() && false) return;
         hookGo();
+        ['LeftMenuMyDevices', 'LeftMenuMyAccount', 'LeftMenuMyEvents', 'LeftMenuMyFiles', 'LeftMenuMyUsers', 'LeftMenuMyServer', 'LeftMenuRecordedEvents', 'LeftMenuSessionPolicy', 'LeftMenuLiveSessions', 'LeftMenuVault', 'LeftMenuSettings'].forEach(bindCloseOn);
+        if (!isFullAdmin()) return;
         var nav = document.getElementById(NAV_ID);
         if (!nav) {
             var ref = document.getElementById('LeftMenuVault') || document.getElementById('LeftMenuLiveSessions') || document.getElementById('LeftMenuSessionPolicy') || document.getElementById('LeftMenuRecordedEvents');
             if (!ref || !ref.parentNode) return;
             nav = document.createElement('a');
             nav.id = NAV_ID;
-            nav.className = 'nav-link text-center text-white';
+            nav.className = 'nav-link text-center text-white nt-has-nav-text';
             nav.href = '#';
             nav.title = 'Access Control (Just-in-Time)';
             nav.setAttribute('aria-label', 'Access Control');
-            nav.innerHTML = '<i class="fa-solid fa-user-lock me-2"></i>';
+            nav.innerHTML = '<i class="fa-solid fa-user-lock me-2"></i><span class="nt-nav-text">Access Control</span>';
             ref.parentNode.insertBefore(nav, ref.nextSibling);
         }
         if (nav.getAttribute('data-nt-access-bound') !== '1') {
@@ -7800,320 +9891,12 @@
             nav.addEventListener('click', function (event) { event.preventDefault(); showPanel(); });
             nav.addEventListener('keydown', function (event) { if ((event.key === 'Enter') || (event.key === ' ')) { event.preventDefault(); showPanel(); } });
         }
-        ['LeftMenuMyDevices', 'LeftMenuMyAccount', 'LeftMenuMyEvents', 'LeftMenuMyFiles', 'LeftMenuMyUsers', 'LeftMenuMyServer', 'LeftMenuRecordedEvents', 'LeftMenuSessionPolicy', 'LeftMenuLiveSessions', 'LeftMenuVault', 'LeftMenuSettings'].forEach(bindCloseOn);
     }
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install);
     else install();
-    window.setInterval(install, 1500);
-}());
-
-/* ============================================================
-   NTCD Users Account refinements.
-   - My Users list: Name | Group | Last Access | Permission
-     ("Group" lists Access Group / device group names, not a count).
-   - User detail (General): only User, Email, Role, Creation,
-     Last Login, Device Group. Removes Previous Logins link and the
-     User Group Memberships table.
-   ============================================================ */
-(function () {
-    'use strict';
-    function esc(v) {
-        return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
-            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-        });
-    }
-    function normId(id) { return String(id == null ? '' : id).replace(/%25/g, '%').replace(/%2E/g, '.').replace(/%24/g, '$').replace(/%2C/g, ','); }
-    function lookupGroup(kind, id) {
-        var map = (kind === 'ugrp') ? window.usergroups : window.meshes;
-        if (!map) return null;
-        if (map[id] != null) return map[id];
-        var n = normId(id);
-        if (map[n] != null) return map[n];
-        for (var k in map) { if (normId(k) === n) return map[k]; }
-        return null;
-    }
-    function userGroupNames(user) {
-        var out = [], seen = {};
-        if (!user || !user.links) return out;
-        function add(kind, id) {
-            var g = lookupGroup(kind, id);
-            var name = (g != null && g.name) ? String(g.name) : '';
-            if (name && !seen[name]) { seen[name] = 1; out.push(name); }
-        }
-        Object.keys(user.links).forEach(function (k) { if (k.indexOf('ugrp/') === 0) add('ugrp', k); });
-        return out;
-    }
-    function roleLabel(user) {
-        if (!user) return 'User';
-        var sa = (user.siteadmin == null) ? 0 : Number(user.siteadmin);
-        if (sa === 0xFFFFFFFF) return 'Administrator';
-        if (sa === 2560) return 'Auditor';
-        return 'User';
-    }
-    function roleKey(siteadmin) {
-        var sa = (siteadmin == null) ? 0 : Number(siteadmin);
-        if (sa === 0xFFFFFFFF) return 'administrator';
-        if (sa === 2560) return 'auditor';
-        return 'user';
-    }
-    function roleValue(key) {
-        if (key === 'administrator') return 0xFFFFFFFF;
-        if (key === 'auditor') return 2560;
-        return 0;
-    }
-    function canEditUserRoles() {
-        return (window.userinfo != null) && (window.userinfo.siteadmin != null) && (Number(window.userinfo.siteadmin) === 0xFFFFFFFF);
-    }
-    function fmtDate(sec) {
-        if (!sec) return 'Never';
-        try { return new Date(Number(sec) * 1000).toLocaleString(); } catch (e) { return String(sec); }
-    }
-    function makeRow(label, valueHtml) {
-        var row = document.createElement('div');
-        row.className = 'row mb-1';
-        row.innerHTML = '<div class="col col-md-2 col-lg-2"><b> ' + esc(label) + ' </b></div><div class="col col-md-10 col-lg-10"> ' + valueHtml + ' </div>';
-        return row;
-    }
-    function setRowLabel(row, label) {
-        var first = row && row.children && row.children[0];
-        var b = first ? first.querySelector('b') : null;
-        if (b) { if (b.textContent.replace(/\s+/g, ' ').trim() !== label) b.textContent = ' ' + label + ' '; }
-        else if (first && first.textContent.replace(/\s+/g, ' ').trim() !== label) first.textContent = ' ' + label + ' ';
-    }
-
-    function processUsersList() {
-        var root = document.getElementById('p3users');
-        if (!root) return;
-        var table = root.querySelector('table');
-        if (!table) return;
-        // Column headers
-        var ths = root.querySelectorAll('th');
-        if (ths.length >= 4) {
-            var labels = ['Name', 'Group', 'Last Access', 'Permission'];
-            for (var i = 0; i < 4; i++) {
-                if (ths[i].textContent.trim() !== labels[i]) ths[i].textContent = labels[i];
-            }
-        }
-        // Group column: replace numeric count with actual group names
-        var rows = root.querySelectorAll('tr');
-        for (var r = 0; r < rows.length; r++) {
-            var cb = rows[r].querySelector('input.UserCheckbox');
-            if (!cb) continue;
-            var cells = rows[r].querySelectorAll('td');
-            if (cells.length < 2) continue;
-            var uid = '';
-            try { uid = decodeURIComponent(cb.value); } catch (e) { uid = cb.value; }
-            var user = (window.users || {})[uid] || null;
-            var names = userGroupNames(user);
-            var gText = names.length ? names.join(', ') : '-';
-            if (cells[1].getAttribute('data-nt-group') !== gText) {
-                cells[1].setAttribute('data-nt-group', gText);
-                cells[1].textContent = gText;
-                if (names.length > 0) cells[1].title = names.join(', ');
-            }
-            if (cells.length >= 4) {
-                var wantRole = roleLabel(user);
-                var plink = cells[3].querySelector('a');
-                var pspan = cells[3].querySelector('span');
-                if (plink) {
-                    if (plink.textContent.trim() !== wantRole) plink.textContent = wantRole;
-                } else if (pspan) {
-                    if (pspan.textContent.trim() !== wantRole) pspan.textContent = wantRole;
-                } else if (cells[3].textContent.trim() !== wantRole) {
-                    cells[3].textContent = wantRole;
-                }
-            }
-        }
-    }
-
-    function processUserDetail() {
-        var p30 = document.getElementById('p30');
-        if (!p30) return;
-        // Do not skip while p30 is hidden: gotoUser() renders p30html/p30html2/p30html3
-        // before go(30) reveals the panel, so the QH hook must clean them synchronously
-        // while hidden to avoid a flash of the native details when the panel appears.
-        var user = window.currentUser;
-        if (!user) return;
-        var box = document.getElementById('p30html');
-        if (box) {
-            var rows = Array.prototype.slice.call(box.querySelectorAll('.row.mb-1'));
-            var byLabel = {};
-            rows.forEach(function (row) {
-                var first = row.children && row.children[0];
-                if (!first) return;
-                var t = first.textContent.replace(/\s+/g, ' ').trim();
-                if (t && !byLabel[t]) byLabel[t] = row;
-            });
-            // hide every info row + other action buttons (Notes/SMS/Message/Email/Notify/Chat)
-            rows.forEach(function (row) { if (row.style.display !== 'none') row.style.display = 'none'; });
-            Array.prototype.forEach.call(box.querySelectorAll('input[type=button], input[type=submit], button'), function (b) { if (b.style.display !== 'none') b.style.display = 'none'; });
-
-            var container = rows.length ? rows[0].parentNode : null;
-            var userRow = byLabel['User'] || null;
-            if (!userRow && container) { userRow = makeRow('User', esc(user.name || '')); }
-            var emailRow = byLabel['Email'] || null;
-            var roleRow = byLabel['Server Rights'] || byLabel['Role'] || null;
-            if (!roleRow && container) { roleRow = makeRow('Role', esc(roleLabel(user))); }
-            var creationRow = byLabel['Creation'] || null;
-            if (!creationRow && container) { creationRow = makeRow('Creation', esc(fmtDate(user.creation))); }
-            var lastRow = byLabel['Last Login'] || byLabel['Last login'] || null;
-            if (!lastRow && container) { lastRow = makeRow('Last Login', esc(fmtDate(user.login))); }
-            var groupRow = byLabel['Device Groups'] || byLabel['Device Group'] || null;
-            if (!groupRow && container) { groupRow = makeRow('Device Group', '-'); }
-
-            var groups = userGroupNames(user);
-            var groupText = groups.length ? groups.join(', ') : '-';
-            if (groupRow) {
-                setRowLabel(groupRow, 'Device Group');
-                var gv = groupRow.children && groupRow.children[1];
-                if (gv && gv.textContent.trim() !== groupText) gv.textContent = groupText;
-            }
-            if (userRow) {
-                setRowLabel(userRow, 'User');
-                var uv = userRow.children && userRow.children[1];
-                if (uv && uv.textContent.trim() !== String(user.name || '')) uv.textContent = user.name || '';
-            }
-            if (roleRow) {
-                setRowLabel(roleRow, 'Role');
-                var rv = roleRow.children && roleRow.children[1];
-                if (rv) {
-                    var wantRole = roleLabel(user);
-                    if (!canEditUserRoles()) {
-                        // Non-admins see a plain role label, never the native permissions dialog.
-                        if ((rv.getAttribute('data-nt-role-plain') !== wantRole) || rv.querySelector('span[onclick],select')) {
-                            rv.innerHTML = '';
-                            rv.textContent = wantRole;
-                            rv.setAttribute('data-nt-role-plain', wantRole);
-                        }
-                    } else {
-                        var uid = String(user._id || '');
-                        var roleSelect = rv.querySelector('select.nt-role-select');
-                        if (!roleSelect || (roleSelect.getAttribute('data-nt-uid') !== uid)) {
-                            rv.innerHTML = '';
-                            roleSelect = document.createElement('select');
-                            roleSelect.className = 'form-select nt-role-select';
-                            roleSelect.setAttribute('aria-label', 'User role');
-                            roleSelect.setAttribute('data-nt-uid', uid);
-                            [['administrator', 'Administrator'], ['user', 'User'], ['auditor', 'Auditor']].forEach(function (pair) {
-                                var opt = document.createElement('option');
-                                opt.value = pair[0];
-                                opt.textContent = pair[1];
-                                roleSelect.appendChild(opt);
-                            });
-                            roleSelect.addEventListener('change', function () {
-                                var key = roleSelect.value;
-                                if ((typeof window.meshserver === 'undefined') || (window.meshserver == null) || (typeof window.meshserver.send !== 'function')) return;
-                                var newValue = roleValue(key);
-                                var targetUid = String(user._id || '');
-                                roleSelect.setAttribute('data-nt-pending', key);
-                                roleSelect.disabled = true;
-                                var st = rv.querySelector('.nt-role-status');
-                                if (st) st.textContent = 'Saving…';
-                                // MeshCentral's accountchange event refreshes users[] but not the
-                                // currentUser object reference, so keep the detail view in sync.
-                                if (window.currentUser && (String(window.currentUser._id || '') === targetUid)) window.currentUser.siteadmin = newValue;
-                                if (window.users && window.users[user._id]) window.users[user._id].siteadmin = newValue;
-                                if (user && (typeof user === 'object')) user.siteadmin = newValue;
-                                window.meshserver.send({ action: 'edituser', id: user._id, siteadmin: newValue });
-                                // If the server rejects the change, restore the current role instead of leaving the UI stuck.
-                                window.setTimeout(function () {
-                                    if (!roleSelect.parentNode || (roleSelect.getAttribute('data-nt-pending') !== key)) return;
-                                    var cur = roleKey((window.currentUser && String(window.currentUser._id) === uid) ? window.currentUser.siteadmin : user.siteadmin);
-                                    if (cur === key) return;
-                                    roleSelect.removeAttribute('data-nt-pending');
-                                    roleSelect.value = cur;
-                                    var selfEdit = uid === String((window.userinfo && window.userinfo._id) || '');
-                                    roleSelect.disabled = selfEdit;
-                                    var st2 = rv.querySelector('.nt-role-status');
-                                    if (st2) st2.textContent = 'Not saved';
-                                }, 3500);
-                            });
-                            rv.appendChild(roleSelect);
-                            var roleStatus = document.createElement('span');
-                            roleStatus.className = 'nt-role-status';
-                            roleStatus.setAttribute('aria-live', 'polite');
-                            rv.appendChild(roleStatus);
-                        }
-                        var selfEdit = uid === String((window.userinfo && window.userinfo._id) || '');
-                        var currentKey = roleKey(user.siteadmin);
-                        var pending = roleSelect.getAttribute('data-nt-pending');
-                        var roleStatusEl = rv.querySelector('.nt-role-status');
-                        if (pending) {
-                            if (currentKey === pending) {
-                                roleSelect.removeAttribute('data-nt-pending');
-                                roleSelect.value = currentKey;
-                                roleSelect.disabled = selfEdit;
-                                if (roleStatusEl) {
-                                    roleStatusEl.textContent = 'Saved';
-                                    window.setTimeout(function () { if (roleStatusEl.textContent === 'Saved') roleStatusEl.textContent = ''; }, 2000);
-                                }
-                            } else {
-                                roleSelect.disabled = true;
-                            }
-                        } else {
-                            roleSelect.disabled = selfEdit;
-                            if (document.activeElement !== roleSelect && (roleSelect.value !== currentKey)) roleSelect.value = currentKey;
-                        }
-                        roleSelect.title = selfEdit ? 'You cannot change your own role' : ('Change role for ' + (user.name || user.email || 'this user'));
-                    }
-                }
-            }
-            if (creationRow) setRowLabel(creationRow, 'Creation');
-            if (lastRow) setRowLabel(lastRow, 'Last Login');
-            var ordered = [userRow, emailRow, roleRow, creationRow, lastRow, groupRow].filter(Boolean);
-            if (container) ordered.forEach(function (row) { if (row.parentNode !== container) container.appendChild(row); row.style.display = ''; });
-        }
-        // Remove the "User Group Memberships" table (and its Add User Group button) from p30html2.
-        var perms = document.getElementById('p30html2');
-        if (perms) {
-            Array.prototype.slice.call(perms.querySelectorAll('table')).forEach(function (tbl) {
-                var head = tbl.querySelector('th');
-                if (head && /User Group Memberships/i.test(head.textContent)) {
-                    var prev = tbl.previousElementSibling;
-                    if (prev && /p30showAddUserGroupDialog/.test(prev.getAttribute('onclick') || '')) prev.remove();
-                    tbl.remove();
-                }
-            });
-            Array.prototype.slice.call(perms.querySelectorAll('button')).forEach(function (b) {
-                if (/p30showAddUserGroupDialog/.test(b.getAttribute('onclick') || '')) b.remove();
-            });
-            Array.prototype.slice.call(perms.querySelectorAll('a')).forEach(function (a) {
-                if (/p30showAddUserGroupDialog/.test(a.getAttribute('onclick') || '')) a.remove();
-            });
-        }
-        // Remove "Previous Logins" link from p30html3.
-        var actions = document.getElementById('p30html3');
-        if (actions) {
-            Array.prototype.slice.call(actions.querySelectorAll('a')).forEach(function (a) {
-                if (/p30viewPreviousLogins/.test(a.getAttribute('onclick') || '')) a.remove();
-            });
-        }
-    }
-
-    function installQHHook() {
-        if (window.__ntUsersQHHooked || typeof window.QH !== 'function') return;
-        window.__ntUsersQHHooked = true;
-        var origQH = window.QH;
-        window.QH = function (id, html) {
-            var res = origQH.apply(this, arguments);
-            try {
-                if (id === 'p30html' || id === 'p30html2' || id === 'p30html3') processUserDetail();
-                else if (id === 'p3users') processUsersList();
-            } catch (e) { }
-            return res;
-        };
-    }
-    function tick() {
-        if (!document.body || document.body.classList.contains('login')) return;
-        installQHHook();
-        try { processUsersList(); } catch (e) { }
-        try { processUserDetail(); } catch (e) { }
-    }
-    installQHHook();
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', tick);
-    else tick();
-    window.setInterval(tick, 400);
+    if (typeof window.ntScheduleUi === 'function') window.ntScheduleUi(install, 1500);
+    else window.setInterval(function () { if (document.hidden) return; install(); }, 1500);
 }());
 
 /* ============================================================
@@ -8176,7 +9959,7 @@
 
         if (successDialog) {
             window.__ntMfaSetupSuccess = true;
-            document.body.classList.add('nt-mfa-required');
+            if (!document.body.classList.contains('nt-mfa-required')) document.body.classList.add('nt-mfa-required');
             wireLogoutOnSuccess();
             return;
         }
@@ -8184,21 +9967,21 @@
         if (hasMfa()) {
             if (window.__ntMfaSetupSuccess) {
                 // Keep the page hidden behind the success popup until OK logs out.
-                document.body.classList.add('nt-mfa-required');
+                if (!document.body.classList.contains('nt-mfa-required')) document.body.classList.add('nt-mfa-required');
                 if (!modalIsOpen()) { window.location.href = logoutUrl(); return; }
                 wireLogoutOnSuccess();
-            } else {
+            } else if (document.body.classList.contains('nt-mfa-required')) {
                 document.body.classList.remove('nt-mfa-required');
             }
             return;
         }
 
         if (!forced) {
-            document.body.classList.remove('nt-mfa-required');
+            if (document.body.classList.contains('nt-mfa-required')) document.body.classList.remove('nt-mfa-required');
             return;
         }
 
-        document.body.classList.add('nt-mfa-required');
+        if (!document.body.classList.contains('nt-mfa-required')) document.body.classList.add('nt-mfa-required');
         if (Number(window.xxcurrentView) !== 2 && typeof window.go === 'function') {
             try { window.go(2); } catch (e) { }
             return; // wait until My Account view is set, then open the popup
@@ -8222,7 +10005,8 @@
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', check);
     else check();
-    window.setInterval(check, 180);
+    window.setInterval(function () { if (document.hidden) return; check(); }, 180);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) { try { check(); } catch (ignore) { } } });
 }());
 
 /* ============================================================
@@ -8258,7 +10042,7 @@
                 '<div class="nt-mfa-native-secret">Secret <img src="images/link4.png" height="10" width="10" title="Copy Secret to clipboard" style="cursor:pointer" onclick="d2CopySecretToClip()">' +
                 '<br><code id="d2optsecret" secret="' + safeSecret + '">' + secretHtml + '</code></div>' +
                 '<div class="nt-mfa-native-token-label">Enter the 6-digit code from your authenticator app:</div>' +
-                '<input id="d2otpauthinput" class="form-control nt-mfa-native-token" type="text" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]*" maxlength="6" onkeypress="return (event.keyCode == 8) || (event.charCode >= 48 && event.charCode <= 57)" onkeyup="account_addOtpCheck(event)" onkeydown="account_addOtpCheck()">' +
+                '<input id="d2otpauthinput" class="form-control nt-mfa-native-token" aria-label="6-digit authenticator code" type="text" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]*" maxlength="6" onkeypress="return (event.keyCode == 8) || (event.charCode >= 48 && event.charCode <= 57)" onkeyup="account_addOtpCheck(event)" onkeydown="account_addOtpCheck()">' +
             '</div>' +
             '<div class="nt-mfa-native-qr"><div id="qrcode"></div></div>' +
         '</div>';
@@ -8283,7 +10067,8 @@
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', upgradeNativeMfaDialog);
     else upgradeNativeMfaDialog();
-    window.setInterval(upgradeNativeMfaDialog, 200);
+    if (typeof window.ntScheduleUi === 'function') window.ntScheduleUi(upgradeNativeMfaDialog, 200);
+    else window.setInterval(function () { if (document.hidden) return; upgradeNativeMfaDialog(); }, 200);
 }());
 
 /* ============================================================
@@ -8387,7 +10172,7 @@
         stopPendingTicker();
         if (!currentPendingUntil()) return;
         updatePendingCountdown();
-        state.pendingTicker = window.setInterval(updatePendingCountdown, 1000);
+        state.pendingTicker = window.setInterval(function () { if (document.hidden) return; updatePendingCountdown(); }, 1000);
     }
 
     function defaultSyslogForm() {
@@ -8438,7 +10223,7 @@
                     '<p>Host network and time synchronization, storage retention and syslog forwarding. All changes require a full administrator account.</p></div>' +
                     '<div class="nt-vault-head-right"><div class="nt-vault-head-actions">' +
                         '<button type="button" class="nt-vault-btn" data-nt-settings="refresh"><i class="fa-solid fa-rotate"></i> Refresh</button>' +
-                        '<button type="button" class="nt-vault-btn nt-vault-close" data-nt-settings="close" title="Close">×</button>' +
+                        '<button type="button" class="nt-vault-btn nt-vault-close" data-nt-settings="close" title="Close" aria-label="Close settings">×</button>' +
                     '</div></div>' +
                 '</header>' +
                 '<div id="ntSettingsBody" class="nt-vault-body"></div>';
@@ -8452,7 +10237,10 @@
 
     function showPanel(tab) {
         if (!isFullAdmin()) return;
+        try {
+        window.ntPanelIsolation.begin();
         state.open = true;
+        window.ntNavigationRevision = (window.ntNavigationRevision || 0) + 1;
         if (tab) state.tab = tab;
         try { if (typeof window.ntHideLiveSessions === 'function') window.ntHideLiveSessions(); } catch (e) { }
         try { if (typeof window.ntAccessHidePanel === 'function') window.ntAccessHidePanel(false); } catch (e) { }
@@ -8462,21 +10250,36 @@
         var nav = document.getElementById(NAV_ID); if (nav) nav.classList.add('nt-active', 'is-active');
         var panel = ensurePanel();
         var rail = document.getElementById('page_leftbar');
-        var left = 78;
-        if (rail) { var rr = rail.getBoundingClientRect(); if (rr && rr.width > 40) left = Math.round(rr.right); }
+        var left = window.innerWidth <= 850 ? 0 : 78;
+        if (rail) {
+            var rr = rail.getBoundingClientRect();
+            var railStyle = window.getComputedStyle ? window.getComputedStyle(rail) : null;
+            var railHidden = !rr || (rr.width <= 40) || !!(railStyle && (railStyle.display === 'none' || railStyle.visibility === 'hidden'));
+            if (window.innerWidth <= 850 || railHidden) left = 0;
+            else left = Math.round(rr.right);
+        }
         panel.style.left = left + 'px';
         panel.style.display = 'flex';
+        window.ntPanelIsolation.shown(panel);
+        try { if (typeof window.ntSyncActiveNav === 'function') window.ntSyncActiveNav(NAV_ID); } catch (e) { }
         load(true);
+        } catch (error) {
+            try { window.ntPanelIsolation.abort(); } catch (ignored) { }
+            throw error;
+        } finally { try { window.ntPanelIsolation.finish(); } catch (ignored) { } }
     }
     function hidePanel(clearNav) {
         state.open = false;
         stopPendingTicker();
         var panel = document.getElementById(PANEL_ID);
+        window.ntPanelIsolation.beforeHide(panel, NAV_ID);
         if (panel) panel.style.display = 'none';
+        window.ntPanelIsolation.hidden();
         var nav = document.getElementById(NAV_ID);
         if (nav) nav.classList.remove('nt-active', 'is-active', 'lbbuttonsel', 'lbbuttonsel2');
         if (clearNav === true) { try { if (typeof window.ntClearActiveNav === 'function') window.ntClearActiveNav(); } catch (e) { } }
     }
+    window.ntPanelIsolation.register(PANEL_ID, function () { hidePanel(false); }, function () { state.open = false; });
     window.ntSettingsShowPanel = showPanel;
     window.ntSettingsHidePanel = hidePanel;
 
@@ -8500,13 +10303,14 @@
         if (state.loading && !state.data) { body.innerHTML = '<div class="nt-vault-empty"><i class="fa-solid fa-spinner fa-spin"></i> Loading settings…</div>'; return; }
         var data = state.data || {};
         var tabs = [['network', 'Network', 'fa-network-wired'], ['retention', 'Retention', 'fa-hard-drive'], ['syslog', 'Syslog', 'fa-satellite-dish']];
-        var html = '<div class="nt-settings-tabs-row"><div class="nt-vault-tabs">';
+        var html = '<div class="nt-settings-tabs-row"><div class="nt-vault-tabs" role="tablist" aria-label="Settings sections">';
         tabs.forEach(function (t) {
-            html += '<button type="button" class="nt-vault-tab' + (state.tab === t[0] ? ' is-active' : '') + '" data-nt-settings="tab" data-tab="' + t[0] + '"><i class="fa-solid ' + t[2] + '"></i> ' + t[1] + '</button>';
+            var selected = state.tab === t[0];
+            html += '<button type="button" role="tab" id="ntSettingsTab-' + t[0] + '" aria-selected="' + (selected ? 'true' : 'false') + '" aria-controls="ntSettingsTabPanel" class="nt-vault-tab' + (selected ? ' is-active' : '') + '" data-nt-settings="tab" data-tab="' + t[0] + '"><i class="fa-solid ' + t[2] + '"></i> ' + t[1] + '</button>';
         });
         html += '</div>';
         if (state.notice) html += '<div class="nt-vault-notice ' + (state.noticeType === 'ok' ? 'is-ok' : (state.noticeType === 'error' ? 'is-error' : '')) + '">' + esc(state.notice) + '</div>';
-        html += '</div><div class="nt-settings-scroll">';
+        html += '</div><div class="nt-settings-scroll" id="ntSettingsTabPanel" role="tabpanel" aria-labelledby="ntSettingsTab-' + esc(state.tab) + '">';
         if (state.tab === 'retention') html += renderRetention(data);
         else if (state.tab === 'syslog') html += renderSyslog(data);
         else html += renderNetwork(data);
@@ -8525,7 +10329,7 @@
         return '<div class="nt-settings-error-banner"><i class="fa-solid fa-triangle-exclamation"></i> Host network status unavailable: ' + esc(msg) + '</div>';
     }
     function renderDnsRow(value) {
-        return '<div class="nt-settings-dns-row"><input type="text" class="nt-settings-dns-input" autocomplete="off" spellcheck="false" placeholder="10.20.30.1" value="' + esc(value || '') + '"><button type="button" class="nt-settings-icon-btn" data-nt-settings="dns-remove" title="Remove DNS server"><i class="fa-solid fa-xmark"></i></button></div>';
+        return '<div class="nt-settings-dns-row"><input type="text" class="nt-settings-dns-input" aria-label="DNS server" autocomplete="off" spellcheck="false" placeholder="10.20.30.1" value="' + esc(value || '') + '"><button type="button" class="nt-settings-icon-btn" data-nt-settings="dns-remove" title="Remove DNS server" aria-label="Remove DNS server"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></div>';
     }
     function renderNetwork(data) {
         var n = data.network || {};
@@ -8545,11 +10349,11 @@
             var dnsRows = '';
             dns.forEach(function (v) { dnsRows += renderDnsRow(v); });
             h += '<div class="nt-settings-kv">' +
-                '<div class="nt-settings-kv-item" id="ntNetHostnameItem"><span>Hostname</span><div class="nt-settings-kv-edit"><b id="ntNetHostnameDisplay">' + esc(n.hostname || '—') + '</b><input id="ntNetHostnameInput" class="nt-settings-inline-input" type="text" autocomplete="off" spellcheck="false" value="' + esc(n.hostname || '') + '" placeholder="nt-meshcentral"><button type="button" class="nt-settings-icon-btn" data-nt-settings="edit-hostname" title="Edit hostname"><i class="fa-solid fa-pen"></i></button></div></div>' +
-                '<div class="nt-settings-kv-item" id="ntNetAddressItem"><span>Address</span><div class="nt-settings-kv-edit"><b id="ntNetAddressDisplay">' + esc((n.addresses && n.addresses.join(', ')) || '—') + '</b><input id="ntNetAddressInput" class="nt-settings-inline-input" type="text" autocomplete="off" spellcheck="false" value="' + esc((n.addresses && n.addresses[0]) || '') + '" placeholder="192.0.2.10/24"><button type="button" class="nt-settings-icon-btn" data-nt-settings="edit-address" title="Edit address"><i class="fa-solid fa-pen"></i></button></div></div>' +
+                '<div class="nt-settings-kv-item" id="ntNetHostnameItem"><span>Hostname</span><div class="nt-settings-kv-edit"><b id="ntNetHostnameDisplay">' + esc(n.hostname || '—') + '</b><input id="ntNetHostnameInput" class="nt-settings-inline-input" aria-label="Hostname" type="text" autocomplete="off" spellcheck="false" value="' + esc(n.hostname || '') + '" placeholder="nt-meshcentral"><button type="button" class="nt-settings-icon-btn" data-nt-settings="edit-hostname" title="Edit hostname" aria-label="Edit hostname"><i class="fa-solid fa-pen" aria-hidden="true"></i></button></div></div>' +
+                '<div class="nt-settings-kv-item" id="ntNetAddressItem"><span>Address</span><div class="nt-settings-kv-edit"><b id="ntNetAddressDisplay">' + esc((n.addresses && n.addresses.join(', ')) || '—') + '</b><input id="ntNetAddressInput" class="nt-settings-inline-input" aria-label="Address" type="text" autocomplete="off" spellcheck="false" value="' + esc((n.addresses && n.addresses[0]) || '') + '" placeholder="192.0.2.10/24"><button type="button" class="nt-settings-icon-btn" data-nt-settings="edit-address" title="Edit address" aria-label="Edit address"><i class="fa-solid fa-pen" aria-hidden="true"></i></button></div></div>' +
                 '</div>';
             h += '<label class="nt-settings-field">Gateway<input id="ntSettingsGateway" type="text" autocomplete="off" spellcheck="false" value="' + esc(n.gateway || '') + '" placeholder="10.20.30.1"></label>' +
-                '<div class="nt-settings-field"><div class="nt-settings-field-head"><span>DNS servers</span><button type="button" class="nt-settings-icon-btn" data-nt-settings="dns-add" title="Add DNS server"><i class="fa-solid fa-plus"></i></button></div><div id="ntSettingsDnsList" class="nt-settings-dns-list">' + dnsRows + '</div></div>' +
+                '<div class="nt-settings-field"><div class="nt-settings-field-head"><span>DNS servers</span><button type="button" class="nt-settings-icon-btn" data-nt-settings="dns-add" title="Add DNS server" aria-label="Add DNS server"><i class="fa-solid fa-plus" aria-hidden="true"></i></button></div><div id="ntSettingsDnsList" class="nt-settings-dns-list">' + dnsRows + '</div></div>' +
                 '<p class="nt-settings-hint">Use + to add another DNS server box below (maximum 8). Enter a valid hostname, IPv4/CIDR address, gateway and DNS servers.</p>' +
                 '<div class="nt-settings-actions"><button type="button" class="nt-vault-btn is-primary" data-nt-settings="network-apply"><i class="fa-solid fa-floppy-disk"></i> Apply</button>' +
                 '<span class="nt-settings-hint">Previous network settings are restored automatically after ' + esc(Number(n.rollbackSeconds || data.rollbackSeconds || 180)) + ' seconds unless confirmed.</span></div>';
@@ -8638,7 +10442,7 @@
             '<p>Send selected event categories to remote syslog collectors over UDP or TCP (RFC 5424 style with a JSON payload).</p></div>' +
             '<button type="button" class="nt-vault-btn is-primary" data-nt-settings="syslog-new"><i class="fa-solid fa-plus"></i> New destination</button></div>';
         if (dests.length === 0) {
-            h += '<div class="nt-settings-empty"><i class="fa-solid fa-satellite-dish"></i><strong>No syslog destinations configured</strong><p>Add a collector on the right to start forwarding selected event categories.</p></div>';
+            h += '<div class="nt-settings-empty"><i class="fa-solid fa-satellite-dish"></i><strong>No syslog destinations configured</strong><p>Use the destination form to start forwarding selected event categories.</p></div>';
         } else {
             h += '<div class="nt-settings-table-wrap"><table class="nt-vault-table nt-settings-syslog-table"><thead><tr><th>Name</th><th>Destination</th><th>Transport</th><th>Events</th><th>Status</th><th></th></tr></thead><tbody>';
             dests.forEach(function (d) {
@@ -8715,7 +10519,7 @@
             if (dnsList.querySelectorAll('.nt-settings-dns-row').length >= 8) { showNoticeOnly('Maximum 8 DNS servers.', 'error'); return; }
             var row = document.createElement('div');
             row.className = 'nt-settings-dns-row';
-            row.innerHTML = '<input type="text" class="nt-settings-dns-input" autocomplete="off" spellcheck="false" placeholder="10.20.30.1"><button type="button" class="nt-settings-icon-btn" data-nt-settings="dns-remove" title="Remove DNS server"><i class="fa-solid fa-xmark"></i></button>';
+            row.innerHTML = '<input type="text" class="nt-settings-dns-input" aria-label="DNS server" autocomplete="off" spellcheck="false" placeholder="10.20.30.1"><button type="button" class="nt-settings-icon-btn" data-nt-settings="dns-remove" title="Remove DNS server" aria-label="Remove DNS server"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>';
             dnsList.appendChild(row);
             var newInput = row.querySelector('input');
             if (newInput) newInput.focus();
@@ -8923,7 +10727,7 @@
         var prev = window.go;
         window.go = function () {
             try { hidePanel(false); } catch (e) { }
-            return prev.apply(this, arguments);
+            try { return prev.apply(this, arguments); } finally { try { window.ntPanelIsolation.nativeNavigationComplete(); } catch (ignored) { } }
         };
     }
     function bindCloseOn(id) {
@@ -8943,11 +10747,11 @@
             if (!ref || !ref.parentNode) return;
             nav = document.createElement('a');
             nav.id = NAV_ID;
-            nav.className = 'nav-link text-center text-white';
+            nav.className = 'nav-link text-center text-white nt-has-nav-text';
             nav.href = '#';
             nav.title = 'Settings';
             nav.setAttribute('aria-label', 'Settings');
-            nav.innerHTML = '<i class="fa-solid fa-gear me-2"></i>';
+            nav.innerHTML = '<i class="fa-solid fa-gear me-2"></i><span class="nt-nav-text">Settings</span>';
             ref.parentNode.insertBefore(nav, ref.nextSibling);
         }
         if (nav.getAttribute('data-nt-settings-bound') !== '1') {
@@ -8960,17 +10764,26 @@
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install);
     else install();
-    window.setInterval(install, 250);
+    if (typeof window.ntScheduleUi === 'function') window.ntScheduleUi(install, 250);
+    else window.setInterval(function () { if (document.hidden) return; install(); }, 250);
 }());
 
-/* Connect appearance: shared preference; operator theme is rolled out first. */
+/* Connect appearance: shared preference; operator theme is rolled out first.
+   Full administrators enable both the Connect dark theme and the admin dark
+   preview; non-admins never receive the admin preview class. */
 (function installConnectAppearance() {
     'use strict';
     var key = 'connect-ui-appearance';
     var dark = false;
     try { dark = localStorage.getItem(key) === 'dark'; } catch (ignore) { }
+    function isFullAdmin() {
+        return !!(window.userinfo && Number(window.userinfo.siteadmin) === 0xFFFFFFFF);
+    }
     function apply() {
+        if (!document.body) return;
+        var adminDark = dark && isFullAdmin();
         document.body.classList.toggle('nt-connect-dark', dark);
+        document.body.classList.toggle('nt-admin-dark-preview', adminDark);
         var button = document.getElementById('ntConnectAppearance');
         if (!button) return;
         button.textContent = dark ? 'Light' : 'Dark';
@@ -8988,7 +10801,9 @@
             try { localStorage.setItem(key, dark ? 'dark' : 'light'); } catch (ignore) { }
             apply();
         });
-        header.insertBefore(button, header.firstChild);
+        var clock = document.getElementById('ntFooterClock');
+        if (clock && clock.parentNode === header) header.insertBefore(button, clock.nextSibling);
+        else header.insertBefore(button, header.firstChild);
         apply();
     }
     function start() {
@@ -8996,6 +10811,256 @@
         apply();
         mount();
     }
+    window.ntApplyConnectAppearance = apply;
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
     else start();
+}());
+
+/* Select All button state announcement. Native selection behavior is untouched. */
+(function () {
+    'use strict';
+    var lastPressed = null;
+    var region = null;
+    function ensureRegion() {
+        if (region && region.isConnected) return region;
+        region = document.getElementById('ntSelectAllAnnouncement');
+        if (!region) {
+            region = document.createElement('span');
+            region.id = 'ntSelectAllAnnouncement';
+            region.className = 'visually-hidden';
+            region.setAttribute('role', 'status');
+            region.setAttribute('aria-live', 'polite');
+            region.setAttribute('aria-atomic', 'true');
+            document.body.appendChild(region);
+        }
+        return region;
+    }
+    function sync() {
+        if (!document.body || document.body.classList.contains('login')) return;
+        var button = document.getElementById('SelectAllButton');
+        if (!button) return;
+        var live = ensureRegion();
+        var pressed = String(button.value || '').toLowerCase() === 'select none';
+        if (button.getAttribute('aria-pressed') !== (pressed ? 'true' : 'false')) {
+            button.setAttribute('aria-pressed', pressed ? 'true' : 'false');
+        }
+        if (lastPressed !== null && lastPressed !== pressed) {
+            live.textContent = pressed
+                ? 'Devices selected. Select All is now Select None.'
+                : 'Selection cleared. Select All is now Select All.';
+        }
+        lastPressed = pressed;
+    }
+    function hookSelectAllValue() {
+        var button = document.getElementById('SelectAllButton');
+        if (!button || button.__ntSelectAllSyncHooked) return;
+        try {
+            var owner = button, descriptor;
+            while (owner && !(descriptor = Object.getOwnPropertyDescriptor(owner, 'value'))) owner = Object.getPrototypeOf(owner);
+            if (!descriptor || !descriptor.get || !descriptor.set) return;
+            Object.defineProperty(button, 'value', {
+                configurable: true,
+                enumerable: descriptor.enumerable,
+                get: function () { return descriptor.get.call(this); },
+                set: function (value) {
+                    descriptor.set.call(this, value);
+                    try { sync(); } catch (ignore) { }
+                }
+            });
+            button.__ntSelectAllSyncHooked = true;
+        } catch (ignore) { }
+    }
+    function hookNativeFunction(name, key, callback) {
+        var registry = window.__ntNativeFunctionHooks || (window.__ntNativeFunctionHooks = {});
+        var record = registry[name];
+        if (!record) {
+            record = { original: null, callbacks: {}, wrapper: null };
+            registry[name] = record;
+        }
+        record.callbacks[key] = callback;
+        var target = window[name];
+        if (typeof target !== 'function') return;
+        if (target === record.wrapper) return;
+        if (target.__ntNativeHookRecord) {
+            target.__ntNativeHookRecord.callbacks[key] = callback;
+            registry[name] = target.__ntNativeHookRecord;
+            return;
+        }
+        var original = target;
+        var wrapper = function () {
+            var context = this;
+            var args = arguments;
+            var result = original.apply(context, args);
+            var callbacks = record.callbacks;
+            Object.keys(callbacks).forEach(function (callbackKey) {
+                try { callbacks[callbackKey](result, context, args); } catch (ignore) { }
+            });
+            return result;
+        };
+        wrapper.__ntNativeHookRecord = record;
+        record.original = original;
+        record.wrapper = wrapper;
+        window[name] = wrapper;
+    }
+
+    function onNativeSelectAllUpdate() {
+        try { sync(); } catch (ignore) { }
+    }
+
+    function hookNativeUpdate() {
+        hookNativeFunction('p1updateInfo', 'ntSelectAllAnnouncement', onNativeSelectAllUpdate);
+    }
+    function install() {
+        if (!document.body || document.body.classList.contains('login')) return;
+        hookSelectAllValue();
+        hookNativeUpdate();
+        sync();
+    }
+    document.addEventListener('click', function () { window.setTimeout(sync, 0); }, true);
+    document.addEventListener('change', function () { window.setTimeout(sync, 0); }, true);
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install);
+    else install();
+    if (typeof window.ntScheduleUi === 'function') window.ntScheduleUi(install, 250);
+    else window.setInterval(function () { if (document.hidden) return; install(); }, 250);
+}());
+
+/* Give the built-in two-factor reminder a meaningful status instead of a
+   page-load timestamp, and repair blank or invalid notification timestamps. */
+(function () {
+    'use strict';
+    function syncNotificationTimestamps() {
+        if (!document.body || document.body.classList.contains('login')) return;
+        var box = document.getElementById('notifiyBox');
+        if (!box || typeof box.querySelectorAll !== 'function') return;
+        Array.prototype.forEach.call(box.querySelectorAll('.notification'), function (row) {
+            var label = row.querySelector('[data-notification-action="select"]');
+            var text = label ? String(label.textContent || '') : String(row.textContent || '');
+            var stamp = null;
+            for (var i = row.children.length - 1; i >= 0; i--) {
+                if (row.children[i].tagName === 'DIV') { stamp = row.children[i]; break; }
+            }
+            if (!stamp) return;
+            var current = String(stamp.textContent || '').trim();
+            if (/two-factor backup codes/i.test(text)) {
+                if (stamp.textContent !== 'Action required') stamp.textContent = 'Action required';
+                var title = 'Action required: two-factor authentication backup codes are not configured.';
+                if (row.getAttribute('title') !== title) row.setAttribute('title', title);
+            } else if (!current || /invalid date/i.test(current)) {
+                if (stamp.textContent !== 'Time unavailable') stamp.textContent = 'Time unavailable';
+            }
+        });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', syncNotificationTimestamps);
+    else syncNotificationTimestamps();
+    if (typeof window.ntScheduleUi === 'function') window.ntScheduleUi(syncNotificationTimestamps, 500);
+    else window.setInterval(function () { if (document.hidden) return; syncNotificationTimestamps(); }, 500);
+}());
+
+/* Full-admin shell decoration. The original navigation nodes, handlers and
+ * permission-controlled visibility remain owned by MeshCentral. */
+(function () {
+    'use strict';
+    function syncAdminShell() {
+        if (!document.body || (document.body.classList && document.body.classList.contains('login'))) return;
+        var classes = document.body.classList;
+        var isAuditor = !!(window.userinfo && Number(window.userinfo.siteadmin) === 2560);
+        var isOperator = !!(classes && classes.contains('nt-operator-view'));
+        var isFullAdmin = !!(window.userinfo && Number(window.userinfo.siteadmin) === 0xFFFFFFFF);
+        var brandId = isAuditor ? 'ntAuditorBrand' : (isOperator ? 'ntOperatorBrand' : null);
+        ['ntOperatorBrand', 'ntAuditorBrand'].forEach(function (id) {
+            var stale = id !== brandId && document.getElementById(id);
+            if (stale && stale.parentNode) stale.parentNode.removeChild(stale);
+        });
+        if (!isFullAdmin) {
+            ['ntAdminBrand', 'ntAdminNavWorkspace', 'ntAdminNavManage', 'ntAdminBreadcrumb'].forEach(function (id) {
+                var staleAdminNode = document.getElementById(id);
+                if (staleAdminNode && staleAdminNode.parentNode) staleAdminNode.parentNode.removeChild(staleAdminNode);
+            });
+        }
+        if (brandId === 'ntAuditorBrand') {
+            var auditRail = document.getElementById('page_leftbar');
+            if (auditRail && !document.getElementById('ntAuditorBrand')) {
+                var auditorBrand = document.createElement('img');
+                auditorBrand.id = 'ntAuditorBrand';
+                auditorBrand.src = 'images/connect-wordmark-logo-resized.svg';
+                auditorBrand.alt = 'Connect Secure Access';
+                auditRail.insertBefore(auditorBrand, auditRail.firstChild);
+            }
+        } else if (brandId === 'ntOperatorBrand') {
+            var operatorHeader = document.querySelector('#masthead .masthead-left');
+            if (operatorHeader && !document.getElementById(brandId)) {
+                var operatorBrand = document.createElement('img');
+                operatorBrand.id = brandId;
+                operatorBrand.src = 'images/connect-wordmark-logo-resized.svg';
+                operatorBrand.alt = 'Connect Secure Access';
+                operatorHeader.insertBefore(operatorBrand, operatorHeader.firstChild);
+            }
+        }
+        if (!isFullAdmin) return;
+        var rail = document.getElementById('page_leftbar');
+        var masthead = document.getElementById('masthead');
+        if (!rail || !masthead) return;
+        var nav = rail.querySelector('nav');
+        if (!nav) return;
+        if (!document.getElementById('ntAdminBrand')) {
+            var brand = document.createElement('div');
+            brand.id = 'ntAdminBrand';
+            brand.innerHTML = '<img src="images/connect-wordmark-logo-resized.svg" alt="Connect Secure Access">';
+            rail.insertBefore(brand, rail.firstChild);
+        }
+        function placeAdminNavLabel(name, beforeId, afterId, idSuffix) {
+            var id = 'ntAdminNav' + (idSuffix || name);
+            var label = document.getElementById(id);
+            if (!label) {
+                label = document.createElement('div');
+                label.id = id;
+                label.className = 'nt-admin-nav-label';
+            }
+            if (label.textContent !== name) label.textContent = name;
+            var children = nav.children || [];
+            var index = -1;
+            for (var i = 0; i < children.length; i++) if (children[i] === label) { index = i; break; }
+            var before = beforeId ? document.getElementById(beforeId) : null;
+            if (before && before.parentNode === nav) {
+                var beforeIndex = -1;
+                for (var b = 0; b < children.length; b++) if (children[b] === before) { beforeIndex = b; break; }
+                if (index >= 0 && index === beforeIndex - 1) return;
+                nav.insertBefore(label, before);
+                return;
+            }
+            var after = afterId ? document.getElementById(afterId) : null;
+            if (after && after.parentNode === nav) {
+                var afterIndex = -1;
+                for (var a = 0; a < children.length; a++) if (children[a] === after) { afterIndex = a; break; }
+                if (index >= 0 && index === afterIndex + 1) return;
+                var next = children[afterIndex + 1] || null;
+                if (next) nav.insertBefore(label, next);
+                else nav.appendChild(label);
+                return;
+            }
+            if (index === -1) nav.appendChild(label);
+        }
+        placeAdminNavLabel('Workspace', 'LeftMenuMyDevices', null);
+        placeAdminNavLabel('Administration', 'LeftMenuSessionPolicy', 'LeftMenuMyFiles', 'Manage');
+        var crumb = document.getElementById('ntAdminBreadcrumb');
+        if (!crumb) {
+            crumb = document.createElement('nav');
+            crumb.id = 'ntAdminBreadcrumb';
+            crumb.setAttribute('aria-label', 'Breadcrumb');
+            crumb.innerHTML = '<span>Connect</span><span aria-hidden="true"> / </span><strong aria-current="page"></strong>';
+            masthead.insertBefore(crumb, masthead.querySelector('.masthead-right'));
+        }
+        var active = rail.querySelector('.nt-active');
+        var current = crumb.querySelector('strong');
+        var label = active && active.getAttribute('aria-label');
+        if (label && current.textContent !== label) current.textContent = label;
+        if (typeof window.ntSyncTopbarVisibility === 'function') {
+            try { window.ntSyncTopbarVisibility(); } catch (ignoreTopbar) { }
+        }
+    }
+    window.ntSyncAdminShell = syncAdminShell;
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', syncAdminShell);
+    else syncAdminShell();
+    if (typeof window.ntScheduleUi === 'function') window.ntScheduleUi(syncAdminShell, 200);
+    else window.setInterval(function () { if (document.hidden) return; syncAdminShell(); }, 200);
 }());

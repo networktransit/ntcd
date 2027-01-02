@@ -8,18 +8,26 @@ const src = fs.readFileSync('modules/meshcentral/public/scripts/custom.js', 'utf
 const start = src.indexOf('    function checkAccess(kind, ref, callback) {');
 const end = src.indexOf('    window.ntAccessGate = { gateConnect: gateConnect, checkAccess: checkAccess };', start);
 assert(start >= 0 && end > start, 'access gate functions found');
-let elements, calls, alertText, modal, submit, response, transportError, admin, connected;
+let elements, calls, alertText, modal, submit, response, transportError, admin, connected, backdrop, bootstrapModals, modalRevision, navigationRevision, owner, deferred;
 function reset() {
   elements = Object.create(null); calls = []; alertText = ''; modal = ''; submit = null;
-  response = null; transportError = null; admin = false; connected = 0;
+  response = null; transportError = null; admin = false; connected = 0; backdrop = false; bootstrapModals = [];
+  modalRevision = 0; navigationRevision = 0; owner = null; deferred = null;
   for (const id of ['ntAccReqDuration', 'ntAccReqReason', 'ntAccReqTicket', 'ntAccReqStatus', 'idx_dlgOkButton']) {
     elements[id] = { value: '', textContent: '', className: '', addEventListener(type, fn) { this[type] = fn; } };
   }
 }
 const context = {
-  window: { alert(message) { alertText = message; }, setModalContent(id, title, html) { modal = html; }, showModal(id, button, cb) { submit = cb; }, confirm() { return false; } },
-  document: { getElementById(id) { return elements[id] || null; } },
-  api(method, query, body, cb) { calls.push({ method, query, body }); cb(transportError, response); },
+  window: {
+    alert(message) { alertText = message; },
+    setModalContent(id, title, html) { modalRevision++; modal = html; },
+    showModal(id, button, cb) { submit = cb; owner = {}; },
+    ntSharedModalSnapshot() { return { revision: modalRevision, navigation: navigationRevision, owner }; },
+    ntSharedModalCurrent(s) { return !!s && s.revision === modalRevision && s.navigation === navigationRevision && s.owner === owner; },
+    confirm() { return false; }
+  },
+  document: { getElementById(id) { return elements[id] || null; }, querySelector() { return backdrop ? {} : null; }, querySelectorAll() { return bootstrapModals; } },
+  api(method, query, body, cb) { calls.push({ method, query, body }); if (deferred) deferred.push(cb); else cb(transportError, response); },
   esc: x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),
   kindLabel: x => x, durLabel: x => x + ' min', ageLabel: () => 'just now',
   isFullAdmin: () => admin, closeAddModal() {}, setNotice() {}, load() {}, fmtShort: () => 'later',
@@ -51,4 +59,34 @@ response = {autoApproved:true, grant:{expiresAt:123}}; submit(); assert.equal(co
 reset(); elements.ntAccCancelPending = {addEventListener(type, fn) { this[type] = fn; }}; response = { gated: true, target: {kind:'node',ref:'n',name:'D'}, pending: {id: 8, durationMinutes: 60, reason:'Maintenance'} };
 context.gateConnect('node', 'n', 'D', connect); assert.match(modal, /pending approval/); assert.match(modal, /ntAccCancelPending/);
 response = {}; elements.ntAccCancelPending.click(); assert.equal(calls[1].body.action, 'cancel'); assert.equal(calls[1].body.id, 8);
+reset(); response = {gated:true, target:{name:'D'}, policy:{}};
+let checks = 0;
+context.gateConnect('node', 'n', 'D', connect, null, null, () => { checks++; return false; }); assert.equal(checks, 1); assert.equal(modal, '');
+context.gateConnect('node', 'n', 'D', connect, null, null, () => { throw Error('unavailable'); }); assert.equal(modal, '');
+backdrop = true; context.gateConnect('node', 'n', 'D', connect, null, null, () => true); assert.equal(modal, '');
+backdrop = false;
+for (const active of ['show', 'showing', 'hiding']) {
+  bootstrapModals = [{classList:{contains(c) {return c === active;}}, style:{display:''}}];
+  context.gateConnect('node', 'n', 'D', connect, null, null, () => true); assert.equal(modal, '');
+}
+bootstrapModals = [{classList:{contains() {return false;}}, style:{display:'block'}}];
+context.gateConnect('node', 'n', 'D', connect, null, null, () => true); assert.equal(modal, '');
+bootstrapModals = [{classList:{contains() {return false;}}, style:{display:''}}];
+context.window.bootstrap = {Modal:{getInstance() { return {_isTransitioning:true}; }}};
+context.gateConnect('node', 'n', 'D', connect, null, null, () => true); assert.equal(modal, '');
+delete context.window.bootstrap;
+bootstrapModals = []; context.gateConnect('node', 'n', 'D', connect, null, null, () => true); assert.notEqual(modal, '');
+reset(); response = {gated:true, target:{name:'D'}, policy:{}}; backdrop = true;
+context.gateConnect('node', 'n', 'D', connect); assert.notEqual(modal, ''); // Existing callers remain unchanged.
+reset(); deferred = [];
+context.gateConnect('node', 'n', 'D', connect);
+navigationRevision++;
+deferred.shift()(null, {allowed:true});
+assert.equal(connected, 0, 'navigation invalidates a deferred allowed result');
+reset(); deferred = [];
+context.gateConnect('node', 'n', 'D', connect);
+context.window.setModalContent('xxAddAgent', 'Newer', 'new owner');
+context.window.showModal('xxAddAgentModal', 'ok', null);
+deferred.shift()(null, {gated:true, target:{name:'D'}, policy:{}});
+assert.equal(modal, 'new owner', 'a deferred denial cannot replace a newer dialog');
 console.log('Access-gate unit tests passed.');

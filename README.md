@@ -6,6 +6,30 @@ For the target Connect interface, role-specific workflows, and implementation ac
 
 It installs a clean customer instance of NTCD — no production database, secrets, certificates, vault keys or recordings are shipped in this repository.
 
+## Running the automated tests
+
+The repository-root package is **test-only**; it is separate from the installed
+MeshCentral runtime in `templates/package.json`. With Node.js 22 LTS and npm:
+
+```bash
+npm ci --include=dev
+npx playwright install chromium
+node --test tests/*.test.js
+```
+
+On Linux, Chromium may also need system libraries; `npx playwright install
+--with-deps chromium` installs them where supported and may require administrator
+access. The browser tests are required: missing dependencies or a browser are
+errors, not skips. They use the locked Playwright version and Bootstrap 5.3.3
+asset installed by `npm ci --include=dev`; the shared-modal ownership test runs against both
+the normal and minified templates. `npm test` runs the same test command.
+
+For checking a particular already-installed Chrome/Chromium binary, set `CHROME`
+to its absolute path. To compare against an authorized local Bootstrap asset,
+set `BOOTSTRAP_JS` to that file's absolute path; otherwise the pinned npm asset
+is used. Neither override is needed for the commands above. These tests use
+local fixtures and do not deploy or modify a staging server.
+
 ## What the installer deploys
 
 - **MeshCentral 1.2.1** with the NTCD modules and UI

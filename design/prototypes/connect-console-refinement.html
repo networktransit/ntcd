@@ -1,0 +1,645 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>All Devices — Connect refinement</title>
+<style>
+  :root {
+    color-scheme: light;
+    --canvas:#f6f8fc; --surface:#fff; --subtle:#f3f6fb; --ink:#26344c;
+    --muted:#52657d; --line:#e2e9f3; --control:#a8b6c8;
+    --accent:#3657b3; --on-accent:#fff; --tint:#eef2ff; --focus:#3657b3;
+    --green:#166b5b; --green-bg:#eaf9f4; --amber:#81521e; --amber-bg:#fff4e1;
+    --shadow:0 4px 14px #364d7410;
+  }
+  html[data-theme="dark"] {
+    color-scheme: dark;
+    --canvas:#242322; --surface:#302e2c; --subtle:#393633; --ink:#f4f0eb;
+    --muted:#d0c7bd; --line:#514c46; --control:#8d8277;
+    --accent:#d3c1ff; --on-accent:#252032; --tint:#433951; --focus:#d3c1ff;
+    --green:#9adbc3; --green-bg:#273d33; --amber:#f0ca90; --amber-bg:#443728;
+    --shadow:0 4px 14px #0002;
+  }
+  * { box-sizing:border-box }
+  body { margin:0; color:var(--ink); background:var(--canvas); font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; font-variant-numeric:tabular-nums }
+  ::selection { background:var(--accent); color:var(--on-accent) }
+  :focus-visible { outline:3px solid var(--focus); outline-offset:3px }
+  [hidden] { display:none!important }
+  a { color:var(--accent); text-underline-offset:3px }
+  button,input,select,textarea { font:inherit; color:inherit }
+  button,summary,select { cursor:pointer }
+  input[type=checkbox] { accent-color:var(--accent); width:17px; height:17px; margin:0; flex:none }
+  button:disabled { cursor:default; color:var(--muted); opacity:.65 }
+  button, .btn, input:not([type=checkbox]), select, textarea { min-height:36px; border:1px solid var(--control); border-radius:7px; background:var(--surface); padding:7px 11px }
+  button,.btn { display:inline-flex; align-items:center; justify-content:center; gap:7px; font-size:13px; font-weight:650; text-decoration:none; color:var(--ink) }
+  button:hover:not(:disabled),.btn:hover { background:var(--subtle); border-color:var(--accent) }
+  .primary,.primary:hover:not(:disabled) { background:var(--accent); border-color:var(--accent); color:var(--on-accent) }
+  .primary:hover:not(:disabled) { filter:brightness(.9) }
+  .connect,.connect:hover:not(:disabled) { color:var(--green); background:var(--green-bg); border-color:var(--green) }
+  .icon-button { width:36px; padding:5px; flex:none }
+  .icon { width:18px; height:18px; flex:none; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; vertical-align:middle }
+  .muted,small { color:var(--muted) }
+  small,.small { font-size:12px }
+  p { margin:0; max-width:72ch }
+  h1,h2,h3 { margin:0; line-height:1.25; text-wrap:balance }
+  h1 { font-size:26px; letter-spacing:-.55px }
+  h2 { font-size:18px; letter-spacing:-.2px }
+  h3 { font-size:15px }
+  .skip { position:fixed; top:8px; left:8px; z-index:9; transform:translateY(-150%) }
+  .skip:focus { transform:none }
+  .shell { display:grid; grid-template-columns:220px minmax(0,1fr); min-height:100dvh }
+  .sidebar { position:sticky; top:0; height:100dvh; overflow:auto; background:var(--surface); border-right:1px solid var(--line); padding:22px 14px 18px; z-index:3; display:flex; flex-direction:column }
+  .wordmark { display:grid; place-items:center; height:58px; margin-bottom:20px }
+  .wordmark img { width:153px; height:55px; object-fit:contain }
+  .nav-group + .nav-group { margin-top:16px }
+  .nav-label { color:var(--muted); font-size:12px; font-weight:750; letter-spacing:.055em; text-transform:uppercase; padding:0 11px; margin:0 0 4px }
+  .nav-link { display:flex; gap:10px; align-items:center; min-height:37px; text-decoration:none; color:var(--ink); font-size:13px; font-weight:600; padding:6px 11px; border:1px solid transparent; border-radius:7px }
+  .nav-link .icon { color:var(--muted) }
+  .nav-link:hover { background:var(--subtle) }
+  .nav-link[aria-current=page] { color:var(--accent); background:var(--tint); border-color:var(--line) }
+  .nav-link[aria-current=page] .icon { color:inherit }
+  .preview-note { border-top:1px solid var(--line); padding:12px 10px 0; margin-top:auto; color:var(--muted); font-size:12px }
+  .sidebar nav { padding-bottom:18px }
+  .topbar { height:65px; padding:0 28px; background:var(--surface); border-bottom:1px solid var(--line); display:flex; align-items:center; justify-content:space-between; gap:12px }
+  .top-group,.actions,.row-controls { display:flex; align-items:center; flex-wrap:wrap; gap:8px }
+  .top-group { flex-wrap:nowrap }
+  .crumb { font-size:13px; color:var(--muted) }
+  .crumb strong { color:var(--ink) }
+  .crumb span { margin-right:7px }
+  .avatar { display:grid; place-items:center; width:23px; height:23px; background:var(--tint); color:var(--accent); border-radius:50%; font-size:12px }
+  .mobile-menu,.scrim { display:none }
+  main { padding:26px 28px 50px; max-width:1480px; margin:auto }
+  .page-head,.section-head { display:flex; justify-content:space-between; align-items:center; gap:16px }
+  .page-head { margin-bottom:22px }
+  .page-head p,.section-head p { margin-top:5px; color:var(--muted) }
+  .section-head { margin-bottom:12px }
+  .panel,.device,.stats { background:var(--surface); border:1px solid var(--line); border-radius:11px; box-shadow:var(--shadow); min-width:0 }
+  .panel { padding:17px }
+  .section { margin-top:26px }
+  .toolbar { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap }
+  .toolbar-group { display:flex; gap:8px; align-items:center; flex-wrap:wrap; min-width:0 }
+  .resource-tools .tool-end { margin-left:auto }
+  .search { display:flex; align-items:center; gap:8px; background:var(--surface); border:1px solid var(--control); border-radius:7px; padding-left:10px; color:var(--muted); min-width:0 }
+  .search input:not([type=checkbox]) { border:0; background:transparent; min-width:0; width:210px; padding-left:0; color:var(--ink); border-radius:0 6px 6px 0 }
+  .search input::placeholder { color:var(--muted) }
+  .view-switch { display:flex; gap:3px }
+  .tabbar { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 14px }
+  .tabbar button[aria-pressed=true],.view-switch button[aria-pressed=true],.choice[aria-pressed=true] { color:var(--accent); background:var(--tint); border-color:var(--accent) }
+  .filterbar { margin:12px 0 9px }
+  .resource-meta { min-height:32px; display:flex; gap:8px; align-items:center; justify-content:space-between; flex-wrap:wrap; margin:4px 0 9px }
+  .resource-meta button { min-height:32px; padding:4px 8px }
+  .resource-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px }
+  .device { min-height:126px; padding:13px; display:flex; flex-direction:column; gap:14px }
+  .device.selected { outline:1px solid var(--accent); border-color:var(--accent); background:var(--tint) }
+  .device-top,.device-bottom,.identity { display:flex; align-items:center; gap:9px; min-width:0 }
+  .device-top,.device-bottom { justify-content:space-between }
+  .device-top { align-items:flex-start }
+  .device-bottom { margin-top:auto; flex-wrap:wrap }
+  .device-top .identity > div { min-width:0; overflow-wrap:anywhere }
+  .device-top label { display:grid; place-items:center; width:30px; height:30px; flex:none; cursor:pointer }
+  .device-icon { display:grid; place-items:center; width:37px; height:37px; border-radius:8px; color:var(--accent); background:var(--tint); flex:none }
+  .device.selected .device-icon { background:var(--surface) }
+  .device-name { background:none; border:0; padding:0; min-height:0; display:inline; text-align:left; font-size:15px; text-decoration:underline; text-decoration-color:var(--control); text-underline-offset:3px }
+  .device-name:hover:not(:disabled) { background:none; color:var(--accent) }
+  .status { display:inline-flex; align-items:center; gap:6px; white-space:nowrap; padding:4px 8px; border-radius:99px; font-size:12px; font-weight:700; color:var(--green); background:var(--green-bg) }
+  .status::before { content:""; width:7px; height:7px; border-radius:50%; background:currentColor }
+  .status.neutral { color:var(--muted); background:var(--subtle) }
+  .status.warning { color:var(--amber); background:var(--amber-bg) }
+  .as-list { grid-template-columns:1fr }
+  .as-list .device { min-height:0; flex-direction:row; align-items:center; justify-content:space-between }
+  .as-list .device-bottom { margin:0 }
+  .stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); margin:0 }
+  .stats div { padding:12px 15px }
+  .stats div + div { border-left:1px solid var(--line) }
+  .stats dt { font-size:12px; color:var(--muted); font-weight:650 }
+  .stats dd { margin:2px 0 0; font-size:17px; font-weight:700; overflow-wrap:anywhere }
+  .group-row + .group-row { margin-top:7px }
+  .group-row summary { display:grid; grid-template-columns:auto minmax(0,1fr) auto auto; gap:11px; align-items:center; min-height:51px; padding:8px 12px; list-style:none }
+  .group-row summary::-webkit-details-marker { display:none }
+  .group-row .chevron { margin-left:auto; color:var(--muted) }
+  .group-row[open] .chevron { transform:rotate(180deg) }
+  .group-detail { padding:9px 13px 12px; border-top:1px solid var(--line); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px }
+  .popup { position:relative }
+  .popup > summary { list-style:none }
+  .popup > summary::-webkit-details-marker { display:none }
+  .popup-menu { position:absolute; z-index:2; right:0; top:calc(100% + 5px); display:grid; min-width:180px; padding:6px; gap:3px; background:var(--surface); border:1px solid var(--line); border-radius:8px; box-shadow:0 5px 14px #202b4930 }
+  .popup-menu button,.popup-menu a { justify-content:flex-start; white-space:nowrap; border-color:transparent }
+  .split { display:grid; grid-template-columns:minmax(205px,.83fr) minmax(0,2fr); gap:13px }
+  .summary-grid { display:grid; grid-template-columns:minmax(0,1.55fr) minmax(0,1fr); gap:13px }
+  .stack { display:grid; gap:9px }
+  .audit-list { align-content:start }
+  .audit-picker { display:none }
+  .audit-list button { justify-content:space-between; text-align:left; width:100%; min-height:52px }
+  .audit-selection { min-height:80px }
+  .audit-tabs { margin-top:12px }
+  .replay { display:grid; place-content:center; justify-items:center; min-height:190px; padding:15px; border-radius:7px; background:#263141; color:#f1f5fb; text-align:center }
+  .replay .icon { width:25px; height:25px; margin-bottom:7px }
+  .replay p { color:#cbd6e3; margin-top:4px }
+  .replay-control { margin-top:10px }
+  .replay-control input { flex:1; min-width:110px; accent-color:var(--accent) }
+  .table-wrap { overflow:auto; max-width:100% }
+  table { width:100%; border-collapse:collapse; white-space:nowrap }
+  th,td { text-align:left; padding:10px 9px; border-bottom:1px solid var(--line) }
+  th { font-size:12px; color:var(--muted); background:var(--subtle) }
+  tbody tr:last-child td { border-bottom:0 }
+  .chart { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); align-items:end; gap:5px; margin:12px 0 }
+  .chart-cell { min-width:0; text-align:center; display:grid; gap:5px }
+  .bar-area { display:grid; align-items:end; justify-items:center; height:122px; border-bottom:1px solid var(--control) }
+  .bar { background:var(--accent); width:min(60%,40px); min-height:1px; border-radius:4px 4px 0 0 }
+  .empty { padding:17px; border:1px dashed var(--control); border-radius:8px; color:var(--muted) }
+  .form { display:grid; gap:13px; max-width:630px }
+  .field { display:grid; gap:5px; font-weight:650 }
+  .field small { font-weight:400 }
+  .check { display:flex; align-items:center; gap:8px }
+  dialog { width:min(500px,calc(100% - 30px)); max-height:calc(100dvh - 32px); overflow:auto; padding:19px; border:0; border-radius:11px; color:var(--ink); background:var(--surface); box-shadow:0 15px 45px #172b4d44 }
+  dialog::backdrop { background:#202a3c70 }
+  .dialog-foot { justify-content:flex-end; margin-top:16px }
+  .toast { position:fixed; z-index:5; right:18px; bottom:18px; max-width:min(380px,calc(100% - 36px)); background:var(--ink); color:var(--surface); padding:10px 14px; border-radius:8px; box-shadow:var(--shadow) }
+  .toast:empty { display:none }
+  @media(max-width:1180px) { .resource-grid { grid-template-columns:repeat(2,minmax(0,1fr)) } .resource-grid.as-list { grid-template-columns:1fr } }
+  @media(max-width:850px) {
+    .shell { display:block }
+    .sidebar { visibility:hidden; position:fixed; inset:0 auto 0 0; width:min(260px,85vw); height:100dvh }
+    .sidebar.open { visibility:visible }
+    .scrim:not([hidden]) { display:block; position:fixed; inset:0; z-index:2; background:#202a3c70 }
+    .mobile-menu { display:inline-flex }
+    main,.topbar { padding-inline:16px }
+    .nav-link,button,.btn,input:not([type=checkbox]),select,.resource-meta button { min-height:44px }
+    .device-top label,.icon-button { width:44px; height:44px }
+  }
+  @media(max-width:620px) {
+    .page-head,.section-head { align-items:flex-start; flex-direction:column; gap:9px }
+    .resource-grid,.split,.summary-grid { grid-template-columns:1fr }
+    .as-list .device { flex-direction:column; align-items:stretch }
+    .stats { grid-template-columns:repeat(2,minmax(0,1fr)) }
+    .stats div + div { border-left:0 }
+    .stats div:nth-child(even) { border-left:1px solid var(--line) }
+    .stats div:nth-child(n+3) { border-top:1px solid var(--line) }
+    .search,.search input:not([type=checkbox]) { width:100% }
+    .toolbar-group { width:100% }
+    .resource-tools .toolbar-group,.audit-tools .toolbar-group { display:contents }
+    .resource-tools .tool-end { margin-left:0 }
+    .audit-list { display:none }
+    .audit-picker:not(:empty) { display:grid; gap:5px; min-width:0 }
+    .audit-picker select { width:100% }
+    .audit-selection { min-height:0 }
+    .crumb span,.profile-text { display:none }
+    th,td { padding:9px 7px }
+  }
+</style>
+</head>
+<body>
+<a class="skip btn" href="#main">Skip to content</a>
+<div class="shell">
+  <div class="scrim" id="scrim" hidden></div>
+  <aside class="sidebar" id="sidebar">
+    <div class="wordmark"><img src="connect-wordmark-logo-resize-new.svg" alt="Connect Secure Access"></div>
+    <nav id="nav" aria-label="Primary"></nav>
+    <p class="preview-note"><strong>Design preview</strong><br>Sample data and simulated actions</p>
+  </aside>
+  <div id="workspace">
+    <header class="topbar">
+      <div class="top-group">
+        <button class="mobile-menu icon-button" id="open-nav" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false"></button>
+        <div class="crumb"><span>Connect /</span> <strong id="crumb"></strong></div>
+      </div>
+      <div class="top-group">
+        <button id="theme" type="button"></button>
+        <details class="popup" id="profile">
+          <summary class="btn"><span class="avatar" aria-hidden="true">A</span><span class="profile-text">Administrator</span><span class="sr-icon" id="profile-chevron"></span></summary>
+          <div class="popup-menu"><a class="btn" href="#account">My account</a><button data-preview="Sign out">Sign out</button></div>
+        </details>
+      </div>
+    </header>
+    <main id="main" tabindex="-1"></main>
+  </div>
+</div>
+<dialog id="dialog" aria-labelledby="dialog-title"><div id="dialog-body"></div></dialog>
+<div id="toast" class="toast" role="status"></div>
+<script>
+  const paths = {
+    devices:'<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/>',
+    files:'<path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    activity:'<path d="M3 12h4l3-7 4 14 3-7h4"/>',
+    audit:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/>',
+    summary:'<path d="M4 4v16h16M8 15v-3m5 3V8m5 7V5"/>',
+    users:'<circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2m1-15a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 4v2"/>',
+    access:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 5v2"/>',
+    policy:'<path d="m12 3 8 3v5c0 5-3 8-8 10-5-2-8-5-8-10V6z"/><path d="m9 12 2 2 4-4"/>',
+    vault:'<circle cx="8" cy="15" r="4"/><path d="m11 12 8-8 2 2-2 2 2 2-2 2-2-2-4 4"/>',
+    settings:'<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="var(--surface)"/><circle cx="15" cy="12" r="2" fill="var(--surface)"/><circle cx="9" cy="18" r="2" fill="var(--surface)"/>',
+    server:'<rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/><path d="M8 7.5h.01M8 16.5h.01M12 7.5h4m-4 9h4"/>',
+    globe:'<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
+    search:'<circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/>',
+    grid:'<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/>',
+    list:'<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
+    connect:'<path d="M14 4h5a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-5M3 12h12m-4-4 4 4-4 4"/>',
+    plus:'<path d="M12 5v14M5 12h14"/>', chevron:'<path d="m6 9 6 6 6-6"/>',
+    more:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
+    menu:'<path d="M4 6h16M4 12h16M4 18h16"/>', close:'<path d="m6 6 12 12M18 6 6 18"/>',
+    moon:'<path d="M20 15.5A8.5 8.5 0 0 1 8.5 4 8.5 8.5 0 1 0 20 15.5Z"/>',
+    sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1m0-14-1 1M6 18l-1 1"/>',
+    refresh:'<path d="M20 7v5h-5M4 17v-5h5"/><path d="M5 10a7 7 0 0 1 12-4l3 3M4 15l3 3a7 7 0 0 0 12-4"/>'
+  };
+  const groups = [
+    ['Workspace', [['devices','All Devices','devices'],['files','My Files','files']]],
+    ['Activity', [['live','Live Sessions','activity'],['audit','Session Audit','audit'],['summary','Summary','summary']]],
+    ['Access Management', [['users','Users','users'],['access','Access Control','access'],['policy','Session Policy','policy'],['vault','Credential Vault','vault']]],
+    ['System', [['settings','Settings','settings'],['server','My Server','server']]]
+  ];
+  const titles = Object.fromEntries(groups.flatMap(([, links]) => links.map(([id, title]) => [id, title])));
+  titles.account = 'My Account';
+  const resources = [
+    {id:'core',name:'Branch Switch',host:'10.44.1.10',type:'SSH',state:'Ready',icon:'server'},
+    {id:'linux',name:'Build Server',host:'10.44.1.21',type:'Linux',state:'Online',icon:'devices'},
+    {id:'desk',name:'Support Desktop',host:'10.44.2.14',type:'Windows',state:'Ready',icon:'devices'},
+    {id:'finance',name:'Finance Workstation',host:'10.44.2.35',type:'Windows',state:'Offline',icon:'devices'},
+    {id:'ops',name:'Operations Server',host:'10.44.1.40',type:'Linux',state:'Online',icon:'server'},
+    {id:'portal',name:'Network Portal',host:'portal.example.test',type:'Web application',state:'Available',icon:'globe'}
+  ];
+  const recordings = [
+    {resource:'Branch Switch',user:'Morgan Lee',protocol:'SSH',time:'02 Jan 2027, 14:32',length:'06:48'},
+    {resource:'Support Desktop',user:'Alex Rivera',protocol:'Desktop',time:'02 Jan 2027, 13:18',length:'12:05'},
+    {resource:'Network Portal',user:'Jamie Patel',protocol:'Web',time:'02 Jan 2027, 11:54',length:'04:20'},
+    {resource:'Build Server',user:'Morgan Lee',protocol:'SSH',time:'02 Jan 2027, 09:40',length:'Unavailable'}
+  ];
+  const icons = { Ready:'Agentless reachability check passed', Online:'Agent connected', Offline:'Agent disconnected', Available:'Web application configured' };
+  const state = {
+    page:'devices', deviceQuery:'', deviceType:'All', deviceStatus:'All statuses', deviceSort:'Default order',
+    selected:new Set(), list:false, auditQuery:'', protocol:'All protocols', record:0, replayTab:'Replay',
+    range:'Last 7 days', summaryTab:'Summary', accessTab:'Approvals', policyTab:'Global',
+    settingsTab:'Network', serverTab:'General'
+  };
+  const groupRows = [
+    ['IT Operations','Infrastructure and support resources','4 devices · 3 users',['Branch Switch','Build Server','Support Desktop','Operations Server']],
+    ['Finance','Finance team resources','1 device · 2 users',['Finance Workstation']],
+    ['Network Review','Web access for reviewers','1 web application · 2 users',['Network Portal']]
+  ];
+  const main = document.getElementById('main');
+  const dialog = document.getElementById('dialog');
+  const icon = (name, className = '') => `<svg class="icon ${className}" aria-hidden="true" viewBox="0 0 24 24">${paths[name]}</svg>`;
+  const btn = (text, action, tone = '') => `<button type="button" class="${tone}" data-preview="${action}">${text}</button>`;
+  const badge = (text, tone = '') => `<span class="status ${tone}">${text}</span>`;
+  const actionMenu = (text, children) => `<details class="popup"><summary class="btn">${text}${icon('chevron')}</summary><div class="popup-menu">${children}</div></details>`;
+  const heading = (title, desc, actions = '') => `<div class="page-head"><div><h1>${title}</h1><p>${desc}</p></div>${actions ? `<div class="actions">${actions}</div>` : ''}</div>`;
+  const section = (title, desc = '', actions = '') => `<div class="section-head"><div><h2>${title}</h2>${desc ? `<p>${desc}</p>` : ''}</div>${actions ? `<div class="actions">${actions}</div>` : ''}</div>`;
+  const field = (label, value, help = '') => `<label class="field">${label}<input value="${value}">${help ? `<small>${help}</small>` : ''}</label>`;
+  const search = (id, label) => `<label class="search">${icon('search')}<input type="search" id="${id}" aria-label="${label}" placeholder="${label}"></label>`;
+  const options = (values, selected) => values.map(value => `<option${value === selected ? ' selected' : ''}>${value}</option>`).join('');
+  const select = (id, label, choices, value) => `<select id="${id}" aria-label="${label}">${options(choices,value)}</select>`;
+  const tabs = (label, key, values) => `<div class="tabbar" role="group" aria-label="${label}">${values.map(value => `<button type="button" data-state="${key}" data-value="${value}" aria-pressed="${state[key] === value}">${value}</button>`).join('')}</div>`;
+  const table = (label, headings, rows) => `<div class="table-wrap" tabindex="0" role="region" aria-label="${label}"><table aria-label="${label}"><thead><tr>${headings.map(item => `<th scope="col">${item}</th>`).join('')}</tr></thead><tbody>${rows.map(row => `<tr>${row.map(item => `<td>${item}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  const statStrip = values => `<dl class="stats">${values.map(([key, value, detail]) => `<div><dt>${key}</dt><dd>${value}</dd><small>${detail}</small></div>`).join('')}</dl>`;
+  const empty = text => `<p class="empty">${text}</p>`;
+  const refresh = text => `<button data-refresh type="button">${icon('refresh')}${text}</button>`;
+
+  function filteredDevices() {
+    const query = state.deviceQuery.toLowerCase().trim();
+    const items = resources.filter(item => (state.deviceType === 'All' || state.deviceType === item.type) &&
+      (state.deviceStatus === 'All statuses' || state.deviceStatus === item.state) &&
+      `${item.name} ${item.host} ${item.type}`.toLowerCase().includes(query));
+    return state.deviceSort === 'Name' ? items.sort((a,b) => a.name.localeCompare(b.name)) : items;
+  }
+
+  function devicesView() {
+    const kinds = ['All','SSH','Windows','Linux','Web application'];
+    const filters = kinds.map(kind => {
+      const count = kind === 'All' ? resources.length : resources.filter(item => item.type === kind).length;
+      return `<button type="button" data-device-type="${kind}" aria-pressed="${state.deviceType === kind}">${kind === 'All' ? 'All resources' : kind} (${count})</button>`;
+    }).join('');
+    return `${heading('All Devices','Find and connect to your devices and web applications.',btn(`${icon('plus')}Add devices`,'Add devices','primary') + actionMenu('Device management',btn('Agent Devices','Agent Devices') + btn('Enforcement command','Enforcement command')))}
+      <div class="toolbar resource-tools">
+        <div class="toolbar-group">${search('device-query','Search devices')}${select('device-status','Filter by status',['All statuses','Online','Ready','Offline','Available'],state.deviceStatus)}</div>
+        <div class="row-controls tool-end">${select('device-sort','Sort devices',['Default order','Name'],state.deviceSort)}
+          <div class="view-switch" role="group" aria-label="Resource view">
+            <button class="icon-button" data-layout="grid" aria-label="Card view" aria-pressed="${!state.list}">${icon('grid')}</button>
+            <button class="icon-button" data-layout="list" aria-label="List view" aria-pressed="${state.list}">${icon('list')}</button>
+          </div>
+        </div>
+      </div>
+      <div class="tabbar filterbar" role="group" aria-label="Resource type">${filters}</div>
+      <div class="resource-meta"><span id="resource-count" class="muted small" role="status"></span><div class="actions"><button type="button" id="select-all" data-select-all>Select all</button><button type="button" id="bulk" data-preview="Group Action" disabled>Group action</button></div></div>
+      <div id="device-results"></div>
+      <section class="section">
+        ${section('Server Statistics','Host health at a glance · Sample snapshot')}
+        ${statStrip([['CPU load','0.52','1-minute load average'],['Available memory','12.4 GB','of 15.2 GB'],['Free disk space','97.4 GB','of 147 GB'],['Managed devices','5','Web applications excluded']])}
+      </section>
+      <section class="section">
+        ${section('Access Groups','Review resource assignments and manage group membership.',btn(`${icon('users')}Manage access groups`,'Manage access groups','primary'))}
+        ${groupRows.map(([name,desc,count,members]) => `<details class="group-row panel" style="padding:0"><summary>${icon('users')}<span><strong>${name}</strong><br><small>${desc}</small></span><small>${count}</small>${icon('chevron','chevron')}</summary><div class="group-detail"><p>${members.join(' · ') || 'No assigned resources'}</p>${btn('Manage devices','Manage devices')}</div></details>`).join('')}
+      </section>`;
+  }
+
+  function updateDevices() {
+    const items = filteredDevices();
+    const count = state.selected.size;
+    const allSelected = items.length > 0 && items.every(item => state.selected.has(item.id));
+    const selectAll = document.getElementById('select-all');
+    selectAll.textContent = allSelected ? 'Clear visible selection' : 'Select all visible';
+    selectAll.setAttribute('aria-pressed', allSelected);
+    selectAll.disabled = !items.length;
+    document.getElementById('bulk').disabled = !count;
+    document.getElementById('resource-count').textContent = `${items.length} of ${resources.length} resources${count ? ` · ${count} selected` : ''}`;
+    const results = document.getElementById('device-results');
+    results.className = `resource-grid${state.list ? ' as-list' : ''}`;
+    results.innerHTML = items.length ? items.map(item => {
+      const selected = state.selected.has(item.id);
+      return `<article class="device${selected ? ' selected' : ''}">
+        <div class="device-top">
+          <div class="identity"><span class="device-icon">${icon(item.icon)}</span><div>
+            <button type="button" class="device-name" data-device-detail="${item.id}">${item.name}</button><br><small>${item.host} · ${item.type}</small>
+          </div></div>
+          <label><input type="checkbox" data-device-select="${item.id}" aria-label="Select ${item.name}" ${selected ? 'checked' : ''}></label>
+        </div>
+        <div class="device-bottom">
+          <span title="${icons[item.state]}">${badge(item.state, item.state === 'Offline' || item.state === 'Available' ? 'neutral' : '')}</span>
+          <div class="actions"><button class="icon-button" data-assign="${item.id}" aria-label="Assign access groups for ${item.name}">${icon('users')}</button>
+          <button class="connect" type="button" data-connect="${item.id}" aria-label="Connect to ${item.name}">${icon('connect')}Connect</button></div>
+        </div>
+      </article>`;
+    }).join('') : empty('No resources match. Try another search or change the filters.');
+  }
+
+  function auditView() {
+    return `${heading('Session Audit','Find a recorded session and review its evidence.')}
+      <div class="toolbar filterbar audit-tools"><div class="toolbar-group">${search('audit-query','Search by user or device')}${select('protocol','Filter by protocol',['All protocols','Desktop','SSH','Web'],state.protocol)}</div>${refresh('Refresh recordings')}</div>
+      <p id="audit-count" class="muted small" role="status" style="margin:0 0 9px"></p>
+      <div class="split"><section id="audit-list" class="panel stack audit-list" aria-label="Recorded sessions"></section><label id="audit-picker" class="audit-picker field"></label><section id="audit-detail" class="panel" aria-label="Recording detail"></section></div>`;
+  }
+
+  function updateAudit() {
+    const list = recordings.map((record,index) => ({...record,index})).filter(record =>
+      (state.protocol === 'All protocols' || state.protocol === record.protocol) &&
+      `${record.resource} ${record.user}`.toLowerCase().includes(state.auditQuery.toLowerCase().trim()));
+    if (!list.some(record => record.index === state.record)) state.record = list[0]?.index ?? -1;
+    document.getElementById('audit-count').textContent = `${list.length} of ${recordings.length} recorded sessions`;
+    document.getElementById('audit-list').innerHTML = list.length ? list.map(record =>
+      `<button type="button" class="choice" data-record="${record.index}" aria-pressed="${record.index === state.record}"><span>${record.resource}<br><small>${record.user} · ${record.protocol}</small></span><small>${record.length}</small></button>`).join('') : empty('No matching recordings.');
+    document.getElementById('audit-picker').innerHTML = list.length ? `Recording<select id="audit-record" aria-label="Recording">${list.map(record =>
+      `<option value="${record.index}"${record.index === state.record ? ' selected' : ''}>${record.resource} · ${record.user}</option>`).join('')}</select>` : '';
+    const record = recordings[state.record];
+    const detail = document.getElementById('audit-detail');
+    if (!record) { detail.innerHTML = empty('Change the filters to select a recording.'); return; }
+    const available = record.length !== 'Unavailable';
+    const content = {
+      Replay: available ? `<div class="replay">${icon('audit')}<strong>${record.protocol} recording</strong><p>Sample playback surface</p></div><div class="row-controls replay-control">${btn('Play','Play recording')}<input type="range" aria-label="Playback position" value="0"><small>0:00 / ${record.length}</small>${select('speed','Playback speed',['1×','1.5×','2×','4×'],'1×')}</div>` : empty('No recording is available for this session. Connection metadata and activity remain available.'),
+      'Connection Metadata': table('Connection metadata',['Field','Value'],[['Protocol',record.protocol],['Resource',record.resource],['User',record.user],['Started',record.time],['Duration',record.length]]),
+      Transcript: empty(available && record.protocol === 'SSH' ? 'Sample recording. Transcript content is not included in this preview.' : 'No transcript is available for this recording.'),
+      'Activity Events': table('Session events',['Time','Event'],[[record.time,'Connection opened'],['End of session','Connection closed']])
+    };
+    detail.innerHTML = `<div class="audit-selection">${section(record.resource,`${record.user} · ${record.protocol} · ${record.time} MYT`,badge(available ? 'Recording available' : 'Recording unavailable',available ? '' : 'neutral'))}</div>
+      ${tabs('Recording details','replayTab',Object.keys(content))}${content[state.replayTab]}`;
+  }
+
+  function summaryView() {
+    const values = state.range === 'Last 30 days' ? [8,16,23,11,27,17,12] : [3,7,5,2,8,9,4];
+    const dates = state.range === 'Last 30 days' ? ['04 Dec','09 Dec','14 Dec','19 Dec','24 Dec','29 Dec','02 Jan'] : ['27 Dec','28 Dec','29 Dec','30 Dec','31 Dec','01 Jan','02 Jan'];
+    const activity = table('Session activity by date',['Date','Sessions'],dates.map((date,i) => [date,values[i]]));
+    const targets = table('Most accessed resources',['Resource','Sessions'],[['Branch Switch','12'],['Support Desktop','10'],['Network Portal','8'],['Build Server','6'],['Operations Server','2']]);
+    const body = {
+      Summary:`${statStrip([['Total sessions',values.reduce((sum,value) => sum + value,0),'Recorded access sessions'],['Connection time',state.range === 'Last 30 days' ? '8h 15m' : '2h 24m','Across sampled sessions'],['Accounts',state.range === 'Last 30 days' ? '11' : '8','With recorded activity'],['Resources',state.range === 'Last 30 days' ? '6' : '5','With recorded activity']])}
+        <div class="section summary-grid">
+          <section class="panel">${section('Session Activity',state.range)}
+          <div class="chart" role="img" aria-label="Sample session activity by date. The same values are available under View chart data.">${values.map((v,i) => `<div class="chart-cell"><div class="bar-area"><div class="bar" style="height:${v / Math.max(...values) * 100}%"></div></div><small>${dates[i]}</small></div>`).join('')}</div><details><summary>View chart data</summary>${activity}</details></section>
+          <section class="panel">${section('Most Accessed Resources')}${targets}</section>
+        </div>
+        <section class="panel section">${section('Peak Connection Times')}<div class="summary-grid"><div><h3>By day</h3>${table('Peak connections by day',['Day','Sessions'],[['Friday','9'],['Thursday','8']])}</div><div><h3>By hour</h3>${table('Peak connections by hour',['Hour (MYT)','Sessions'],[['14:00','7'],['11:00','6']])}</div></div></section>
+        <section class="panel section">${section('Detailed Activity')}<details><summary>Longest sessions</summary>${table('Longest sessions',['Resource','Duration'],[['Support Desktop','12:05'],['Branch Switch','06:48']])}</details><details><summary>User and group activity</summary>${table('Activity by group',['Group','Sessions'],[['IT Operations','24'],['Finance','14']])}</details></section>`,
+      Events:`<section class="panel">${section('Events')}${table('Events',['Timestamp (MYT)','Resource','Event'],[['02 Jan 14:32','Branch Switch','Session started'],['02 Jan 14:39','Branch Switch','Session ended']])}</section>`,
+      Report:`<section class="panel">${section('Report',`Sample access report · ${state.range}`)}${targets}</section>`
+    };
+    return `${heading('Summary','Review access patterns, session activity, and peak connection times.',actionMenu('Export',btn('Download CSV','Download CSV') + btn('Download HTML report','Download HTML report')))}
+      ${tabs('Summary views','summaryTab',Object.keys(body))}
+      <div class="toolbar filterbar"><div class="toolbar-group">${select('summary-range','Summary time range',['Last 7 days','Last 30 days'],state.range)}${refresh('Refresh')}</div></div>${body[state.summaryTab]}`;
+  }
+
+  const views = {
+    devices:devicesView, audit:auditView, summary:summaryView,
+    live:() => `${heading('Live Sessions','See active connections and review access to live monitoring.', refresh('Refresh now'))}
+      <section class="panel">${section('Active Sessions','Refreshes automatically in the console.',badge('0 active','neutral'))}${empty('No active sessions.')}</section>
+      <section class="panel section">${section('Live Session Access History','Actions taken to monitor or intervene in a live session.')}${table('Live session access history',['Timestamp (MYT)','Administrator','Resource','Action'],[['02 Jan 13:20','Alex Rivera','Support Desktop','Started watching'],['02 Jan 13:24','Alex Rivera','Support Desktop','Stopped watching']])}</section>`,
+    access:() => {
+      const content = {
+        Approvals:empty('No access requests are waiting for your approval.'),
+        'Active Grants':table('Active grants',['User','Resource','Expires (MYT)'],[['Morgan Lee','Branch Switch','02 Jan 15:32']]),
+        'Break-glass Reviews':empty('No emergency access events are waiting for review.'),
+        'JIT Policies':table('JIT policies',['Policy','Scope','Status'],[['Infrastructure access','IT Operations',badge('Enabled')]]),
+        'My Access':empty('You have no temporary grants or pending access requests.')
+      };
+      return `${heading('Access Control','Manage temporary access requests, grants, and just-in-time access policies.',refresh('Refresh'))}
+        ${tabs('Access Control views','accessTab',Object.keys(content))}
+        <section class="panel">${section(state.accessTab,state.accessTab === 'JIT Policies' ? 'Control who can request temporary access and how it is approved. Recording rules are in Session Policy.' : '')}${content[state.accessTab]}</section>`;
+    },
+    policy:() => {
+      const scope = {'Global':'Global default','Group Policy':'Group override','Devices':'Device override'}[state.policyTab];
+      const scopeInput = state.policyTab === 'Global' ? '' : `<label class="field">${state.policyTab === 'Devices' ? 'Device' : 'Access group'}${select('policy-scope','Policy scope',state.policyTab === 'Devices' ? resources.slice(0,5).map(item => item.name) : groupRows.map(([name]) => name),'')}</label>`;
+      return `${heading('Session Policy','Configure recording and monitoring rules. Temporary access approvals are in Access Control.')}
+        ${tabs('Policy scopes','policyTab',['Global','Group Policy','Devices'])}
+        <section class="panel">${section(scope,state.policyTab === 'Global' ? 'Default policy for resources without an override.' : 'Changes apply only to the selected scope.')}
+          <div class="form">${scopeInput}<label class="check"><input type="checkbox" checked> Record sessions</label><label class="check"><input type="checkbox" checked> Allow authorized live monitoring</label><label class="field">Recording retention${select('retention-period','Recording retention',['30 days','60 days','90 days'],'30 days')}</label><div>${btn('Save policy','Save policy','primary')}</div></div>
+        </section>`;
+    },
+    users:() => `${heading('Users','Manage console accounts, access groups, and permissions.',btn(`${icon('plus')}New user`,'New user','primary') + actionMenu('More actions',btn('Broadcast message','Broadcast message') + btn('Export user information','Export user information') + btn('Batch create users','Batch create users')))}
+      <div class="toolbar filterbar">${search('user-query','Search users')}</div><section class="panel" id="user-results"></section>`,
+    vault:() => `${heading('Credential Vault','Manage credentials used for authorized resource connections.',btn(`${icon('plus')}Add credential`,'Add credential','primary') + refresh('Refresh'))}
+      <section class="panel">${table('Credentials',['Credential','Type','Scope','Secret','Actions'],[['Branch access','SSH password','IT Operations','Masked',btn('Manage','Manage branch credential')],['Help desk account','RDP password','Support Desktop','Masked',btn('Manage','Manage help desk credential')]])}</section>`,
+    settings:() => {
+      const content = {
+        Network:`${section('Network','Review connection settings for the Connect host.')}${table('Network settings',['Setting','Value','Action'],[['Network interface','eth0',btn('Edit','Edit network settings')],['DNS servers','10.44.0.53',btn('Edit','Edit DNS settings')]])}<div class="form section">${field('NTP servers','time.example.test','Separate multiple servers with commas.')}<div>${btn('Save NTP servers','Save NTP servers','primary')}</div></div>`,
+        Retention:`${section('Retention','Review how long data is retained before automatic cleanup.')}<div class="form">${field('Default retention (days)','30')}<div>${btn('Save retention','Save retention','primary')}</div></div>`,
+        Syslog:`${section('Syslog','Set the destination for forwarded logs.')}<div class="form">${field('Syslog destination','logs.example.test')}<div>${btn('Save syslog settings','Save syslog settings','primary')}</div></div>`
+      };
+      return `${heading('Settings','Configure network, retention, and log forwarding.',refresh('Refresh'))}${tabs('Settings sections','settingsTab',Object.keys(content))}<section class="panel">${content[state.settingsTab]}</section>`;
+    },
+    server:() => {
+      const content = {
+        General:table('Server information',['Property','Value'],[['Service','Connect'],['State',badge('Running')],['Hostname','connect.example.test']]),
+        Stats:statStrip([['CPU load','0.52','1-minute average'],['Available memory','12.4 GB','of 15.2 GB'],['Free disk','97.4 GB','of 147 GB'],['Managed devices','5','Sample count']]),
+        Console:empty('Server console output is not available in this preview.'),
+        Trace:empty('No diagnostic trace is running.')
+      };
+      return `${heading('My Server','Inspect server status and diagnostics.')}${tabs('Server diagnostics','serverTab',Object.keys(content))}<section class="panel">${section(state.serverTab)}${content[state.serverTab]}</section>`;
+    },
+    files:() => `${heading('My Files','Browse files in your account.',btn(`${icon('plus')}New folder`,'New folder','primary'))}<section class="panel">${table('Files',['Name','Type','Modified'],[['Reports','Folder','02 Jan 2027'],['Session exports','Folder','31 Dec 2026']])}</section>`,
+    account:() => `${heading('My Account','Manage your personal settings and sign-in security.')}<section class="panel">${table('Account settings',['Setting','Value','Action'],[['Account','Administrator',''],['Two-factor authentication',badge('Enabled'),btn('Manage backup codes','Manage backup codes')]])}</section>`
+  };
+
+  document.getElementById('nav').innerHTML = groups.map(([label,links], index) => `<div class="nav-group" role="group" aria-labelledby="nav-group-${index}"><p class="nav-label" id="nav-group-${index}">${label}</p>
+    ${links.map(([id,title,symbol]) => `<a class="nav-link" href="#${id}">${icon(symbol)}${title}</a>`).join('')}</div>`).join('');
+  document.getElementById('profile-chevron').innerHTML = icon('chevron');
+  const profileSummary = document.querySelector('#profile summary');
+  profileSummary.setAttribute('aria-label','Administrator account menu');
+  const menu = document.getElementById('open-nav');
+  const sidebar = document.getElementById('sidebar');
+  const scrim = document.getElementById('scrim');
+  const workspace = document.getElementById('workspace');
+  const drawerViewport = matchMedia('(max-width:850px)');
+  const theme = document.getElementById('theme');
+  let toastTimer;
+
+  function setDrawer(open, restoreFocus = false) {
+    open = open && drawerViewport.matches;
+    sidebar.classList.toggle('open',open);
+    sidebar.inert = drawerViewport.matches && !open;
+    workspace.inert = open;
+    scrim.hidden = !open;
+    menu.setAttribute('aria-expanded',open);
+    menu.innerHTML = icon('menu');
+    if (open) (sidebar.querySelector('[aria-current=page]') || sidebar.querySelector('.nav-link'))?.focus();
+    if (restoreFocus && drawerViewport.matches) menu.focus();
+  }
+
+  function render(focusTarget = '') {
+    main.innerHTML = views[state.page]();
+    if (state.page === 'devices') {
+      document.getElementById('device-query').value = state.deviceQuery;
+      updateDevices();
+    }
+    if (state.page === 'audit') {
+      document.getElementById('audit-query').value = state.auditQuery;
+      updateAudit();
+    }
+    if (state.page === 'users') updateUsers('');
+    if (focusTarget) main.querySelector(focusTarget)?.focus();
+  }
+
+  function route(shouldFocus = true) {
+    const hash = location.hash.slice(1);
+    state.page = Object.hasOwn(views,hash) ? hash : 'devices';
+    const title = titles[state.page];
+    document.getElementById('crumb').textContent = title;
+    document.title = `${title} — Connect refinement`;
+    document.querySelectorAll('.nav-link').forEach(link => {
+      if (link.hash === `#${state.page}`) link.setAttribute('aria-current','page');
+      else link.removeAttribute('aria-current');
+    });
+    document.getElementById('profile').open = false;
+    setDrawer(false);
+    render();
+    window.scrollTo(0,0);
+    if (shouldFocus) main.focus({preventScroll:true});
+  }
+
+  function updateUsers(query) {
+    const rows = [['Alex Rivera','IT Operations','Administrator'],['Morgan Lee','IT Operations','Operator'],['Jamie Patel','Network Review','Auditor']]
+      .filter(row => row[0].toLowerCase().includes(query.trim().toLowerCase()));
+    document.getElementById('user-results').innerHTML = rows.length ? table('User accounts',['Name','Access groups','Permissions'],rows) : empty('No users match your search.');
+  }
+
+  function message(text) {
+    const toast = document.getElementById('toast');
+    clearTimeout(toastTimer);
+    toast.textContent = text;
+    toastTimer = setTimeout(() => { toast.textContent = ''; },4200);
+  }
+
+  function showDialog(title, content) {
+    document.getElementById('dialog-body').innerHTML = `<div class="section-head"><h2 id="dialog-title"></h2><form method="dialog"><button aria-label="Close" class="icon-button">${icon('close')}</button></form></div>${content}`;
+    document.getElementById('dialog-title').textContent = title;
+    dialog.showModal();
+  }
+
+  function openPreview(action) {
+    if (action === 'Manage access groups') {
+      showDialog(action,`<p class="muted">Review existing groups or preview the group creation form.</p><div class="section">${table('Existing access groups',['Group','Membership'],groupRows.map(([name,,count]) => [name,count]))}</div>
+        <form id="group-form" class="form section">${field('Group name','')}${field('Description (optional)','')}<div><button class="primary" type="submit">Create group</button></div></form>`);
+    } else if (action === 'Add devices') {
+      showDialog(action,`<div class="form"><p class="muted">Choose a resource type to see how device setup begins.</p><label class="field">Resource type${select('add-type','Resource type',['SSH','Windows','Linux','Web application'],'SSH')}</label>
+        ${field('Resource name','')}${field('Host or URL','')}<div>${btn('Add device','Add device','primary')}</div></div>`);
+    } else {
+      message(`${action} · Preview only. No live changes made.`);
+    }
+  }
+
+  function updateTheme(dark) {
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    theme.innerHTML = `${icon(dark ? 'sun' : 'moon')}<span class="profile-text">${dark ? 'Light' : 'Dark'}</span>`;
+    theme.setAttribute('aria-label', `Switch to ${dark ? 'light' : 'dark'} appearance`);
+  }
+
+  addEventListener('hashchange', () => route());
+  drawerViewport.addEventListener('change',() => setDrawer(false));
+  menu.addEventListener('click',() => setDrawer(true));
+  scrim.addEventListener('click',() => setDrawer(false,true));
+  theme.addEventListener('click',() => updateTheme(document.documentElement.dataset.theme !== 'dark'));
+  document.addEventListener('keydown',event => {
+    if (event.key !== 'Escape') return;
+    if (sidebar.classList.contains('open')) setDrawer(false,true);
+    const popup = event.target.closest('.popup[open]');
+    if (popup) { popup.open = false; popup.querySelector('summary').focus(); }
+  });
+  document.addEventListener('input',event => {
+    if (event.target.id === 'device-query') { state.deviceQuery = event.target.value; updateDevices(); }
+    if (event.target.id === 'audit-query') { state.auditQuery = event.target.value; updateAudit(); }
+    if (event.target.id === 'user-query') updateUsers(event.target.value);
+  });
+  document.addEventListener('change',event => {
+    const { id, value, checked, dataset } = event.target;
+    if (id === 'device-status') { state.deviceStatus = value; updateDevices(); }
+    if (id === 'device-sort') { state.deviceSort = value; updateDevices(); }
+    if (id === 'protocol') { state.protocol = value; updateAudit(); }
+    if (id === 'audit-record') { state.record = Number(value); updateAudit(); document.getElementById(id)?.focus(); }
+    if (id === 'summary-range') { state.range = value; render('#summary-range'); }
+    if (dataset.deviceSelect) {
+      if (checked) state.selected.add(dataset.deviceSelect);
+      else state.selected.delete(dataset.deviceSelect);
+      updateDevices();
+      main.querySelector(`[data-device-select="${dataset.deviceSelect}"]`)?.focus();
+    }
+  });
+  document.addEventListener('submit',event => {
+    if (event.target.id !== 'group-form') return;
+    event.preventDefault();
+    const [name] = event.target.querySelectorAll('input');
+    if (!name.value.trim()) { name.required = true; name.reportValidity(); return; }
+    dialog.close();
+    message('Create group · Preview only. No group was created.');
+  });
+  document.addEventListener('click',event => {
+    if (event.target.closest('.skip')) { event.preventDefault(); main.focus(); return; }
+    const samePageLink = event.target.closest('.nav-link[aria-current="page"]');
+    if (samePageLink) { event.preventDefault(); setDrawer(false); main.focus(); return; }
+    const button = event.target.closest('button');
+    if (!button) {
+      document.querySelectorAll('.popup[open]').forEach(popup => { if (!popup.contains(event.target)) popup.open = false; });
+      return;
+    }
+    const { preview, state:stateKey, value, deviceType, layout, selectAll, refresh:shouldRefresh, record, deviceDetail, assign, connect } = button.dataset;
+    if (preview) {
+      const popup = button.closest('.popup');
+      if (popup) { popup.open = false; popup.querySelector('summary').focus(); }
+      openPreview(preview);
+    }
+    if (shouldRefresh !== undefined) message('Preview refreshed · Showing the same sample data.');
+    if (deviceType) { state.deviceType = deviceType; render(`[data-device-type="${deviceType}"]`); }
+    if (layout) { state.list = layout === 'list'; render(`[data-layout="${layout}"]`); }
+    if (selectAll !== undefined) {
+      const items = filteredDevices();
+      const clear = items.every(item => state.selected.has(item.id));
+      items.forEach(item => clear ? state.selected.delete(item.id) : state.selected.add(item.id));
+      updateDevices();
+    }
+    if (stateKey) {
+      state[stateKey] = value;
+      const focus = `[data-state="${stateKey}"][data-value="${value}"]`;
+      if (stateKey === 'replayTab') { updateAudit(); main.querySelector(focus)?.focus(); }
+      else render(focus);
+    }
+    if (record !== undefined) {
+      state.record = Number(record);
+      updateAudit();
+      main.querySelector(`[data-record="${record}"]`)?.focus();
+    }
+    if (deviceDetail || assign || connect) {
+      const item = resources.find(resource => resource.id === (deviceDetail || assign || connect));
+      if (deviceDetail) showDialog(item.name,table('Resource details',['Field','Value'],[['Address',item.host],['Type',item.type],['Status',icons[item.state]]]));
+      if (assign) showDialog(`Access groups for ${item.name}`,`<div class="form">${groupRows.map(([name,,,members]) => `<label class="check"><input type="checkbox"${members.includes(item.name) ? ' checked' : ''}> ${name}</label>`).join('')}<div>${btn('Save assignments','Save assignments','primary')}</div></div>`);
+      if (connect) showDialog(`Connect to ${item.name}`,`<p class="muted">${item.type} · ${item.host}</p><p class="section">This is a design preview. No connection is opened.</p>`);
+    }
+  });
+  updateTheme(false);
+  route(false);
+</script>
+</body>
+</html>
