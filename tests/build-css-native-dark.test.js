@@ -152,7 +152,21 @@ const ROLE_FIXTURE = `<!doctype html><html lang="en"><head><meta charset="utf-8"
 <div id="masthead"><div class="masthead-right"><button id="ntConnectAppearance" type="button" aria-pressed="false">Dark</button></div></div>
 <section id="ntSessionPolicyPanel"><header class="nt-policy-head"><h2>Session Policy</h2></header><div class="nt-policy-tabs"><button type="button" class="nt-policy-tab is-active" aria-selected="true">Global</button></div></section>
 <section id="ntVaultPanel"><header class="nt-vault-head"><h2>Credential Vault</h2></header></section>
-<div id="ntDeviceDashboard"><button type="button" class="nt-device-tab is-active" aria-pressed="true">All</button></div>
+<div id="devListToolbarSpan">
+  <input id="SearchInput" placeholder="Search devices">
+  <div id="devListToolbarSort">Sort <select id="sortselect" aria-label="Sort devices"><option>Group</option></select></div>
+</div>
+<div id="ntDeviceDashboard"><button type="button" class="nt-device-tab is-active" aria-pressed="true">All</button>
+  <div class="nt-device-card"><span class="nt-device-status is-online">Online</span><span class="nt-device-status is-offline">Offline</span><span class="nt-device-status is-agentless-off">Unreachable</span></div>
+</div>
+<div id="xxAddAgentModal" class="modal show" style="display:block"><div class="modal-dialog"><div class="modal-content"><div class="modal-body">
+  <div class="nt-access-editor">
+    <div class="nt-access-target"><span class="nt-access-badge">Device</span> Host</div>
+    <p class="nt-ssh-intro">This target requires an approved access grant.</p>
+    <label class="nt-ssh-field">Reason<textarea id="ntAccReqReason" class="form-control" placeholder="Explain why you need access"></textarea></label>
+    <div id="ntAccReqStatus" class="nt-vault-editor-status is-error">Enter a reason.</div>
+  </div>
+</div></div></div></div>
 <button type="button" class="nt-summary-btn" id="roleButton">Refresh</button>
 </body></html>`;
 
@@ -432,6 +446,22 @@ test('operator and auditor themes keep their existing styles and token scope', a
                     assert.equal(state.pillDisplay, 'inline-flex', `${role} keeps operator appearance control`);
                     assert.equal(state.pillHeight, 38, `${role} operator appearance control height unchanged`);
                     assert.notEqual(state.pillRadius, '999px', `${role} operator appearance control keeps its legacy radius`);
+                    const styles = await page.evaluate(() => ({
+                        sortGap: getComputedStyle(document.querySelector('#sortselect')).marginInlineStart,
+                        text: ['.nt-access-target', '.nt-access-badge', '.nt-ssh-intro', '#ntAccReqStatus']
+                            .map(selector => [selector, window.__measure(selector).contrast]),
+                        darkText: [
+                            ...['.is-online', '.is-offline', '.is-agentless-off']
+                                .map(selector => [selector, window.__measure(selector).contrast]),
+                            ...['#SearchInput', '#ntAccReqReason']
+                                .map(selector => [selector, window.__measureColor(selector, '::placeholder').contrast])
+                        ]
+                    }));
+                    assert.equal(styles.sortGap, '8px', 'Sort label has space before its dropdown');
+                    const text = role.includes('nt-connect-dark') ? styles.text.concat(styles.darkText) : styles.text;
+                    for (const [selector, contrast] of text) {
+                        assert.ok(contrast >= 4.5, `${role} ${selector} contrast ${contrast}`);
+                    }
                 } else {
                     assert.equal(state.pillDisplay, 'none', `${role} auditor appearance control stays hidden`);
                 }
