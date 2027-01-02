@@ -12702,6 +12702,9 @@ body.nt-full-admin:not(.nt-operator-view):not(.login) #ntSessionAuditWorkspace .
 }
 
 /* 2. Live Sessions: no eye image and every section is a proper card. */
+body.nt-full-admin:not(.nt-operator-view):not(.login) #ntLiveSessionsPanel {
+    padding-inline: clamp(16px, 2.4vw, 28px);
+}
 body.nt-full-admin:not(.nt-operator-view):not(.login) #ntLiveSessionsPanel .nt-live-empty-icon {
     display: none !important;
 }
@@ -13353,12 +13356,6 @@ body.nt-full-admin:not(.login) #devListToolbarSpan #devListToolbarViewIcons {
 body.nt-full-admin:not(.login) #ntDeviceDashboard #ntServerStatsSummary {
     margin-block: 23px 16px;
 }
-body.nt-full-admin:not(.login) #ntDeviceDashboard .nt-server-stats-grid {
-    gap: 1px;
-    background: var(--connect-line, #e2e9f3);
-    padding: 1px;
-    border-radius: 11px;
-}
 body.nt-full-admin:not(.login) #ntDeviceDashboard .nt-server-stat-card {
     min-height: 0;
     padding: 11px 13px;
@@ -13366,6 +13363,13 @@ body.nt-full-admin:not(.login) #ntDeviceDashboard .nt-server-stat-card {
     border: 0;
     border-radius: 0;
     box-shadow: none;
+}
+body.nt-full-admin:not(.login) #p3events > .p3eventsTable {
+    box-shadow: none !important;
+}
+body.nt-full-admin:not(.login) :is(#p15, #p41) .areaHead .fa-download,
+body.nt-full-admin:not(.login) #p41traceStatus {
+    margin-inline-start: 8px;
 }
 body.nt-full-admin:not(.login) #ntDeviceDashboard .nt-server-stat-value {
     font-size: 17px;
